@@ -54,10 +54,10 @@ class StorageManager {
   // Fallback high-quality civic placeholder images
   getDefaultImageForCategory(category) {
     const defaultImages = {
-      garbage: "https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80",
-      food_hygiene: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80",
-      food_spoilage: "https://images.unsplash.com/photo-1584727638096-042c45049ebe?w=800&auto=format&fit=crop&q=80",
-      littering: "https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80"
+      garbage: "assets/civic/garbage_overflow.jpg",
+      food_hygiene: "assets/civic/food_stall.jpg",
+      food_spoilage: "assets/civic/food_stall.jpg",
+      littering: "assets/civic/garbage_dump.jpg"
     };
     return defaultImages[category] || defaultImages.garbage;
   }

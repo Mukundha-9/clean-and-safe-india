@@ -3,7 +3,7 @@
    Provides Offline Support, Asset Caching, Push Notifications & Background Sync
    ========================================================================== */
 
-const CACHE_NAME = 'clean-safe-india-v46.0.0';
+const CACHE_NAME = 'clean-safe-india-v46.0.1';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
@@ -18,6 +18,17 @@ const STATIC_ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/maskable-icon.png',
+  './assets/civic/garbage_overflow.jpg',
+  './assets/civic/garbage_dump.jpg',
+  './assets/civic/clean_street.jpg',
+  './assets/civic/pothole_damage.jpg',
+  './assets/civic/road_repaired.jpg',
+  './assets/civic/electric_hazard.jpg',
+  './assets/civic/streetlight_fixed.jpg',
+  './assets/civic/water_leak.jpg',
+  './assets/civic/flooded_drain.jpg',
+  './assets/civic/food_stall.jpg',
+  './assets/civic/food_hygiene_clean.jpg',
   './assets/apple-touch-icon.png'
 ];
 

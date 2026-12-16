@@ -1548,8 +1548,8 @@
       userId: 'user-101',
       upvotes: 14,
       upvotedBy: ['user-101', 'user-102'],
-      imageBefore: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
-      imageAfter: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_overflow.jpg',
+      imageAfter: 'assets/civic/clean_street.jpg',
       recommendedResource: 'Compactor Fleet',
       rewardIssued: true,
       fineLevied: 0,
@@ -1596,8 +1596,8 @@
       userId: 'user-101',
       upvotes: 18,
       upvotedBy: ['user-101'],
-      imageBefore: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
-      imageAfter: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_dump.jpg',
+      imageAfter: 'assets/civic/clean_street.jpg',
       recommendedResource: 'Tipper Truck',
       rewardIssued: true,
       fineLevied: 0,
@@ -1644,7 +1644,7 @@
       userId: 'user-101',
       upvotes: 84,
       upvotedBy: ['user-101'],
-      imageBefore: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_overflow.jpg',
       imageAfter: null,
       recommendedResource: 'Heavy Hydraulic Compactor & 10-Ton Tipper Fleet',
       rewardIssued: false,
@@ -1692,8 +1692,8 @@
       userId: 'user-101',
       upvotes: 22,
       upvotedBy: ['user-101'],
-      imageBefore: 'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80',
-      imageAfter: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/electric_hazard.jpg',
+      imageAfter: 'assets/civic/streetlight_fixed.jpg',
       recommendedResource: 'Lineman Bucket Van (AP-05-EB)',
       rewardIssued: true,
       fineLevied: 0,
@@ -1739,7 +1739,7 @@
       userId: 'user-101',
       upvotes: 9,
       upvotedBy: ['user-101'],
-      imageBefore: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/water_leak.jpg',
       imageAfter: null,
       recommendedResource: 'Valve Repair Utility Van',
       rewardIssued: false,
@@ -1785,7 +1785,7 @@
       userId: 'user-102',
       upvotes: 42,
       upvotedBy: ['user-101', 'user-102'],
-      imageBefore: 'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/electric_hazard.jpg',
       imageAfter: null,
       recommendedResource: 'Hydraulic Bucket Truck (AP-05-EB)',
       rewardIssued: false,
@@ -1833,7 +1833,7 @@
       mq135GasPpm: 340,
       upvotes: 18,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/food_stall.jpg',
       imageAfter: null,
       recommendedResource: 'Food Safety Inspector Unit',
       rewardIssued: false,
@@ -1881,7 +1881,7 @@
       mq135GasPpm: 370,
       upvotes: 45,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/food_stall.jpg',
       imageAfter: null,
       recommendedResource: 'Food Safety Adulteration Cell',
       rewardIssued: false,
@@ -1917,7 +1917,7 @@
       userId: 'user-104',
       upvotes: 31,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/flooded_drain.jpg',
       imageAfter: null,
       recommendedResource: 'Municipal Water & Sanitation Unit',
       assignedWorker: 'Kakinada Quick Response Squad',
@@ -1954,7 +1954,7 @@
       userId: 'user-105',
       upvotes: 68,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_dump.jpg',
       imageAfter: null,
       recommendedResource: 'Beach Sweeping Machine & Team',
       assignedWorker: 'GVMC Coastal Squad',
@@ -1992,7 +1992,7 @@
       userId: 'user-201',
       upvotes: 19,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_overflow.jpg',
       imageAfter: null,
       recommendedResource: 'Collection Truck (AP-05-TX)',
       assignedWorker: 'GHMC South Zone Squad',
@@ -2029,7 +2029,7 @@
       userId: 'user-202',
       upvotes: 45,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/electric_hazard.jpg',
       imageAfter: null,
       recommendedResource: 'TSSPDCL Hydraulic Squad',
       assignedWorker: 'Madhapur Electrical Division',
@@ -2066,7 +2066,7 @@
       userId: 'user-301',
       upvotes: 38,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_dump.jpg',
       imageAfter: null,
       recommendedResource: 'PMC Compactor Unit',
       assignedWorker: 'PMC Ward 5 Squad',
@@ -2103,7 +2103,7 @@
       userId: 'user-302',
       upvotes: 72,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1584467735815-f778f274e296?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/flooded_drain.jpg',
       imageAfter: null,
       recommendedResource: 'BMC H-West Maintenance Squad',
       assignedWorker: 'BMC Civil Team',
@@ -2140,7 +2140,7 @@
       userId: 'user-401',
       upvotes: 54,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1503596476-1c12a8ba09a9?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_dump.jpg',
       imageAfter: null,
       recommendedResource: 'BBMP Heavy Tipper Squad',
       assignedWorker: 'BBMP East Zone Team',
@@ -2177,7 +2177,7 @@
       userId: 'user-402',
       upvotes: 63,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/electric_hazard.jpg',
       imageAfter: null,
       recommendedResource: 'BESCOM Heavy Rapid Squad',
       assignedWorker: 'BESCOM Whitefield Substation',
@@ -2214,7 +2214,7 @@
       userId: 'user-501',
       upvotes: 41,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1528323273322-d81458248d40?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/garbage_overflow.jpg',
       imageAfter: null,
       recommendedResource: 'GCC Compactor Unit',
       assignedWorker: 'GCC Zone 10 Team',
@@ -2254,7 +2254,7 @@
       mq135GasPpm: 520,
       upvotes: 35,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1534482421-64566f976cfa?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/food_stall.jpg',
       imageAfter: null,
       recommendedResource: 'Tamil Nadu FDA Squad',
       assignedWorker: 'Chennai FSO Squad 3',
@@ -2291,7 +2291,7 @@
       userId: 'user-601',
       upvotes: 49,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/pothole_damage.jpg',
       imageAfter: null,
       recommendedResource: 'NDMC Civil Repair Unit',
       assignedWorker: 'NDMC Central Division',
@@ -2328,7 +2328,7 @@
       userId: 'user-602',
       upvotes: 81,
       upvotedBy: [],
-      imageBefore: 'https://images.unsplash.com/photo-1509391365360-2e959784a276?w=800&auto=format&fit=crop&q=80',
+      imageBefore: 'assets/civic/electric_hazard.jpg',
       imageAfter: null,
       recommendedResource: 'BSES Emergency SCADA Squad',
       assignedWorker: 'BSES Central Squad 4',
@@ -2523,7 +2523,7 @@
           try {
             const trimmed = (data || []).map((item, idx) => {
               if (idx > 4 && item.imageBefore && item.imageBefore.startsWith('data:image')) {
-                return { ...item, imageBefore: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80' };
+                return { ...item, imageBefore: 'assets/civic/garbage_overflow.jpg' };
               }
               return item;
             });
@@ -2720,7 +2720,7 @@
       if (!issue) return null;
 
       issue.status = 'resolved';
-      issue.imageAfter = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80';
+      issue.imageAfter = 'assets/civic/food_hygiene_clean.jpg';
       issue.comments.push({
         author: 'Dr. Lakshmi Prasad (FSO)',
         text: `Re-inspected & Rectified! Gas Reading: ${gasPpm} PPM | Hygiene Score: ${score}/100. Outcome: ${outcome === 'passed' ? 'Compliant & Cleared (Grade A+ Issued)' : 'Probation Extended'}`,
@@ -2833,7 +2833,7 @@
         vendorId: vendorId,
         vendorName: data.vendorName,
         mq135GasPpm: 360,
-        imageBefore: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80',
+        imageBefore: 'assets/civic/food_stall.jpg',
         assignedWorker: 'Food Safety Officer (Dr. Lakshmi Prasad)',
         fineLevied: fineAmount
       });
@@ -6896,11 +6896,11 @@
   // Clickable Verified Sample Photo Presets
   window.selectSamplePhoto = function(type) {
     const samples = {
-      garbage: 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
-      pothole: 'https://images.unsplash.com/photo-1578328819058-b69f3a3b0f6b?w=800&auto=format&fit=crop&q=80',
-      spark: 'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80',
-      water: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
-      food: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80'
+      garbage: 'assets/civic/garbage_overflow.jpg',
+      pothole: 'assets/civic/pothole_damage.jpg',
+      spark: 'assets/civic/electric_hazard.jpg',
+      water: 'assets/civic/water_leak.jpg',
+      food: 'assets/civic/food_stall.jpg'
     };
 
     window.currentSelectedPhotoPreset = type;
@@ -7242,7 +7242,7 @@
               categoryIcon: '📱',
               severity: 'medium',
               severityLabel: 'ACTIVE',
-              imageBefore: mediaUrl || 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80'
+              imageBefore: mediaUrl || 'assets/civic/garbage_overflow.jpg'
             });
 
             replyContent = `
@@ -7288,7 +7288,7 @@
               categoryIcon: '⚡',
               severity: 'bulk',
               severityLabel: 'HIGH CRITICAL',
-              imageBefore: 'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80'
+              imageBefore: 'assets/civic/electric_hazard.jpg'
             });
 
             replyContent = `
@@ -7365,7 +7365,7 @@
     if (type === 'photo') {
       window.handleSendWaMessage(
         '📷 [Hazard Photo Uploaded: Garbage overflowing near Gandhi Statue Market Gate]',
-        'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
+        'assets/civic/garbage_overflow.jpg',
         false
       );
     } else if (type === 'power') {
@@ -8584,7 +8584,7 @@
       const deptName = issue.deptName || 'Sanitation & Civic Works';
       const issueTitle = issue.title || 'Civic Grievance';
       const issueLocation = issue.location || 'Surampalem, Andhra Pradesh';
-      const imgBefore = issue.imageBefore || 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80';
+      const imgBefore = issue.imageBefore || (issue.department === 'electricity' ? 'assets/civic/electric_hazard.jpg' : issue.department === 'roads' ? 'assets/civic/pothole_damage.jpg' : issue.department === 'water_supply' ? 'assets/civic/water_leak.jpg' : issue.department === 'food_safety' ? 'assets/civic/food_stall.jpg' : 'assets/civic/garbage_overflow.jpg');
 
       // 0. Dual-Location & Verified Reporter Profile Snapshot
       const reporterProfile = getIssueReporterProfile(issue);
@@ -9833,7 +9833,15 @@
     if (notesInput) notesInput.value = '';
 
     const photoInput = document.getElementById('workerPhotoAfterInput');
-    if (photoInput) photoInput.value = 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80';
+    if (photoInput) {
+      photoInput.value = issue.department === 'electricity'
+        ? 'assets/civic/streetlight_fixed.jpg'
+        : issue.department === 'food_safety'
+          ? 'assets/civic/food_hygiene_clean.jpg'
+          : issue.department === 'roads'
+            ? 'assets/civic/road_repaired.jpg'
+            : 'assets/civic/clean_street.jpg';
+    }
 
     window.openModal('workerCompleteTaskModal');
   };
@@ -10080,8 +10088,17 @@
         const ward = document.getElementById('modalReportWard').value;
         const dept = document.getElementById('reportDeptSelect').value;
 
-        // Use user captured photo or default fallback
-        const submittedImage = selectedReportImageBase64 || 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80';
+        // Use user captured photo or real-world department photo
+        const deptFallbackImg = dept === 'electricity'
+          ? 'assets/civic/electric_hazard.jpg'
+          : dept === 'roads'
+            ? 'assets/civic/pothole_damage.jpg'
+            : dept === 'water_supply'
+              ? 'assets/civic/water_leak.jpg'
+              : dept === 'food_safety'
+                ? 'assets/civic/food_stall.jpg'
+                : 'assets/civic/garbage_overflow.jpg';
+        const submittedImage = selectedReportImageBase64 || deptFallbackImg;
 
         const aiMeta = window.currentAiAnalysisData || {};
         const isAiConfirmed = aiMeta.aiDepartment ? (dept === aiMeta.aiDepartment ? 1 : 0) : 1;
@@ -10522,7 +10539,7 @@
           if (token) headers['Authorization'] = `Bearer ${token}`;
 
           const photoImg = document.getElementById('resolveModalPhotoAfterImg');
-          const photoSrc = photoImg && photoImg.src && !photoImg.src.endsWith('/') ? photoImg.src : 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80';
+          const photoSrc = photoImg && photoImg.src && !photoImg.src.endsWith('/') ? photoImg.src : 'assets/civic/clean_street.jpg';
 
           const resp = await fetch(`/api/issues/${activeIssueIdForModal}/resolve`, {
             method: 'POST',

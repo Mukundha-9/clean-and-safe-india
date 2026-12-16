@@ -77,7 +77,7 @@ def run_tests():
         "city": "Surampalem",
         "ward": "Ward 12 (Market Zone)",
         "severity": "high",
-        "imageBefore": "https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800",
+        "imageBefore": "assets/civic/garbage_overflow.jpg",
         "lat": 17.0010,
         "lng": 81.8045,
         "reportedBy": "KRISH",
@@ -158,7 +158,7 @@ def run_tests():
         "status": "Work Completed - Awaiting Verification",
         "targetStatus": "Work Completed - Awaiting Verification",
         "resolutionNotes": "Waste container cleared, secondary bins sanitized and power washed.",
-        "photoAfter": "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800",
+        "photoAfter": "assets/civic/clean_street.jpg",
         "workCompletedTimestamp": spoofed_ts
     }, token=tokens["worker_4"])
     after_call = int(time.time() * 1000)
@@ -251,7 +251,7 @@ def run_tests():
         "issueId": issue_id,
         "status": "Work Completed - Awaiting Verification",
         "resolutionNotes": "Perimeter thoroughly swept, secondary bins washed with disinfectant.",
-        "photoAfter": "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800"
+        "photoAfter": "assets/civic/clean_street.jpg"
     }, token=tokens["worker_4"])
 
     if status_recomp == 200 and res_recomp.get("issue", {}).get("workerStatus") == "Work Completed - Awaiting Verification":
@@ -265,7 +265,7 @@ def run_tests():
     before_verify = int(time.time() * 1000)
     status_ver, res_ver = http_request("POST", f"/api/issues/{issue_id}/resolve", {
         "notes": "Field execution verified and certified clean under ward sanitation protocol.",
-        "photoAfter": "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800"
+        "photoAfter": "assets/civic/clean_street.jpg"
     }, token=tokens["municipal_officer"])
     after_verify = int(time.time() * 1000)
 

@@ -124,7 +124,7 @@ class DatabaseManager {
       slaHoursLeft: 48,
       status: "pending",
       assignedWorker: issueData.department === 'electricity' ? "Suresh Babu (Lineman #LN-402)" : issueData.department === 'food_safety' ? "Dr. Lakshmi Prasad (FSO)" : "Ramesh Kumar (Sanitation Lead)",
-      imageBefore: issueData.imageBefore || "https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80",
+      imageBefore: issueData.imageBefore || "assets/civic/garbage_overflow.jpg",
       imageAfter: null,
       upvotes: 1,
       upvotedBy: [user.id],
@@ -188,7 +188,7 @@ class DatabaseManager {
 
     issue.status = "resolved";
     issue.resolutionNotes = resolutionNotes || "Issue resolved and field verified.";
-    issue.imageAfter = imageAfter || "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80";
+    issue.imageAfter = imageAfter || "assets/civic/clean_street.jpg";
     issue.resolvedAt = new Date().toISOString();
 
     // Reward the citizen reporter with +50 points and ₹30

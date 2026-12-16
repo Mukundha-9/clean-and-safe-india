@@ -1101,10 +1101,62 @@ def init_database():
     predictive_engine.init_predictive_tables(cursor)
     predictive_engine.seed_predictive_intelligence_data(conn)
     ai_engine.init_ai_settings(conn)
+    migrate_demo_images_to_real_world(conn)
     conn.commit()
 
     conn.close()
     print('[Database] SQLite database initialized successfully at', DB_FILE)
+
+
+def pick_real_world_before_image(dept, cat='', title=''):
+    """Selects an authentic local real-world civic photograph based on department/category/title."""
+    t = f"{dept or ''} {cat or ''} {title or ''}".lower()
+    if dept == 'food_safety' or 'food' in t or 'hygiene' in t or 'stall' in t:
+        return 'assets/civic/food_stall.jpg'
+    if dept == 'electricity' or any(k in t for k in ('spark', 'transformer', 'wire', 'streetlight', 'feeder', 'outage')):
+        return 'assets/civic/electric_hazard.jpg'
+    if dept == 'roads' or any(k in t for k in ('pothole', 'road', 'asphalt', 'paver', 'bitumen')):
+        return 'assets/civic/pothole_damage.jpg'
+    if any(k in t for k in ('drain', 'flood', 'gutter', 'culvert', 'silt', 'waterlogging')):
+        return 'assets/civic/flooded_drain.jpg'
+    if dept == 'water_supply' or any(k in t for k in ('water', 'pipe', 'leak')):
+        return 'assets/civic/water_leak.jpg'
+    if any(k in t for k in ('dump', 'open', 'carton', 'litter', 'black spot', 'night market')):
+        return 'assets/civic/garbage_dump.jpg'
+    return 'assets/civic/garbage_overflow.jpg'
+
+
+def pick_real_world_after_image(dept, cat='', title=''):
+    """Selects an authentic post-remediation civic photograph based on department/category/title."""
+    t = f"{dept or ''} {cat or ''} {title or ''}".lower()
+    if dept == 'food_safety' or 'food' in t:
+        return 'assets/civic/food_hygiene_clean.jpg'
+    if dept == 'electricity' or any(k in t for k in ('spark', 'transformer', 'wire', 'streetlight', 'feeder', 'outage')):
+        return 'assets/civic/streetlight_fixed.jpg'
+    if dept == 'roads' or any(k in t for k in ('pothole', 'road', 'asphalt', 'paver')):
+        return 'assets/civic/road_repaired.jpg'
+    return 'assets/civic/clean_street.jpg'
+
+
+def migrate_demo_images_to_real_world(conn):
+    """Upgrades legacy Unsplash/1px placeholder URLs in existing rows to local real-world civic photos while preserving real user uploads."""
+    cur = conn.cursor()
+    cur.execute('SELECT id, department, category, title, imageBefore, imageAfter FROM issues')
+    updates = []
+    for row in cur.fetchall():
+        iss_id, dept, cat, title, img_before, img_after = row
+        nb = img_before
+        na = img_after
+        if not img_before or 'unsplash.com' in str(img_before) or (str(img_before).startswith('data:image') and len(str(img_before)) < 250):
+            nb = pick_real_world_before_image(dept, cat, title)
+        if img_after and ('unsplash.com' in str(img_after) or (str(img_after).startswith('data:image') and len(str(img_after)) < 250)):
+            na = pick_real_world_after_image(dept, cat, title)
+        if nb != img_before or na != img_after:
+            updates.append((nb, na, iss_id))
+    if updates:
+        cur.executemany('UPDATE issues SET imageBefore = ?, imageAfter = ? WHERE id = ?', updates)
+        conn.commit()
+        print(f'[Database] Upgraded {len(updates)} issue image records to real-world local civic photographs.')
 
 def seed_initial_data(conn):
     cursor = conn.cursor()
@@ -1123,8 +1175,8 @@ def seed_initial_data(conn):
             'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (30 * 3600 * 1000), now + (18 * 3600 * 1000), 0.0, now - (4 * 3600 * 1000),
             0,
-            'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/garbage_overflow.jpg',
+            'assets/civic/clean_street.jpg',
             'KRISH', 'user-101',
             'K. Mukundha (Zonal Administrator)', now - (28 * 3600 * 1000),
             'Sanitation Rapid Fleet 1 (Lead: Ravi Kumar)', now - (26 * 3600 * 1000),
@@ -1149,8 +1201,8 @@ def seed_initial_data(conn):
             'medium', 'RESOLVED IN 18 HOURS', 'resolved',
             now - (24 * 3600 * 1000), now + (24 * 3600 * 1000), 0.0, now - (6 * 3600 * 1000),
             0,
-            'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/garbage_dump.jpg',
+            'assets/civic/clean_street.jpg',
             'KRISH', 'user-101',
             'K. Mukundha (Zonal Administrator)', now - (22 * 3600 * 1000),
             'Municipal Rapid Squad 4 (Lead: Ramesh)', now - (20 * 3600 * 1000),
@@ -1174,7 +1226,7 @@ def seed_initial_data(conn):
             'bulk', 'SLA BREACHED (>48H)', 'in_progress',
             now - (58 * 3600 * 1000), now - (10 * 3600 * 1000), 0.0, None,
             1,
-            'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/garbage_overflow.jpg',
             None,
             'KRISH', 'user-101',
             'K. Mukundha (Zonal Administrator)', now - (56 * 3600 * 1000),
@@ -1201,8 +1253,8 @@ def seed_initial_data(conn):
             'medium', 'RESOLVED IN 28 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0.0, now - (8 * 3600 * 1000),
             0,
-            'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/electric_hazard.jpg',
+            'assets/civic/streetlight_fixed.jpg',
             'KRISH', 'user-101',
             'K. Mukundha (Zonal Administrator)', now - (34 * 3600 * 1000),
             'Lineman Squad B (Lead: Suresh Kumar)', now - (32 * 3600 * 1000),
@@ -1226,7 +1278,7 @@ def seed_initial_data(conn):
             'medium', 'ACTIVE SLA (38H LEFT)', 'in_progress',
             now - (10 * 3600 * 1000), now + (38 * 3600 * 1000), 38.0, None,
             0,
-            'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/water_leak.jpg',
             None,
             'KRISH', 'user-101',
             'K. Mukundha (Zonal Administrator)', now - (8 * 3600 * 1000),
@@ -1249,7 +1301,7 @@ def seed_initial_data(conn):
             'Surampalem • Ward 12 (Market Zone), Gandhi Statue Main Road',
             'sparking_wire', 'Sparking Cable / Wire', '⚡', 'bulk', 'CRITICAL LIFE HAZARD', 'pending',
             now - (18 * 3600 * 1000), now + (30 * 3600 * 1000), 29.8, None, 0,
-            'https://images.unsplash.com/photo-1544724569-5f546fd6f2b5?w=800&auto=format&fit=crop&q=80', None,
+            'assets/civic/electric_hazard.jpg', None,
             'R. Venkatesh (Citizen)', 'user-103', 'K. Mukundha (Zonal Administrator)', now - (17 * 3600 * 1000),
             'Lineman Squad B (Suresh Kumar)', now - (16 * 3600 * 1000), 'Feeder Isolated & Line Repair Crew Active',
             'Lineman Bucket Van (AP-05-EB)', 28, json.dumps(['user-103', 'user-104', 'user-105']),
@@ -1267,7 +1319,7 @@ def seed_initial_data(conn):
             'Surampalem • Ward 14 (Campus Zone), College Road Food Court Lane 2',
             'food_hygiene', 'Food Hygiene Violation', '🍲', 'bulk', 'VIOLATION ON NOTICE', 'pending',
             now - (6 * 3600 * 1000), now + (42 * 3600 * 1000), 41.9, None, 0,
-            'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&auto=format&fit=crop&q=80', None,
+            'assets/civic/food_stall.jpg', None,
             'FoodGuard AI Sensor', 'system-fso', 'Dr. Lakshmi Prasad (FSO)', now - (5 * 3600 * 1000),
             'Food Safety Officer (Dr. Lakshmi Prasad)', now - (5 * 3600 * 1000), 'Statutory Notice FSSAI-AP-2026-V09 Served',
             'FSO Inspection Squad', 19, json.dumps(['user-103']),
@@ -1285,8 +1337,8 @@ def seed_initial_data(conn):
             'Surampalem • Ward 11 (Lake View Zone), Lake View Road',
             'pothole', 'Pothole / Road Damage', '🕳️', 'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0, now - (10 * 3600 * 1000), 0,
-            'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800&auto=format&fit=crop&q=80',
-            'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80',
+            'assets/civic/pothole_damage.jpg',
+            'assets/civic/road_repaired.jpg',
             'S. Rajesh (Citizen)', 'user-106', 'Consultant Officer K. Mukundha', now - (35 * 3600 * 1000),
             'Public Works Squad 2', now - (34 * 3600 * 1000), 'Field Execution Completed & Cleaned Proof Uploaded',
             'Collection Truck', 22, json.dumps(['user-106']),
@@ -2322,7 +2374,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'slaHoursLeft': 48.0,
                 'resolvedTimestamp': None,
                 'isSlaBreached': 0,
-                'imageBefore': body.get('imageBefore', 'https://images.unsplash.com/photo-1605600659908-0ef719419d41?w=800&auto=format&fit=crop&q=80'),
+                'imageBefore': body.get('imageBefore') or pick_real_world_before_image(dept_key, body.get('category', ''), body.get('title', '')),
                 'imageAfter': None,
                 'reportedBy': reporter_actor,
                 'reportedById': user_id,

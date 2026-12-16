@@ -810,7 +810,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const resolved = db.resolveIssue(
         activeIssueIdForModal,
         notes,
-        resolvePhotoBase64 || "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?w=800&auto=format&fit=crop&q=80"
+        resolvePhotoBase64 || "assets/civic/clean_street.jpg"
       );
 
       resolveForm.reset();
