@@ -2269,11 +2269,17 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         final_ward_status = eval_status
                         raw_ward = 'Kakinada Municipal Limits (Ward Verification Required)'
                     else:
-                        # BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED or unmapped sliver
-                        final_ward_num = None
-                        final_corp_name = None
-                        final_ward_status = eval_status or 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
-                        raw_ward = 'Kakinada Municipal Limits (66-Ward GIS Pending)'
+                        # BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED -> support Demo Mode manual ward 1..66 when provided
+                        if req_ward_num is not None and not kakinada_gis.load_validated_66_wards():
+                            final_ward_num = req_ward_num
+                            final_corp_name = kakinada_gis.get_corporator_for_ward(req_ward_num, conn)
+                            final_ward_status = 'DEMO_MANUAL_WARD_SELECTION'
+                            raw_ward = f"Ward {req_ward_num}"
+                        else:
+                            final_ward_num = None
+                            final_corp_name = None
+                            final_ward_status = eval_status or 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
+                            raw_ward = 'Kakinada Municipal Limits (66-Ward GIS Pending)'
                 else:
                     # Strictly outside Kakinada Municipal Corporation limits -> never assign a Kakinada ward
                     final_ward_status = gps_eval.get('wardIdentificationStatus')
@@ -2282,10 +2288,16 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     final_mayor_name = None
             elif str(raw_city).strip().lower() == 'kakinada':
                 final_mayor_name = kakinada_gis.get_mayor_name(conn)
-                final_ward_num = None
-                final_corp_name = None
-                final_ward_status = 'GPS_DENIED_MAP_PIN_REQUIRED' if raw_gps_denied else 'MAP_PIN_REQUIRED'
-                raw_ward = 'Kakinada Municipal Limits (Map Location Pending)'
+                if req_ward_num is not None and not kakinada_gis.load_validated_66_wards():
+                    final_ward_num = req_ward_num
+                    final_corp_name = kakinada_gis.get_corporator_for_ward(req_ward_num, conn)
+                    final_ward_status = 'DEMO_MANUAL_WARD_SELECTION'
+                    raw_ward = f"Ward {req_ward_num}"
+                else:
+                    final_ward_num = None
+                    final_corp_name = None
+                    final_ward_status = 'GPS_DENIED_MAP_PIN_REQUIRED' if raw_gps_denied else 'MAP_PIN_REQUIRED'
+                    raw_ward = 'Kakinada Municipal Limits (Map Location Pending)'
 
             new_issue = {
                 'id': issue_id,

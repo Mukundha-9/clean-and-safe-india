@@ -330,7 +330,28 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
         self.assertEqual(c_bad, 400)
 
         # 7b-2. Submitting inside KMC limits (16.9600, 82.2400) without 66-ward GeoJSON dataset
-        # Must NOT accept a manual ward override; must honestly report BOUNDARY_DATASET_MISSING
+        # Without manual ward selection -> must report BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED
+        c_kkd_no_w, r_kkd_no_w = self._post('/api/issues', {
+            'title': 'Drain blockage in Kakinada (pending ward)',
+            'description': 'Overflowing stormwater drain',
+            'state': 'Andhra Pradesh',
+            'city': 'Kakinada',
+            'ward': 'Kakinada Municipal Limits',
+            'street': 'Main Road',
+            'department': 'sanitation',
+            'lat': 16.9600,
+            'lng': 82.2400,
+            'gpsAccuracy': 9
+        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        self.assertEqual(c_kkd_no_w, 200)
+        iss_no_w = r_kkd_no_w['issue']
+        self.assertEqual(iss_no_w['inKakinadaLimits'], 1)
+        self.assertIsNone(iss_no_w['wardNumber'])
+        self.assertIsNone(iss_no_w['corporatorName'])
+        self.assertEqual(iss_no_w['mayorName'], 'Akula Bhavani')
+        self.assertEqual(iss_no_w['wardIdentificationStatus'], 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED')
+
+        # 7b-3. Demo Mode – Manual Ward Selection inside KMC limits (Ward 12 -> Mariyamma Vasupilli)
         c_kkd, r_kkd = self._post('/api/issues', {
             'title': 'Drain blockage in Kakinada',
             'description': 'Overflowing stormwater drain',
@@ -347,10 +368,16 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
         self.assertEqual(c_kkd, 200)
         iss_kkd = r_kkd['issue']
         self.assertEqual(iss_kkd['inKakinadaLimits'], 1)
-        self.assertIsNone(iss_kkd['wardNumber'])
-        self.assertIsNone(iss_kkd['corporatorName'])
+        self.assertEqual(iss_kkd['wardNumber'], 12)
+        self.assertEqual(iss_kkd['corporatorName'], 'Mariyamma Vasupilli')
         self.assertEqual(iss_kkd['mayorName'], 'Akula Bhavani')
-        self.assertEqual(iss_kkd['wardIdentificationStatus'], 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED')
+        self.assertEqual(iss_kkd['wardIdentificationStatus'], 'DEMO_MANUAL_WARD_SELECTION')
+
+        # Reset isolated test DB citizen daily quota before testing Surampalem lifecycle workflow
+        qconn = sqlite3.connect(server.DB_FILE)
+        qconn.execute("DELETE FROM citizen_quotas")
+        qconn.commit()
+        qconn.close()
 
         # 7c. Existing Surampalem workflow preserved end-to-end (Submit -> Assign -> Resolve -> Verify)
         c_sur, r_sur = self._post('/api/issues', {

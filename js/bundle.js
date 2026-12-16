@@ -3190,10 +3190,10 @@
       <div style="display: flex; align-items: center; gap: 0.75rem;">
         <span style="font-size: 1.25rem;">${icon || '🔔'}</span>
         <div>
-          <div style="font-weight: 700; font-size: 0.9rem; color: #f8fafc;">${message}</div>
+          <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-bright);">${message}</div>
         </div>
       </div>
-      <button style="background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #94a3b8;" onclick="this.parentElement.remove()">✕</button>
+      <button style="background: none; border: none; font-size: 1.1rem; cursor: pointer; color: var(--text-secondary);" onclick="this.parentElement.remove()">✕</button>
     `;
 
     container.appendChild(toast);
@@ -3613,17 +3613,51 @@
     const state = stateEl ? stateEl.value : 'Andhra Pradesh';
     const wardSelect = document.getElementById('modalReportWard');
     const wardContainer = document.getElementById('modalReportWardContainer');
+    const modeBadge = document.getElementById('modalWardModeBadge');
     if (!wardSelect) return;
 
     const cityData = (GEOSPATIAL_DIRECTORY[state] || {})[city];
     const wardNames = Object.keys(cityData ? cityData.wards : {});
     if (city === 'Kakinada') {
-      // Kakinada wards (1-66) are automatically determined via GPS / Map Pin, never via manual dropdown
-      if (wardContainer) wardContainer.style.display = 'none';
-      wardSelect.innerHTML = '<option value="">Auto-detected via GPS / Map</option>';
-      if (currentKakinadaWardState && currentKakinadaWardState.wardNumber) {
-        wardSelect.innerHTML += `<option value="Ward ${currentKakinadaWardState.wardNumber}" selected>Ward ${currentKakinadaWardState.wardNumber}</option>`;
-      }
+      const renderKmcWardControls = () => {
+        const bs = (window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus) || {};
+        const ward66Loaded = Boolean(bs.ward66BoundaryLoaded);
+        if (ward66Loaded) {
+          // Future Automatic GPS-Based Mode: 66-ward GIS dataset is active
+          if (wardContainer) wardContainer.style.display = 'none';
+          if (modeBadge) modeBadge.style.display = 'none';
+          wardSelect.innerHTML = '<option value="">Auto-detected via GPS / Map</option>';
+          if (currentKakinadaWardState && currentKakinadaWardState.wardNumber) {
+            wardSelect.innerHTML += `<option value="Ward ${currentKakinadaWardState.wardNumber}" selected>Ward ${currentKakinadaWardState.wardNumber}</option>`;
+          }
+        } else {
+          // Demo Mode – Manual Ward Selection (66-ward GIS polygon dataset pending)
+          if (wardContainer) wardContainer.style.display = '';
+          if (modeBadge) {
+            modeBadge.style.display = 'inline-flex';
+            modeBadge.textContent = 'Demo Mode – Manual Ward Selection';
+          }
+          const corps = (window.kmcDirectoryCache && Array.isArray(window.kmcDirectoryCache.corporators))
+            ? window.kmcDirectoryCache.corporators
+            : [];
+          const existingNum = (currentKakinadaWardState && currentKakinadaWardState.wardNumber)
+            ? Number(currentKakinadaWardState.wardNumber)
+            : ((String(wardSelect.value || '').match(/(\d+)/) || [])[1] ? Number(String(wardSelect.value).match(/(\d+)/)[1]) : null);
+
+          let optionsHtml = '<option value="">-- Select Ward (1–66) --</option>';
+          for (let i = 1; i <= 66; i++) {
+            const c = corps.find(item => Number(item.ward_number) === i);
+            const corpLabel = c ? ` — ${c.name}` : '';
+            optionsHtml += `<option value="Ward ${i}">Ward ${i}${corpLabel}</option>`;
+          }
+          wardSelect.innerHTML = optionsHtml;
+          if (existingNum >= 1 && existingNum <= 66) {
+            wardSelect.value = `Ward ${existingNum}`;
+          }
+        }
+      };
+
+      renderKmcWardControls();
       // If browser hasn't locked a Kakinada pin yet, center the interactive map on Kakinada city limits
       if (!currentGpsLockedByBrowser || currentKakinadaWardState.inKakinadaLimits === false) {
         const kmcCoords = (cityData && cityData.coords) ? cityData.coords : [16.9600, 82.2400];
@@ -3632,10 +3666,14 @@
         }
       }
       window.ensureKmcDirectoryLoaded().then(() => {
+        if (document.getElementById('modalReportCity')?.value === 'Kakinada') {
+          renderKmcWardControls();
+        }
         window.refreshModalKakinadaPanel();
       });
     } else {
       if (wardContainer) wardContainer.style.display = '';
+      if (modeBadge) modeBadge.style.display = 'none';
       wardSelect.innerHTML = wardNames.map(w => `<option value="${w}">${w}</option>`).join('');
       if (!currentGpsLockedByBrowser && cityData && Array.isArray(cityData.coords) && window.updateReportMapMarker && reportLocationMapInstance) {
         window.updateReportMapMarker(cityData.coords[0], cityData.coords[1], null, true);
@@ -3646,7 +3684,33 @@
 
   window.handleModalWardChange = function(wardVal) {
     const cityEl = document.getElementById('modalReportCity');
-    if (cityEl && cityEl.value !== 'Kakinada') {
+    if (cityEl && cityEl.value === 'Kakinada') {
+      const ward66Loaded = Boolean(window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus && window.kmcDirectoryCache.boundaryStatus.ward66BoundaryLoaded);
+      if (!ward66Loaded) {
+        const match = String(wardVal || '').match(/(\d+)/);
+        const wNum = match ? parseInt(match[1], 10) : null;
+        if (wNum && wNum >= 1 && wNum <= 66) {
+          if (currentKakinadaWardState.inKakinadaLimits === false) {
+            showToast('Coordinates are currently outside Kakinada limits. Move map pin inside Kakinada first.', 'warning', '📍');
+          } else {
+            currentKakinadaWardState.wardNumber = wNum;
+            currentKakinadaWardState.corporatorName = window.getKmcCorporatorLocal(wNum) || null;
+            currentKakinadaWardState.mayorName = (window.kmcDirectoryCache && window.kmcDirectoryCache.mayor) || 'Akula Bhavani';
+            currentKakinadaWardState.wardIdentificationStatus = 'DEMO_MANUAL_WARD_SELECTION';
+            currentKakinadaWardState.requiresVerification = false;
+            currentKakinadaWardState.message = 'Demo Mode – Manual Ward Selection: Corporator automatically retrieved. Automatic GIS polygon matching will activate once official 66-ward boundaries are loaded.';
+          }
+        } else {
+          currentKakinadaWardState.wardNumber = null;
+          currentKakinadaWardState.corporatorName = null;
+          currentKakinadaWardState.wardIdentificationStatus = currentKakinadaWardState.inKakinadaLimits === true
+            ? 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
+            : (currentKakinadaWardState.inKakinadaLimits === false ? 'OUTSIDE_KAKINADA_LIMITS' : 'PENDING_GPS');
+          currentKakinadaWardState.message = '';
+        }
+      }
+      window.refreshModalKakinadaPanel();
+    } else if (cityEl && cityEl.value !== 'Kakinada') {
       window.refreshModalKakinadaPanel();
     }
   };
@@ -4539,6 +4603,85 @@
     const resolutionRate = totalReports > 0 ? Math.round((resolvedCount / totalReports) * 100) : 100;
     const rewardsPaid = resolvedCount * 50;
     const finesCollected = issues.reduce((sum, i) => sum + (i.fineLevied || 0), 0) + (db.finesCollected || 2500);
+
+    // Real-Data Analytics Strip (No invented stats)
+    const analyticsStrip = document.getElementById('munAnalyticsStrip');
+    if (analyticsStrip) {
+      const unassignedCount = issues.filter(i => i.status !== 'resolved' && (!i.assignedWorker || i.assignedWorker === 'Unassigned' || !i.assignedTimestamp)).length;
+      const inProgressCount = issues.filter(i => i.status !== 'resolved' && i.status !== 'work_completed' && i.assignedWorker && i.assignedWorker !== 'Unassigned' && i.assignedTimestamp).length;
+      const awaitingVerifyCount = issues.filter(i => i.status === 'work_completed' || i.workerStatus === 'Work Completed - Awaiting Verification').length;
+      const overdueCount = issues.filter(i => i.status !== 'resolved' && (i.status === 'escalated' || i.isSlaBreached || (i.slaDeadline && Date.now() > i.slaDeadline))).length;
+
+      const deptCounts = {};
+      const wardCounts = {};
+      const sevCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+      issues.forEach(i => {
+        const dName = i.deptName || i.department || 'Sanitation';
+        deptCounts[dName] = (deptCounts[dName] || 0) + 1;
+        const wLabel = i.wardNumber ? `KMC Ward ${i.wardNumber}` : (i.ward || 'Unspecified');
+        wardCounts[wLabel] = (wardCounts[wLabel] || 0) + 1;
+        const sv = String(i.severity || 'medium').toLowerCase();
+        sevCounts[sv in sevCounts ? sv : 'medium'] += 1;
+      });
+      const maxDept = Math.max(1, ...Object.values(deptCounts));
+      const deptRowsHtml = Object.entries(deptCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([name, cnt]) => {
+          const pct = Math.round((cnt / maxDept) * 100);
+          const shortName = name.replace(' & Waste Management', '').replace(' Department', '');
+          return `
+            <div class="mun-bar-row">
+              <div class="mun-bar-meta"><span>${shortName}</span><strong>${cnt}</strong></div>
+              <div class="mun-bar-track"><div class="mun-bar-fill" style="width:${pct}%;"></div></div>
+            </div>`;
+        }).join('') || '<div class="mun-empty-note">No department complaints in active filter</div>';
+
+      const topWardsHtml = Object.entries(wardCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([w, cnt]) => `<span class="mun-ward-chip"><strong>${w}</strong>: ${cnt}</span>`)
+        .join('') || '<span class="mun-empty-note">No ward records yet</span>';
+
+      analyticsStrip.innerHTML = `
+        <div class="mun-analytics-card">
+          <div class="mun-ac-title"><span>📋</span> Lifecycle &amp; SLA Queue Breakdown</div>
+          <div class="mun-status-pills">
+            <div class="mun-sp-item"><span class="mun-sp-num">${unassignedCount}</span><span class="mun-sp-lbl">New / Pending</span></div>
+            <div class="mun-sp-item"><span class="mun-sp-num">${inProgressCount}</span><span class="mun-sp-lbl">In Progress</span></div>
+            <div class="mun-sp-item"><span class="mun-sp-num">${awaitingVerifyCount}</span><span class="mun-sp-lbl">Verify Queue</span></div>
+            <div class="mun-sp-item is-danger"><span class="mun-sp-num">${overdueCount}</span><span class="mun-sp-lbl">Overdue SLA</span></div>
+            <div class="mun-sp-item is-ok"><span class="mun-sp-num">${resolvedCount}</span><span class="mun-sp-lbl">Resolved</span></div>
+          </div>
+          <div class="mun-ac-footnote">Computed live from ${totalReports} database complaint record(s)</div>
+        </div>
+        <div class="mun-analytics-card">
+          <div class="mun-ac-title"><span>🏢</span> Department Complaint Load</div>
+          <div class="mun-bar-list">${deptRowsHtml}</div>
+        </div>
+        <div class="mun-analytics-card">
+          <div class="mun-ac-title"><span>🎯</span> Severity &amp; Active Wards</div>
+          <div class="mun-sev-row">
+            <span class="mun-sev-pill sev-crit">Critical: <strong>${sevCounts.critical}</strong></span>
+            <span class="mun-sev-pill sev-high">High: <strong>${sevCounts.high}</strong></span>
+            <span class="mun-sev-pill sev-med">Medium: <strong>${sevCounts.medium}</strong></span>
+            <span class="mun-sev-pill sev-low">Low: <strong>${sevCounts.low}</strong></span>
+          </div>
+          <div class="mun-ward-chips-wrap">${topWardsHtml}</div>
+        </div>
+      `;
+    }
+
+    // Sync ward filter options from real database records
+    const queueWardSelect = document.getElementById('munQueueWardFilter');
+    if (queueWardSelect) {
+      const prevWardFilter = queueWardSelect.value || 'all';
+      const uniqueWards = [...new Set(issues.map(i => i.wardNumber ? `Ward ${i.wardNumber}` : (i.ward || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      queueWardSelect.innerHTML = '<option value="all">All Wards</option>' + uniqueWards.map(w => `<option value="${w}">${w}</option>`).join('');
+      if ([...queueWardSelect.options].some(o => o.value === prevWardFilter)) {
+        queueWardSelect.value = prevWardFilter;
+      }
+    }
     const activeHotspotsCount = (db.predictiveHotspots && db.predictiveHotspots.length) || 6;
 
     const totalEl = document.getElementById('munTotalReports');
@@ -4700,11 +4843,51 @@
           }).join('');
       }
 
-      // 2. Full 7-Column Layout for SLA Triage Queue Tab (munIncidentTableBody_queue)
+      // 2. Full 7-Column Layout for SLA Triage Queue Tab (munIncidentTableBody_queue) with Multi-Criteria Filters
       if (tableBodyQueue) {
-        tableBodyQueue.innerHTML = displayIssues.length === 0
-          ? `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #94a3b8; font-size: 0.85rem;">No civic incidents found in the selected jurisdiction (${selectedState} → ${selectedCity} → ${selectedWard}).</td></tr>`
-          : displayIssues.map(issue => {
+        const qSearch = (document.getElementById('munQueueSearchInput')?.value || '').trim().toLowerCase();
+        const qWard = document.getElementById('munQueueWardFilter')?.value || 'all';
+        const qDept = document.getElementById('munQueueDeptFilter')?.value || 'all';
+        const qSev = document.getElementById('munQueueSeverityFilter')?.value || 'all';
+        const qStatus = document.getElementById('munQueueStatusFilter')?.value || 'all';
+        const qDate = document.getElementById('munQueueDateFilter')?.value || 'all';
+        const nowMs = Date.now();
+        const cutoffMs = qDate === '24h' ? 86400000 : qDate === '7d' ? 7 * 86400000 : qDate === '30d' ? 30 * 86400000 : 0;
+
+        const queueFiltered = displayIssues.filter(i => {
+          if (qSearch) {
+            const hay = `${i.id || ''} ${i.title || ''} ${i.location || ''} ${i.reportedBy || ''} ${i.corporatorName || ''} ${i.deptName || ''}`.toLowerCase();
+            if (!hay.includes(qSearch)) return false;
+          }
+          if (qWard !== 'all') {
+            const wText = i.wardNumber ? `Ward ${i.wardNumber}` : (i.ward || '');
+            if (wText !== qWard && !(i.location || '').includes(qWard)) return false;
+          }
+          if (qDept !== 'all' && (i.department || 'sanitation') !== qDept) return false;
+          if (qSev !== 'all' && String(i.severity || 'medium').toLowerCase() !== qSev) return false;
+          if (qStatus !== 'all') {
+            const res = i.status === 'resolved';
+            const ov = !res && (i.status === 'escalated' || i.isSlaBreached || (i.slaDeadline && nowMs > i.slaDeadline));
+            const ver = i.status === 'work_completed' || i.workerStatus === 'Work Completed - Awaiting Verification';
+            const unass = !res && (!i.assignedWorker || i.assignedWorker === 'Unassigned' || !i.assignedTimestamp);
+            if (qStatus === 'new' && !unass) return false;
+            if (qStatus === 'in_progress' && (res || unass || ver)) return false;
+            if (qStatus === 'work_completed' && !ver) return false;
+            if (qStatus === 'overdue' && !ov) return false;
+            if (qStatus === 'resolved' && !res) return false;
+          }
+          if (cutoffMs && (nowMs - (i.timestamp || nowMs)) > cutoffMs) return false;
+          return true;
+        });
+
+        const filterSummaryEl = document.getElementById('munQueueFilterSummary');
+        if (filterSummaryEl) {
+          filterSummaryEl.textContent = `Showing ${queueFiltered.length} of ${displayIssues.length} tickets`;
+        }
+
+        tableBodyQueue.innerHTML = queueFiltered.length === 0
+          ? `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.85rem;">No civic incidents match the active filters (${selectedState} → ${selectedCity} → ${selectedWard}).</td></tr>`
+          : queueFiltered.map(issue => {
             const isResolved = issue.status === 'resolved';
             const isEscalated = issue.status === 'escalated' || issue.isSlaBreached;
             const reportedTimeStr = formatReportDateTime(issue.timestamp);
@@ -4732,15 +4915,15 @@
                     ` : ''}
                   </div>
                   <div style="font-size: 0.75rem; color: var(--command-text-muted);">📍 ${issue.location}</div>
-                  <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">👤 ${issue.reportedBy || 'Citizen'} • 👷 ${issue.assignedWorker || 'Squad'}</div>
+                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">👤 ${issue.reportedBy || 'Citizen'} • 👷 ${issue.assignedWorker || 'Squad'}</div>
                 </td>
                 <td>
-                  <div style="font-size: 0.78rem; color: #38bdf8; font-weight: 700;">${issue.state || 'Andhra Pradesh'}</div>
+                  <div style="font-size: 0.78rem; color: var(--accent-primary); font-weight: 700;">${issue.state || 'Andhra Pradesh'}</div>
                   <div style="font-size: 0.72rem; color: var(--command-text-muted);">${issue.city || 'Surampalem'} • ${issue.ward || 'Ward 12'}</div>
                 </td>
                 <td><span class="cat-badge">${issue.deptIcon} ${issue.deptName}</span></td>
                 <td>
-                  <span class="badge" style="background: rgba(255,255,255,0.06); color: ${issue.severity === 'critical' ? '#f87171' : issue.severity === 'high' ? '#fbbf24' : '#34d399'}; font-weight: 700; border: 1px solid rgba(255,255,255,0.1);">
+                  <span class="badge" style="background: rgba(15, 23, 42, 0.06); color: ${issue.severity === 'critical' ? '#dc2626' : issue.severity === 'high' ? '#d97706' : '#059669'}; font-weight: 700; border: 1px solid var(--border);">
                     ${(issue.severity || 'medium').toUpperCase()}
                   </span>
                 </td>
@@ -4765,7 +4948,7 @@
                           🔄 Reassign
                         </button>
                       `}
-                      <button class="btn btn-sm btn-outline" style="border-color: #475569; color: #cbd5e1; padding: 0.35rem 0.55rem;" onclick="window.openResolveModal('${issue.id}')">Resolve</button>
+                      <button class="btn btn-sm btn-outline" style="border-color: var(--border); color: var(--text-bright); padding: 0.35rem 0.55rem;" onclick="window.openResolveModal('${issue.id}')">Resolve</button>
                     ` : `<span style="font-size: 0.8rem; color: #10b981; font-weight: 700;">Done</span>`}
                   </div>
                 </td>
@@ -4812,9 +4995,9 @@
               </div>
               <h3 style="font-size: 1.1rem; color: var(--text-bright); margin: 0.4rem 0;">${task.title}</h3>
               <p style="font-size: 0.82rem; color: var(--text-muted);">${task.description}</p>
-              <div style="font-size: 0.75rem; color: #94a3b8; margin: 0.4rem 0;">📍 ${task.location}</div>
+              <div style="font-size: 0.75rem; color: var(--text-secondary); margin: 0.4rem 0;">📍 ${task.location}</div>
               ${isAwaitingVerification ? `
-                <div style="margin: 0.5rem 0; padding: 0.45rem 0.6rem; background: rgba(234, 179, 8, 0.08); border-left: 3px solid #eab308; border-radius: 4px; font-size: 0.76rem; color: #fef08a;">
+                <div style="margin: 0.5rem 0; padding: 0.45rem 0.6rem; background: rgba(217, 119, 6, 0.10); border-left: 3px solid var(--accent-warning); border-radius: 4px; font-size: 0.76rem; color: var(--text-primary);">
                   <strong>Field Resolution Submitted:</strong> "${task.resolutionNotes || 'Remediation completed.'}"
                 </div>
               ` : ''}
@@ -4912,10 +5095,10 @@
               <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 0.4rem;">${issue.title}</h3>
               <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;">${issue.description}</p>
               
-              <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); padding: 0.6rem; border-radius: 6px; font-size: 0.78rem; margin-bottom: 0.85rem; color: #cbd5e1;">
+              <div style="background: var(--bg-elevated); border: 1px solid var(--border); padding: 0.6rem; border-radius: 6px; font-size: 0.78rem; margin-bottom: 0.85rem; color: var(--text-primary);">
                 <div>📍 <strong>Location:</strong> ${issue.location}</div>
                 <div>🥩 <strong>MQ-135 Gas:</strong> ${issue.mq135GasPpm ? issue.mq135GasPpm + ' PPM' : '340 PPM (Elevated)'}</div>
-                ${issue.fineLevied ? `<div style="color:#f87171;">⚖️ <strong>Fine Imposed:</strong> ₹${issue.fineLevied}</div>` : ''}
+                ${issue.fineLevied ? `<div style="color: var(--accent-danger);">⚖️ <strong>Fine Imposed:</strong> ₹${issue.fineLevied}</div>` : ''}
               </div>
 
               <div class="food-action-row">
@@ -5114,20 +5297,20 @@
                   <span><strong>${issue.location}</strong></span>
                 </div>
 
-                <div style="background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.2); padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.78rem; color: #cbd5e1; margin-bottom: 0.85rem;">
-                  <div>👷 <strong>Squad:</strong> ${issue.assignedWorker || 'Squad 4'} • <span style="color: ${isCompletedAwaiting ? '#facc15' : isOnSite ? '#34d399' : isEnRoute ? '#38bdf8' : '#38bdf8'}; font-weight: 700;">Current status: ${currentWorkerStatus}</span></div>
-                  <div style="color: #fbbf24; margin-top: 3px;">📅 <strong>Assigned Time:</strong> ${assignedTimeStr}</div>
-                  ${issue.enRouteTimestamp ? `<div style="color: #38bdf8; margin-top: 3px;">🚗 <strong>Departed En Route:</strong> ${formatReportDateTime(issue.enRouteTimestamp)}</div>` : ''}
-                  ${issue.arrivedTimestamp ? `<div style="color: #34d399; margin-top: 3px;">📍 <strong>Arrived On Site:</strong> ${formatReportDateTime(issue.arrivedTimestamp)}</div>` : ''}
-                  ${issue.workCompletedTimestamp ? `<div style="color: #facc15; margin-top: 3px;">🛠️ <strong>Work Completed:</strong> ${formatReportDateTime(issue.workCompletedTimestamp)}</div>` : ''}
-                  <div style="color: #94a3b8; margin-top: 3px;">⏱️ <strong>Target SLA:</strong> ${deadlineTimeStr}</div>
+                <div style="background: var(--bg-elevated); border: 1px solid var(--border); padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.78rem; color: var(--text-primary); margin-bottom: 0.85rem;">
+                  <div>👷 <strong>Squad:</strong> ${issue.assignedWorker || 'Squad 4'} • <span style="color: ${isCompletedAwaiting ? 'var(--accent-warning)' : isOnSite ? 'var(--accent-success)' : 'var(--accent-primary)'}; font-weight: 700;">Current status: ${currentWorkerStatus}</span></div>
+                  <div style="color: var(--accent-warning); margin-top: 3px;">📅 <strong>Assigned Time:</strong> ${assignedTimeStr}</div>
+                  ${issue.enRouteTimestamp ? `<div style="color: var(--accent-primary); margin-top: 3px;">🚗 <strong>Departed En Route:</strong> ${formatReportDateTime(issue.enRouteTimestamp)}</div>` : ''}
+                  ${issue.arrivedTimestamp ? `<div style="color: var(--accent-success); margin-top: 3px;">📍 <strong>Arrived On Site:</strong> ${formatReportDateTime(issue.arrivedTimestamp)}</div>` : ''}
+                  ${issue.workCompletedTimestamp ? `<div style="color: var(--accent-warning); margin-top: 3px;">🛠️ <strong>Work Completed:</strong> ${formatReportDateTime(issue.workCompletedTimestamp)}</div>` : ''}
+                  <div style="color: var(--text-secondary); margin-top: 3px;">⏱️ <strong>Target SLA:</strong> ${deadlineTimeStr}</div>
                   ${issue.resolutionNotes ? `
-                    <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(255,255,255,0.1); color: #fef08a;">
+                    <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); color: var(--text-bright);">
                       📝 <strong>Completion Note:</strong> "${issue.resolutionNotes}"
                     </div>
                   ` : ''}
                   ${issue.supervisorNotes ? `
-                    <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(255,255,255,0.1); color: #7dd3fc;">
+                    <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); color: var(--accent-primary);">
                       📋 <strong>Supervisor Instruction:</strong> ${issue.supervisorNotes}
                     </div>
                   ` : ''}
@@ -5135,40 +5318,40 @@
 
                 <div style="display: flex; flex-direction: column; gap: 0.45rem;">
                   ${isCompletedAwaiting ? `
-                    <div style="width: 100%; padding: 0.55rem 0.65rem; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 4px; font-size: 0.78rem; color: #facc15; text-align: center; font-weight: 700;">
+                    <div style="width: 100%; padding: 0.55rem 0.65rem; background: rgba(217, 119, 6, 0.12); border: 1px solid rgba(217, 119, 6, 0.35); border-radius: 6px; font-size: 0.78rem; color: var(--accent-warning); text-align: center; font-weight: 700;">
                       🟡 Work Completed — Awaiting Officer Verification
                     </div>
-                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(234, 179, 8, 0.08); border: 1px solid rgba(234, 179, 8, 0.2); border-radius: 4px; font-size: 0.74rem; color: #fef08a; text-align: center;">
-                      Remediation notes & proof submitted • Municipal sign-off pending
+                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; font-size: 0.74rem; color: var(--text-secondary); text-align: center;">
+                      Remediation notes &amp; proof submitted • Municipal sign-off pending
                     </div>
                   ` : isOnSite ? `
                     <button type="button" class="btn btn-primary btn-sm" onclick="window.openWorkerCompleteModal('${issue.id}')" style="width: 100%; background: linear-gradient(135deg, #059669, #10b981); font-weight: 700; cursor: pointer; padding: 0.55rem; color: white;">
-                      <span>🛠️</span> Complete Work & Submit Proof
+                      <span>🛠️</span> Complete Work &amp; Submit Proof
                     </button>
-                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 4px; font-size: 0.74rem; color: #6ee7b7; text-align: center;">
-                      🟢 On Site • Conduct Remediation & Submit Proof
+                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(15, 118, 110, 0.10); border: 1px solid rgba(15, 118, 110, 0.25); border-radius: 6px; font-size: 0.74rem; color: var(--accent-success); text-align: center;">
+                      🟢 On Site • Conduct Remediation &amp; Submit Proof
                     </div>
                   ` : isEnRoute ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.markWorkerTaskArrived('${issue.id}')" style="width: 100%; background: linear-gradient(135deg, #0284c7, #0ea5e9); font-weight: 700; cursor: pointer; padding: 0.55rem; color: white;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window.markWorkerTaskArrived('${issue.id}')" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
                       <span>📍</span> Mark Arrived at Site
                     </button>
-                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.25); border-radius: 4px; font-size: 0.74rem; color: #7dd3fc; text-align: center;">
+                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(29, 78, 216, 0.08); border: 1px solid rgba(29, 78, 216, 0.22); border-radius: 6px; font-size: 0.74rem; color: var(--accent-primary); text-align: center;">
                       🚗 En Route to Site • Log Arrival when on Site
                     </div>
                   ` : `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.startWorkerTaskEnRoute('${issue.id}')" style="width: 100%; background: linear-gradient(135deg, #0284c7, #38bdf8); font-weight: 700; cursor: pointer; padding: 0.55rem; color: #021226;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window.startWorkerTaskEnRoute('${issue.id}')" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
                       <span>🚗</span> Start En Route
                     </button>
-                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 4px; font-size: 0.74rem; color: #7dd3fc; text-align: center;">
+                    <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(29, 78, 216, 0.08); border: 1px solid rgba(29, 78, 216, 0.22); border-radius: 6px; font-size: 0.74rem; color: var(--accent-primary); text-align: center;">
                       📋 Work Order Assigned • Ready for Transit
                     </div>
                   `}
                   ${issue.rejectionReason ? `
-                    <div style="margin-top: 4px; padding: 4px 8px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 4px; font-size: 0.74rem; color: #fca5a5;">
+                    <div style="margin-top: 4px; padding: 4px 8px; background: rgba(220, 38, 38, 0.10); border: 1px solid rgba(220, 38, 38, 0.3); border-radius: 4px; font-size: 0.74rem; color: var(--accent-danger);">
                       ⚠️ Officer Feedback: ${issue.rejectionReason}
                     </div>
                   ` : ''}
-                  <button type="button" class="btn btn-outline btn-sm" onclick="window.viewIssueDetail('${issue.id}')" title="Inspect Ticket Details" style="width: 100%; border-color: #64748b; color: #cbd5e1; cursor: pointer;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="window.viewIssueDetail('${issue.id}')" title="Inspect Ticket Details" style="width: 100%; border-color: var(--border); color: var(--text-bright); cursor: pointer;">
                     <span>🔍</span> Inspect Work Order Details
                   </button>
                 </div>
@@ -6324,16 +6507,26 @@
           ? 'Poor GPS Accuracy — Retry Outdoors or Tap Map Pin'
           : 'Near Ward Boundary — Flagged for Verification';
       }
+    } else if (status === 'DEMO_MANUAL_WARD_SELECTION' && wNum) {
+      if (badgeEl) {
+        badgeEl.textContent = 'DEMO MODE • WARD ASSOCIATED';
+        badgeEl.style.background = 'rgba(15, 118, 110, 0.14)';
+        badgeEl.style.color = '#0f766e';
+        badgeEl.style.borderColor = 'rgba(15, 118, 110, 0.42)';
+      }
+      if (wardTextEl) wardTextEl.textContent = `Ward ${wNum}`;
+      if (corpTextEl) corpTextEl.textContent = corpName || 'Assigned Corporator';
+      if (detStatusEl) detStatusEl.textContent = 'Demo Mode – Manual Ward Selection (Official 66-Ward GIS Ready)';
     } else if (status === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || status === 'BOUNDARY_DATASET_MISSING') {
       if (badgeEl) {
-        badgeEl.textContent = 'KMC LIMITS • 66-WARD GIS PENDING';
-        badgeEl.style.background = 'rgba(245, 158, 11, 0.16)';
-        badgeEl.style.color = '#fbbf24';
-        badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+        badgeEl.textContent = 'DEMO MODE • SELECT WARD 1–66';
+        badgeEl.style.background = 'rgba(217, 119, 6, 0.14)';
+        badgeEl.style.color = '#b45309';
+        badgeEl.style.borderColor = 'rgba(217, 119, 6, 0.42)';
       }
-      if (wardTextEl) wardTextEl.textContent = 'Inside Kakinada Limits (66-Ward Polygons Pending)';
-      if (corpTextEl) corpTextEl.textContent = 'Pending Official 66-Ward Polygons';
-      if (detStatusEl) detStatusEl.textContent = 'Inside KMC Limits • Free Leaflet Map Active';
+      if (wardTextEl) wardTextEl.textContent = 'Select Ward 1–66 above (Demo Mode)';
+      if (corpTextEl) corpTextEl.textContent = 'Auto-retrieved once ward is selected';
+      if (detStatusEl) detStatusEl.textContent = 'Inside KMC Limits • 66-Ward Auto GIS Pending Official Polygons';
     } else {
       if (badgeEl) {
         badgeEl.textContent = currentGpsDenied ? 'TAP MAP TO PIN' : 'AWAITING LOCATION';
@@ -6350,9 +6543,11 @@
       if (currentKakinadaWardState.message) {
         guidanceEl.textContent = currentKakinadaWardState.message;
       } else if (currentGpsDenied) {
-        guidanceEl.textContent = 'GPS permission denied or unavailable. Tap anywhere on the map above or drag the marker to pinpoint your complaint location.';
+        guidanceEl.textContent = 'GPS permission denied or unavailable. Tap anywhere on the map above or drag the marker, and choose Ward 1–66 in Demo Mode.';
+      } else if (status === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED') {
+        guidanceEl.textContent = 'Inside KMC municipal limits. Since official 66-ward vector polygons are not yet loaded, use Demo Mode – Manual Ward Selection above to auto-retrieve the ward corporator.';
       } else {
-        guidanceEl.textContent = 'Kakinada Municipal Ward (1–66) and Corporator are automatically identified from your GPS or map pin.';
+        guidanceEl.textContent = 'GPS coordinates validate KMC municipal boundaries automatically; official 66-ward vector polygons will enable zero-touch automatic ward detection once integrated.';
       }
     }
 
@@ -6381,17 +6576,28 @@
       if (!resp.ok) return null;
       const data = await resp.json();
 
+      const ward66LoadedNow = Boolean(data.ward66BoundaryLoaded || (window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus && window.kmcDirectoryCache.boundaryStatus.ward66BoundaryLoaded));
+      const prevDemoWardNum = (!ward66LoadedNow && currentKakinadaWardState && currentKakinadaWardState.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION' && currentKakinadaWardState.wardNumber)
+        ? Number(currentKakinadaWardState.wardNumber)
+        : null;
+
       currentKakinadaWardState = {
         inKakinadaLimits: data.inKakinadaLimits,
-        wardNumber: data.wardNumber || null,
-        corporatorName: data.corporatorName || null,
+        wardNumber: (data.inKakinadaLimits !== false && !data.wardNumber && prevDemoWardNum) ? prevDemoWardNum : (data.wardNumber || null),
+        corporatorName: (data.inKakinadaLimits !== false && !data.wardNumber && prevDemoWardNum)
+          ? (window.getKmcCorporatorLocal(prevDemoWardNum) || currentKakinadaWardState.corporatorName)
+          : (data.corporatorName || null),
         mayorName: data.mayorName || 'Akula Bhavani',
-        wardIdentificationStatus: data.wardIdentificationStatus,
+        wardIdentificationStatus: (data.inKakinadaLimits === true && !data.wardNumber && prevDemoWardNum)
+          ? 'DEMO_MANUAL_WARD_SELECTION'
+          : data.wardIdentificationStatus,
         boundaryDistanceMeters: data.boundaryDistanceMeters,
-        requiresVerification: Boolean(data.requiresVerification),
+        requiresVerification: (data.inKakinadaLimits === true && !data.wardNumber && prevDemoWardNum) ? false : Boolean(data.requiresVerification),
         gpsAccuracy: acc,
         locationSource: source,
-        message: data.message || ''
+        message: (data.inKakinadaLimits === true && !data.wardNumber && prevDemoWardNum)
+          ? 'Demo Mode – Manual Ward Selection: Corporator associated for your selected Kakinada ward.'
+          : (data.message || '')
       };
 
       const stateEl = document.getElementById('modalReportState');
@@ -6404,19 +6610,21 @@
           window.handleModalStateChange('Andhra Pradesh');
           cityEl.value = 'Kakinada';
           window.handleModalCityChange('Kakinada');
+        } else if (cityEl && cityEl.value === 'Kakinada' && !ward66LoadedNow && wardEl && wardEl.options.length <= 2) {
+          window.handleModalCityChange('Kakinada');
         }
         if (wardEl) {
           if (data.wardNumber && data.wardIdentificationStatus === 'CONFIRMED') {
             wardEl.innerHTML = `<option value="Ward ${data.wardNumber}" selected>Ward ${data.wardNumber}</option>`;
-          } else {
-            wardEl.innerHTML = '<option value="">Auto-detected via GPS / Map</option>';
+          } else if (!ward66LoadedNow && prevDemoWardNum) {
+            wardEl.value = `Ward ${prevDemoWardNum}`;
           }
         }
         if (data.wardIdentificationStatus === 'CONFIRMED') {
           showToast(`🏛️ Kakinada Ward ${data.wardNumber} identified! Corporator: ${data.corporatorName}`, 'reward', '✅');
-        } else if (data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING') {
-          showToast('📍 Inside KMC limits — validated 66-ward GIS dataset (data/kakinada_66_wards.geojson) is not loaded.', 'info', '🛰️');
-        } else if (data.requiresVerification) {
+        } else if ((data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING') && !prevDemoWardNum) {
+          showToast('📍 Inside KMC limits — select Ward 1–66 below (Demo Mode – Manual Ward Selection).', 'info', '🏛️');
+        } else if (data.requiresVerification && !prevDemoWardNum) {
           showToast(`⚠️ Flagged for verification (${data.wardIdentificationStatus}). Tap/drag the map pin if GPS is imprecise.`, 'warning', '🏛️');
         }
       } else if (data.inKakinadaLimits === false) {
@@ -7586,6 +7794,26 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  window.applyMunicipalQueueFilters = function() {
+    renderMunicipalDashboard();
+  };
+
+  window.resetMunicipalQueueFilters = function() {
+    const ids = {
+      munQueueSearchInput: '',
+      munQueueWardFilter: 'all',
+      munQueueDeptFilter: 'all',
+      munQueueSeverityFilter: 'all',
+      munQueueStatusFilter: 'all',
+      munQueueDateFilter: 'all'
+    };
+    Object.entries(ids).forEach(([id, val]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    });
+    renderMunicipalDashboard();
+  };
+
   window.switchMunicipalSubTab = function(tabName) {
     document.querySelectorAll('.municipal-subview').forEach(v => v.style.display = 'none');
     document.querySelectorAll('.municipal-nav-btn').forEach(b => b.classList.remove('active'));
@@ -7768,12 +7996,14 @@
       return;
     }
     const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const ward66Loaded = Boolean(window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus && window.kmcDirectoryCache.boundaryStatus.ward66BoundaryLoaded);
+    const allowDemoPick = Boolean(window.kmcDirectoryOpenedFromReport && !ward66Loaded);
     grid.innerHTML = list.map(c => {
       const blocksTxt = Array.isArray(c.blocks) && c.blocks.length ? `Block: ${c.blocks.join(', ')}` : 'Corporator';
       const gb = c.gazetteBoundaries;
       const detailsHtml = gb ? `
-        <details style="margin-top: 0.25rem; font-size: 0.72rem; color: #94a3b8;">
-          <summary style="cursor: pointer; color: #38bdf8; font-weight: 600;">📜 Oct 2026 Gazette Boundaries</summary>
+        <details style="margin-top: 0.25rem; font-size: 0.72rem; color: var(--text-secondary);">
+          <summary style="cursor: pointer; color: var(--accent-primary); font-weight: 600;">📜 Oct 2026 Gazette Boundaries</summary>
           <div style="margin-top: 0.35rem; line-height: 1.4; display: flex; flex-direction: column; gap: 0.2rem;">
             <div><strong>N:</strong> ${escHtml(gb.north)}</div>
             <div><strong>E:</strong> ${escHtml(gb.east)}</div>
@@ -7782,19 +8012,45 @@
           </div>
         </details>
       ` : '';
+      const pickBtnHtml = allowDemoPick ? `
+        <button type="button" class="btn btn-sm btn-outline" style="margin-top: 0.4rem; width: 100%; font-size: 0.73rem; padding: 0.3rem 0.5rem;" onclick="window.selectKmcDemoWard(${c.ward_number})">
+          Select Ward ${c.ward_number} (Demo Mode) →
+        </button>
+      ` : '';
       return `
-      <div class="card" style="padding: 0.7rem 0.85rem; border: 1px solid rgba(56, 189, 248, 0.22); background: rgba(15, 23, 42, 0.55); display: flex; flex-direction: column; justify-content: space-between; gap: 0.35rem;">
+      <div class="card kmc-dir-card" style="padding: 0.75rem 0.85rem; border: 1px solid var(--border); background: var(--bg-card); display: flex; flex-direction: column; justify-content: space-between; gap: 0.35rem;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
-          <span style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800; color: #38bdf8; background: rgba(56, 189, 248, 0.14); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
+          <span style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 800; color: var(--accent-primary); background: rgba(29, 78, 216, 0.10); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(29, 78, 216, 0.25);">
             WARD ${c.ward_number}
           </span>
-          <span style="font-size: 0.68rem; color: #94a3b8;">${escHtml(blocksTxt)}</span>
+          <span style="font-size: 0.68rem; color: var(--text-secondary);">${escHtml(blocksTxt)}</span>
         </div>
         <div style="font-weight: 700; font-size: 0.86rem; color: var(--text-bright); line-height: 1.3;">${escHtml(c.name)}</div>
         ${detailsHtml}
+        ${pickBtnHtml}
       </div>
     `;
     }).join('');
+  };
+
+  window.selectKmcDemoWard = function(wardNum) {
+    const num = parseInt(wardNum, 10);
+    if (!num || num < 1 || num > 66) return;
+    const stateEl = document.getElementById('modalReportState');
+    const cityEl = document.getElementById('modalReportCity');
+    const wardEl = document.getElementById('modalReportWard');
+    if (stateEl) stateEl.value = 'Andhra Pradesh';
+    window.handleModalStateChange('Andhra Pradesh');
+    if (cityEl) {
+      cityEl.value = 'Kakinada';
+      window.handleModalCityChange('Kakinada');
+    }
+    if (wardEl) {
+      wardEl.value = `Ward ${num}`;
+    }
+    window.handleModalWardChange(`Ward ${num}`);
+    window.closeModal('kmcDirectoryModal');
+    showToast(`Ward ${num} selected in Demo Mode (${window.getKmcCorporatorLocal(num) || 'Corporator'}).`, 'info', '🏛️');
   };
 
   window.filterKmcDirectory = function(term) {
@@ -8705,31 +8961,31 @@
           </div>
 
           <!-- Verified Citizen Reporter & Dual-Location Jurisdiction Section -->
-          <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: var(--radius-md); padding: 0.95rem 1.15rem; margin-bottom: 1.25rem;">
+          <div style="background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.95rem 1.15rem; margin-bottom: 1.25rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.4rem;">
               <div style="display: flex; align-items: center; gap: 0.45rem;">
                 <span style="font-size: 1.1rem;">👤</span>
-                <span style="font-weight: 800; font-size: 0.88rem; color: #38bdf8;">REPORTED BY: ${reporterProfile.fullName}</span>
-                <span class="badge" style="background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid #10b981; font-size: 0.68rem; font-weight: 700;">✓ e-KYC Verified</span>
+                <span style="font-weight: 800; font-size: 0.88rem; color: var(--accent-primary);">REPORTED BY: ${reporterProfile.fullName}</span>
+                <span class="badge" style="background: rgba(16, 185, 129, 0.14); color: var(--accent-success); border: 1px solid var(--accent-success); font-size: 0.68rem; font-weight: 700;">✓ e-KYC Verified</span>
               </div>
-              <button type="button" class="btn btn-sm btn-outline" onclick="window.openReporterProfile('${issue.id}')" style="font-size: 0.74rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); padding: 0.25rem 0.65rem; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.openReporterProfile('${issue.id}')" style="font-size: 0.74rem; padding: 0.25rem 0.65rem; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
                 <span>🔍</span> Inspect Verified Identity Card
               </button>
             </div>
             
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem; font-size: 0.78rem;">
-              <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Permanent Residential Address:</span>
+              <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Permanent Residential Address:</span>
                 <strong style="color: var(--text-bright);">${reporterProfile.permanentAddress}</strong>
               </div>
-              <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-                <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Home GPS vs Incident GPS:</span>
-                <strong style="color: #34d399;">Home: ${homeLat.toFixed(4)}° N, ${homeLng.toFixed(4)}° E</strong>
-                <span style="color: #38bdf8; display: block; margin-top: 2px;">Incident: ${incidentLat.toFixed(4)}° N, ${incidentLng.toFixed(4)}° E</span>
+              <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Home GPS vs Incident GPS:</span>
+                <strong style="color: var(--accent-success);">Home: ${homeLat.toFixed(4)}° N, ${homeLng.toFixed(4)}° E</strong>
+                <span style="color: var(--accent-primary); display: block; margin-top: 2px;">Incident: ${incidentLat.toFixed(4)}° N, ${incidentLng.toFixed(4)}° E</span>
               </div>
             </div>
 
-            <div style="margin-top: 0.6rem; font-size: 0.74rem; color: #cbd5e1; display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+            <div style="margin-top: 0.6rem; font-size: 0.74rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
               <span>${isCrossCity ? '✈️ Cross-City Grievance:' : '📍 Local Ward Grievance:'}</span>
               <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Surampalem'}</strong>.</span>
             </div>
@@ -8737,36 +8993,36 @@
 
           ${(issue.wardNumber || issue.corporatorName || issue.mayorName || issue.wardIdentificationStatus) ? `
             <!-- Kakinada Representative Information & GPS Ward Verification Layer -->
-            <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid ${issue.wardIdentificationStatus === 'CONFIRMED' ? 'rgba(16, 185, 129, 0.4)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.35)' : 'rgba(245, 158, 11, 0.4)'}; border-radius: var(--radius-md); padding: 0.9rem 1.1rem; margin-bottom: 1.25rem;">
+            <div style="background: var(--bg-elevated); border: 1px solid ${(issue.wardIdentificationStatus === 'CONFIRMED' || issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION') ? 'var(--accent-success)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'var(--border)' : 'var(--accent-warning)'}; border-radius: var(--radius-md); padding: 0.9rem 1.1rem; margin-bottom: 1.25rem;">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.55rem;">
-                <span style="font-weight: 800; font-size: 0.85rem; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem;">
-                  <span>🏛️</span> MUNICIPAL REPRESENTATIVE &amp; GPS WARD STATUS
+                <span style="font-weight: 800; font-size: 0.85rem; color: var(--accent-primary); display: flex; align-items: center; gap: 0.4rem;">
+                  <span>🏛️</span> MUNICIPAL REPRESENTATIVE &amp; WARD STATUS
                 </span>
-                <span class="badge" style="font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 800; background: ${issue.wardIdentificationStatus === 'CONFIRMED' ? 'rgba(16, 185, 129, 0.16)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.15)' : 'rgba(245, 158, 11, 0.16)'}; color: ${issue.wardIdentificationStatus === 'CONFIRMED' ? '#34d399' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? '#cbd5e1' : '#fbbf24'}; border: 1px solid currentColor;">
-                  ${issue.wardIdentificationStatus || 'RECORDED'}
+                <span class="badge" style="font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 800; background: ${(issue.wardIdentificationStatus === 'CONFIRMED' || issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION') ? 'rgba(15, 118, 110, 0.14)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.15)' : 'rgba(217, 119, 6, 0.14)'}; color: ${(issue.wardIdentificationStatus === 'CONFIRMED' || issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION') ? 'var(--accent-success)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'var(--text-secondary)' : 'var(--accent-warning)'}; border: 1px solid currentColor;">
+                  ${issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION' ? 'DEMO MODE – MANUAL WARD' : (issue.wardIdentificationStatus || 'RECORDED')}
                 </span>
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.55rem; font-size: 0.78rem;">
-                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Detected / Associated Ward:</span>
+                <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                  <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Detected / Associated Ward:</span>
                   <strong style="color: var(--text-bright);">${issue.wardNumber ? `Kakinada Ward ${issue.wardNumber}` : (issue.inKakinadaLimits === 0 ? 'Outside Kakinada Limits' : (issue.ward || 'Not Assigned'))}</strong>
                 </div>
-                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Corporator:</span>
-                  <strong style="color: #34d399;">${issue.corporatorName || 'Not Assigned'}</strong>
+                <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                  <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Ward Corporator:</span>
+                  <strong style="color: var(--accent-success);">${issue.corporatorName || 'Not Assigned'}</strong>
                 </div>
-                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Mayor (KMC):</span>
-                  <strong style="color: #fbbf24;">${issue.mayorName || 'Not Applicable'}</strong>
+                <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                  <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Mayor (KMC):</span>
+                  <strong style="color: var(--accent-primary);">${issue.mayorName || 'Not Applicable'}</strong>
                 </div>
                 ${issue.gpsAccuracy !== null && issue.gpsAccuracy !== undefined ? `
-                  <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
-                    <span style="color: #94a3b8; font-size: 0.7rem; display: block;">GPS Accuracy / Boundary Dist:</span>
-                    <strong style="color: #38bdf8;">±${Math.round(issue.gpsAccuracy)}m${issue.boundaryDistanceMeters ? ` • ${Math.round(issue.boundaryDistanceMeters)}m to edge` : ''}</strong>
+                  <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
+                    <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">GPS Accuracy / Boundary Dist:</span>
+                    <strong style="color: var(--accent-primary);">±${Math.round(issue.gpsAccuracy)}m${issue.boundaryDistanceMeters ? ` • ${Math.round(issue.boundaryDistanceMeters)}m to edge` : ''}</strong>
                   </div>
                 ` : ''}
               </div>
-              <div style="margin-top: 0.45rem; font-size: 0.7rem; color: #94a3b8;">
+              <div style="margin-top: 0.45rem; font-size: 0.7rem; color: var(--text-secondary);">
                 Representative information layer only. Departmental dispatch, SLA escalation, and officer verification remain authoritative.
               </div>
             </div>
@@ -8774,11 +9030,11 @@
 
           <!-- Field Resolution Evidence Record (Before & After) -->
           <div style="margin-bottom: 1.5rem;">
-            <div style="font-size: 0.85rem; font-weight: 800; color: #38bdf8; margin-bottom: 0.6rem; display: flex; align-items: center; justify-content: space-between;">
+            <div style="font-size: 0.85rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 0.6rem; display: flex; align-items: center; justify-content: space-between;">
               <span style="display: flex; align-items: center; gap: 0.4rem;">
                 <span>📸</span> FIELD RESOLUTION EVIDENCE RECORD
               </span>
-              <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 500;">
+              <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 500;">
                 ${issue.imageAfter ? 'Before & After Photographic Comparison' : 'Initial Citizen Proof Registered'}
               </span>
             </div>
@@ -9835,7 +10091,16 @@
         const submitLat = effectiveGpsDenied ? null : currentDetectedGpsCoords.lat;
         const submitLng = effectiveGpsDenied ? null : currentDetectedGpsCoords.lng;
         const submitAcc = effectiveGpsDenied ? null : currentDetectedGpsCoords.accuracy;
-        const submitWardNum = currentKakinadaWardState.wardNumber || null;
+        const ward66LoadedSubmit = Boolean(window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus && window.kmcDirectoryCache.boundaryStatus.ward66BoundaryLoaded);
+        const manualWardMatch = isKmcSelected ? String(ward || '').match(/(\d+)/) : null;
+        const manualWardNum = (!ward66LoadedSubmit && manualWardMatch && currentKakinadaWardState.inKakinadaLimits !== false)
+          ? parseInt(manualWardMatch[1], 10)
+          : null;
+        const submitWardNum = currentKakinadaWardState.wardNumber || (manualWardNum >= 1 && manualWardNum <= 66 ? manualWardNum : null);
+        const submitCorpName = currentKakinadaWardState.corporatorName || (submitWardNum ? window.getKmcCorporatorLocal(submitWardNum) : null);
+        const submitWardStatus = (submitWardNum && !ward66LoadedSubmit && (!currentKakinadaWardState.wardIdentificationStatus || currentKakinadaWardState.wardIdentificationStatus.startsWith('BOUNDARY_DATASET_MISSING') || currentKakinadaWardState.wardIdentificationStatus === 'PENDING_GPS'))
+          ? 'DEMO_MANUAL_WARD_SELECTION'
+          : currentKakinadaWardState.wardIdentificationStatus;
 
         const baseIssuePayload = {
           state: state,
@@ -9848,9 +10113,9 @@
           gpsDenied: effectiveGpsDenied,
           locationSource: currentLocationSource,
           wardNumber: submitWardNum,
-          corporatorName: currentKakinadaWardState.corporatorName,
+          corporatorName: submitCorpName,
           mayorName: currentKakinadaWardState.mayorName,
-          wardIdentificationStatus: currentKakinadaWardState.wardIdentificationStatus,
+          wardIdentificationStatus: submitWardStatus,
           boundaryDistanceMeters: currentKakinadaWardState.boundaryDistanceMeters,
           inKakinadaLimits: currentKakinadaWardState.inKakinadaLimits,
           department: dept,
@@ -11638,8 +11903,7 @@
   window.initTheme = function() {
     try {
       const savedTheme = localStorage.getItem('civic_theme');
-      const systemPrefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-      const theme = savedTheme ? savedTheme : (systemPrefersLight ? 'light' : 'dark');
+      const theme = savedTheme ? savedTheme : 'light';
       window.setTheme(theme, false);
 
       // Auto-adapt if system theme changes and user hasn't set custom preference

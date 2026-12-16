@@ -7,7 +7,7 @@
   
   <!-- Progressive Web App (PWA) Manifest & Meta Tags -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#060911">
+  <meta name="theme-color" content="#f4f6fa">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -33,18 +33,17 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=45.0.4">
+  <link rel="stylesheet" href="css/theme.css?v=46.0.0">
 
   <script>
-    /* Immediate Theme Pre-loader: avoids theme flashing */
+    /* Immediate Theme Pre-loader: defaults to Light Government Theme, honors saved preference */
     (function() {
       try {
         var savedTheme = localStorage.getItem('civic_theme');
-        var systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var theme = savedTheme ? savedTheme : (systemPrefersDark ? 'dark' : 'dark');
+        var theme = savedTheme ? savedTheme : 'light';
         document.documentElement.setAttribute('data-theme', theme);
       } catch(e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.setAttribute('data-theme', 'light');
       }
     })();
   </script>
@@ -120,34 +119,90 @@
        ENTRY GATEWAY: SECURE 3-DEPARTMENT LOGIN PORTAL (STANDALONE ISOLATED SCREEN)
        ========================================================================= -->
   <div id="authGatewayView" class="master-dashboard-view active auth-hero-wrapper" style="position: relative;">
-    <!-- Top Right App Download / Install Pill & Theme Toggle (Login Page Only) -->
-    <div style="position: absolute; top: 1.25rem; right: 1.5rem; z-index: 100; display: flex; align-items: center; gap: 0.65rem;">
-      <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
-        <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
-        <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
-        <span class="theme-label">Dark</span>
-      </button>
-      <div class="pwa-install-element" id="pwaAuthTopInstallBtn">
-        <button type="button" class="btn btn-outline btn-sm btn-install-pwa" onclick="window.triggerPWAInstall()" style="border-color: #10b981; color: #34d399; background: rgba(6, 11, 20, 0.85); backdrop-filter: blur(10px); padding: 0.5rem 1.1rem; box-shadow: 0 0 20px rgba(16, 185, 129, 0.35); font-size: 0.85rem;" title="Download & Install Smart Civic App">
-          <span>📲</span> <strong>Download / Install App</strong>
+    <!-- Official Government Top Masthead Bar -->
+    <header class="gov-masthead-bar">
+      <div class="gov-masthead-brand">
+        <img src="assets/logo.png" alt="Smart Civic Connect Official Emblem" class="gov-masthead-logo">
+        <div>
+          <div class="gov-masthead-title">Smart Civic Connect</div>
+          <div class="gov-masthead-sub">Kakinada Municipal Corporation • Civic Grievance &amp; GIS Command</div>
+        </div>
+      </div>
+      <div class="gov-masthead-actions">
+        <span class="gov-env-pill">66 Wards • Official Portal</span>
+        <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
+          <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
+          <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
+          <span class="theme-label">Dark</span>
         </button>
+        <div class="pwa-install-element" id="pwaAuthTopInstallBtn">
+          <button type="button" class="btn btn-outline btn-sm btn-install-pwa" onclick="window.triggerPWAInstall()" style="font-size: 0.82rem; padding: 0.42rem 0.9rem;" title="Download &amp; Install Smart Civic App">
+            <span>📲</span> <strong>Install App</strong>
+          </button>
+        </div>
       </div>
-    </div>
+    </header>
 
-    <!-- Emblem & Official Project Logo Header -->
-    <div class="auth-emblem-bar">
-      <div class="auth-logo-wrapper">
-        <div class="auth-logo-glow"></div>
-        <img src="assets/logo.png" alt="Clean & Safe India Logo" class="auth-logo-img">
-      </div>
-      <div class="auth-brand-text">
-        <h1>Smart Civic Connect</h1>
-        <p>Clean & Safe India • Digital Public Governance</p>
-      </div>
-    </div>
+    <!-- Two-Column Executive Overview + Portal Login Gateway -->
+    <div class="auth-gateway-container">
+      <!-- Left Column: Government Presentation & Architecture Overview -->
+      <section class="gov-overview-column" aria-label="Platform Overview">
+        <div class="gov-eyebrow-pill">
+          <span>🏛️</span> Digital Public Governance • Kakinada Municipal Corporation
+        </div>
+        <h1 class="gov-hero-headline">From Civic Complaints to <span>Intelligent Action.</span></h1>
+        <p class="gov-hero-lead">
+          An integrated municipal grievance, GIS jurisdiction, and field-operations platform enabling transparent citizen reporting, advisory AI structuring, deterministic 48-hour SLA routing, and verified on-ground resolution across all 66 Kakinada wards.
+        </p>
 
-    <!-- Master Login Card -->
-    <div class="auth-card">
+        <div class="gov-highlights-grid">
+          <div class="gov-highlight-card">
+            <div class="gov-hc-title"><span>🧠</span> Advisory AI Triage (Qwen2.5:3B)</div>
+            <p class="gov-hc-desc">Interprets natural-language complaints into structured category, location, and severity cues while keeping deterministic civic routing in human &amp; rule authority.</p>
+          </div>
+          <div class="gov-highlight-card">
+            <div class="gov-hc-title"><span>🛰️</span> KMC 66-Ward &amp; GPS Mapping</div>
+            <p class="gov-hc-desc">Associates complaints with KMC limits, Ward 1–66 Corporators, and Mayor Akula Bhavani via Demo Manual Ward Selection (auto-GIS polygon ready).</p>
+          </div>
+          <div class="gov-highlight-card">
+            <div class="gov-hc-title"><span>👷</span> Squad Coordination &amp; Evidence</div>
+            <p class="gov-hc-desc">Dedicated Municipal Officer &amp; Field Worker portals track dispatch, GPS arrival, before/after resolution photos, and official sign-off.</p>
+          </div>
+          <div class="gov-highlight-card">
+            <div class="gov-hc-title"><span>📈</span> Auditability &amp; Recurrence</div>
+            <p class="gov-hc-desc">Real-time SLA timers, repeat-incident linkage, and municipal audit logs highlight high-priority zones from verified database records.</p>
+          </div>
+        </div>
+
+        <div class="gov-pipeline-card">
+          <div class="gov-pipeline-label">End-to-End Civic Accountability Workflow</div>
+          <div class="gov-pipeline-steps">
+            <span class="gov-pipe-step"><strong>1.</strong> Citizen Report &amp; Map Pin</span>
+            <span class="gov-pipe-arrow">→</span>
+            <span class="gov-pipe-step"><strong>2.</strong> AI Advisory Parse</span>
+            <span class="gov-pipe-arrow">→</span>
+            <span class="gov-pipe-step"><strong>3.</strong> Dept &amp; 48h SLA Lock</span>
+            <span class="gov-pipe-arrow">→</span>
+            <span class="gov-pipe-step"><strong>4.</strong> Squad Proof Upload</span>
+            <span class="gov-pipe-arrow">→</span>
+            <span class="gov-pipe-step"><strong>5.</strong> Officer Verification</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Master Login Card (Preserved Auth Flow) -->
+      <div class="auth-card">
+        <!-- Mobile Compact Brand Header -->
+        <div class="auth-emblem-bar">
+          <div class="auth-logo-wrapper">
+            <div class="auth-logo-glow"></div>
+            <img src="assets/logo.png" alt="Clean &amp; Safe India Logo" class="auth-logo-img">
+          </div>
+          <div class="auth-brand-text">
+            <h2>Smart Civic Connect</h2>
+            <p>Kakinada Municipal Portal • Secure Sign-In</p>
+          </div>
+        </div>
       <!-- Department Selector Tabs -->
       <div class="auth-dept-tabs">
         <button class="auth-tab-btn active" data-dept="citizen" onclick="window.switchAuthDeptTab('citizen')">
@@ -311,8 +366,9 @@
       </div>
 
       <div class="auth-security-badge" style="margin-top: 1rem;">
-        <span>🔒</span> 256-Bit Encrypted National Smart City Network
+        <span>🔒</span> 256-Bit Encrypted Municipal &amp; Citizen Civic Network
       </div>
+    </div>
     </div>
   </div>
 
@@ -711,12 +767,12 @@
 
     <main class="app-container">
       <!-- Official Authorized Government Jurisdiction Badge (Authoritative Server-Enforced Territory) -->
-      <div class="location-filter-bar" style="border-color: rgba(56, 189, 248, 0.4); background: rgba(15, 23, 42, 0.7); display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 1.25rem; border-radius: 8px; flex-wrap: wrap; gap: 0.75rem;">
+      <div class="location-filter-bar" style="border-color: var(--border); background: var(--bg-card); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.25rem; border-radius: var(--radius-md); flex-wrap: wrap; gap: 0.75rem; box-shadow: var(--shadow-sm);">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
           <span style="font-size: 1.3rem;">🏛️</span>
           <div>
-            <span style="font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; font-weight: 700; display: block;">Official Authorized Jurisdiction</span>
-            <strong id="munJurisdictionBadge" style="color: #38bdf8; font-size: 0.95rem;">Andhra Pradesh → Surampalem → Ward 12 (Market Zone)</strong>
+            <span style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; font-weight: 700; display: block;">Official Authorized Jurisdiction</span>
+            <strong id="munJurisdictionBadge" style="color: var(--accent-primary); font-size: 0.95rem;">Andhra Pradesh → Surampalem → Ward 12 (Market Zone)</strong>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -767,6 +823,9 @@
             <span class="cmd-metric-sub">Under Preventive Oversight</span>
           </div>
         </div>
+
+        <!-- 1b. Real-Time Operational Analytics Strip (Computed from live database records) -->
+        <div id="munAnalyticsStrip" class="mun-analytics-grid" style="margin-bottom: 1.35rem;"></div>
 
         <!-- 2. Main 2-Column Command Cockpit -->
         <div class="cmd-overview-main-grid">
@@ -1014,7 +1073,7 @@
                     <span style="font-size: 0.7rem; color: var(--text-muted);">33/11 KV Substation Feeder Monitor</span>
                   </div>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline" onclick="window.switchMunicipalSubTab('electricity')" style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-color: #facc15; color: #facc15;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.switchMunicipalSubTab('electricity')" style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-color: var(--accent-warning); color: var(--accent-warning);">
                   Audit Ledger &rarr;
                 </button>
               </div>
@@ -1063,8 +1122,66 @@
       <div id="munTab_incidents" class="municipal-subview" style="display: none;">
         <div class="section-header" style="margin-bottom: 0.75rem;">
           <div>
-            <h3 style="color: white; font-size: 1.25rem; margin: 0;">Cross-Department 48-Hour SLA Triage Queue</h3>
-            <p style="color: var(--text-muted); font-size: 0.82rem; margin: 2px 0 0;">Priority action list of grievances across Sanitation, Electricity, and Food Safety.</p>
+            <h3 style="color: var(--text-bright); font-size: 1.25rem; margin: 0;">Cross-Department 48-Hour SLA Triage Queue</h3>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin: 2px 0 0;">Priority action list of grievances across Sanitation, Electricity, Water Supply, and Roads.</p>
+          </div>
+          <span id="munQueueFilterSummary" style="font-size: 0.78rem; color: var(--text-secondary); font-weight: 600;"></span>
+        </div>
+
+        <!-- Multi-Criteria Operational Filter Bar -->
+        <div class="mun-filter-toolbar">
+          <div class="mun-filter-field" style="flex: 1.4; min-width: 190px;">
+            <label for="munQueueSearchInput">Search Ticket / Issue / Citizen</label>
+            <input type="text" id="munQueueSearchInput" class="form-input" placeholder="Search ID, street, corporator..." oninput="window.applyMunicipalQueueFilters()">
+          </div>
+          <div class="mun-filter-field">
+            <label for="munQueueWardFilter">Ward</label>
+            <select id="munQueueWardFilter" class="form-select" onchange="window.applyMunicipalQueueFilters()">
+              <option value="all">All Wards</option>
+            </select>
+          </div>
+          <div class="mun-filter-field">
+            <label for="munQueueDeptFilter">Department</label>
+            <select id="munQueueDeptFilter" class="form-select" onchange="window.applyMunicipalQueueFilters()">
+              <option value="all">All Departments</option>
+              <option value="sanitation">Sanitation</option>
+              <option value="electricity">Electricity</option>
+              <option value="roads">Roads / Infrastructure</option>
+              <option value="water_supply">Water Supply</option>
+            </select>
+          </div>
+          <div class="mun-filter-field">
+            <label for="munQueueSeverityFilter">Severity</label>
+            <select id="munQueueSeverityFilter" class="form-select" onchange="window.applyMunicipalQueueFilters()">
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="mun-filter-field">
+            <label for="munQueueStatusFilter">Status</label>
+            <select id="munQueueStatusFilter" class="form-select" onchange="window.applyMunicipalQueueFilters()">
+              <option value="all">All Statuses</option>
+              <option value="new">New / Unassigned</option>
+              <option value="in_progress">In Progress / Assigned</option>
+              <option value="work_completed">Awaiting Sign-off</option>
+              <option value="overdue">Overdue / Breached</option>
+              <option value="resolved">Resolved</option>
+            </select>
+          </div>
+          <div class="mun-filter-field">
+            <label for="munQueueDateFilter">Date Range</label>
+            <select id="munQueueDateFilter" class="form-select" onchange="window.applyMunicipalQueueFilters()">
+              <option value="all">All Dates</option>
+              <option value="24h">Last 24 Hours</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+            </select>
+          </div>
+          <div style="display: flex; align-items: flex-end;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.resetMunicipalQueueFilters()">Reset</button>
           </div>
         </div>
 
@@ -1093,7 +1210,7 @@
             <div>
               <div style="display: flex; align-items: center; gap: 0.6rem;">
                 <span style="font-size: 1.3rem;">📍</span>
-                <h3 style="color: white; font-size: 1.35rem; margin: 0; font-weight: 800; letter-spacing: -0.02em;">
+                <h3 style="color: var(--text-bright); font-size: 1.35rem; margin: 0; font-weight: 800; letter-spacing: -0.02em;">
                   Predictive Civic Intelligence
                 </h3>
                 <span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; font-size: 0.72rem;">
@@ -1967,7 +2084,10 @@
             </div>
             <div id="modalReportWardStreetRow" class="grid-2" style="gap: 0.65rem;">
               <div id="modalReportWardContainer">
-                <label class="form-label" style="font-size: 0.74rem;">Ward / Zone:</label>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+                  <label class="form-label" style="font-size: 0.74rem; margin-bottom: 0;">Ward / Zone:</label>
+                  <span id="modalWardModeBadge" class="demo-mode-badge" style="display: none;">Demo Mode – Manual Ward Selection</span>
+                </div>
                 <select id="modalReportWard" class="form-select" onchange="window.handleModalWardChange(this.value)">
                   <option value="Ward 12 (Market Zone)" selected>Ward 12 (Market Zone)</option>
                   <option value="Ward 11 (Lake View Zone)">Ward 11 (Lake View Zone)</option>
@@ -3180,7 +3300,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v45.0.4') {
+            if (name !== 'clean-safe-india-v46.0.0') {
               caches.delete(name);
             }
           });
@@ -3190,6 +3310,6 @@
   </script>
 
   <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=45.0.4"></script>
+  <script src="js/bundle.js?v=46.0.0"></script>
 </body>
 </html>
