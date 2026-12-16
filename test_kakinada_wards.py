@@ -499,6 +499,38 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             except Exception:
                 pass
 
+    def test_10_gazette_reference_and_spatial_crs_validation(self):
+        # Verify official Oct 21, 2026 AP Gazette reference covers all 66 wards
+        gref = kakinada_gis.load_gazette_reference()
+        self.assertEqual(len(gref), 66)
+        for w in range(1, 67):
+            self.assertIn(w, gref)
+            for d in ('north', 'east', 'south', 'west'):
+                self.assertTrue(len(gref[w].get(d, '').strip()) > 10, f"Ward {w} missing {d} Gazette text")
+
+        c, res = self._get('/api/kakinada/representatives')
+        self.assertEqual(c, 200)
+        self.assertTrue(res['boundaryStatus']['gazetteReferenceLoaded'])
+        w27 = [x for x in res['corporators'] if x['ward_number'] == 27][0]
+        self.assertIn('46P', w27['blocks'])
+        self.assertIn('Jagannadhapuram Main Road', w27['gazetteBoundaries']['north'])
+
+        # Reject 66-ward GeoJSON whose polygons lie outside Kakinada / wrong city (e.g., Delhi)
+        wrong_city_66 = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {"ward_number": i},
+                    "geometry": {"type": "Polygon", "coordinates": [[[77.10, 28.60], [77.12, 28.60], [77.12, 28.62], [77.10, 28.62], [77.10, 28.60]]]}
+                }
+                for i in range(1, 67)
+            ]
+        }
+        val_wrong = kakinada_gis.validate_66_ward_geojson(wrong_city_66)
+        self.assertFalse(val_wrong['valid'])
+        self.assertIn('outside Kakinada', val_wrong['reason'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

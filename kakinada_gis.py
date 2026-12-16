@@ -20,6 +20,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 MUNICIPAL_BOUNDARY_PATH = os.path.join(DATA_DIR, 'kakinada_municipal_boundary.geojson')
 WARD_66_BOUNDARY_PATH = os.path.join(DATA_DIR, 'kakinada_66_wards.geojson')
+GAZETTE_REF_PATH = os.path.join(DATA_DIR, 'kakinada_66_wards_gazette_ref.json')
 
 # Configurable accuracy & boundary proximity thresholds (meters)
 POOR_GPS_ACCURACY_THRESHOLD_METERS = 100.0
@@ -278,6 +279,31 @@ def extract_ward_number(props: Dict[str, Any]) -> Optional[int]:
 # ------------------------------------------------------------------------------
 _CACHED_MUNICIPAL_OUTER: Optional[Dict[str, Any]] = None
 _CACHED_66_WARDS: Optional[Dict[str, Any]] = None
+_CACHED_GAZETTE_REF: Optional[Dict[int, Dict[str, Any]]] = None
+
+
+def load_gazette_reference(path: Optional[str] = None) -> Dict[int, Dict[str, Any]]:
+    """Loads the official October 21, 2026 AP Gazette 66-ward boundary descriptions (Roc.No.8100/2026/G1)."""
+    global _CACHED_GAZETTE_REF
+    if path is None:
+        path = GAZETTE_REF_PATH
+    if path == GAZETTE_REF_PATH and _CACHED_GAZETTE_REF is not None:
+        return _CACHED_GAZETTE_REF
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            raw = json.load(f)
+        by_ward: Dict[int, Dict[str, Any]] = {}
+        for item in raw.get('wards') or []:
+            w_no = int(item['ward_number'])
+            if 1 <= w_no <= 66:
+                by_ward[w_no] = item
+        if path == GAZETTE_REF_PATH:
+            _CACHED_GAZETTE_REF = by_ward
+        return by_ward
+    except Exception:
+        return {}
 
 
 def load_municipal_outer_boundary(path: str = MUNICIPAL_BOUNDARY_PATH) -> Optional[Dict[str, Any]]:
@@ -355,16 +381,34 @@ def validate_66_ward_geojson(gj: Dict[str, Any]) -> Dict[str, Any]:
             'missing_wards': missing_wards
         }
 
+    # Validate WGS84 CRS & Kakinada Municipal Corporation spatial bounds (reject projected/other-city files)
+    gazette_ref = load_gazette_reference()
     flat_features = []
     for w_no in sorted(ward_geoms.keys()):
         for item in ward_geoms[w_no]:
+            b_min_lat, b_min_lng, b_max_lat, b_max_lng = item['bbox']
+            if not (-90.0 <= b_min_lat <= 90.0 and -90.0 <= b_max_lat <= 90.0 and -180.0 <= b_min_lng <= 180.0 and -180.0 <= b_max_lng <= 180.0):
+                return {
+                    'valid': False,
+                    'reason': f"Ward {w_no} coordinates are not valid WGS84 (EPSG:4326) latitude/longitude.",
+                    'ward_count': 66
+                }
+            if b_max_lat < 16.85 or b_min_lat > 17.10 or b_max_lng < 82.10 or b_min_lng > 82.38:
+                return {
+                    'valid': False,
+                    'reason': f"Ward {w_no} bounding box ({b_min_lat:.4f},{b_min_lng:.4f}) lies outside Kakinada Municipal Corporation limits.",
+                    'ward_count': 66
+                }
+            if w_no in gazette_ref:
+                item['gazette_blocks'] = gazette_ref[w_no].get('blocks', [])
             flat_features.append(item)
 
     return {
         'valid': True,
-        'reason': 'Validated GeoJSON FeatureCollection containing all 66 Kakinada Municipal Corporation wards (1–66).',
+        'reason': 'Validated WGS84 GeoJSON FeatureCollection containing all 66 Kakinada Municipal Corporation wards (1–66).',
         'ward_count': 66,
         'features': flat_features,
+        'gazetteReference': 'AP Gazette W.No.42 / G.673 (Roc.No.8100/2026/G1 dt. 18.10.2026)' if len(gazette_ref) == 66 else None,
         'metadata': gj.get('metadata') or {}
     }
 
@@ -397,10 +441,14 @@ def get_boundary_dataset_status(ward_geojson_path: Optional[str] = None) -> Dict
         except Exception as e:
             ward_reason = f"Error reading {os.path.basename(ward_geojson_path)}: {e}"
 
+    gazette_ref = load_gazette_reference()
     return {
         'municipalOuterBoundaryLoaded': outer is not None,
         'municipalOuterBoundarySource': outer['source'] if outer else None,
         'municipalOuterBoundaryAreaSqKm': (outer['properties'] or {}).get('ulb_area_sqkm') if outer else None,
+        'gazetteReferenceLoaded': len(gazette_ref) == 66,
+        'gazetteReferenceCount': len(gazette_ref),
+        'gazetteReferenceSource': 'AP Gazette W.No.42 / G.673 (Roc.No.8100/2026/G1 dt. 18.10.2026)',
         'ward66BoundaryLoaded': ward_loaded,
         'ward66BoundaryPath': 'data/kakinada_66_wards.geojson',
         'ward66ValidationMessage': ward_reason,

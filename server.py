@@ -1966,12 +1966,26 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             corps = [dict(r) for r in cursor.fetchall()]
             conn.close()
 
+            gazette_ref = kakinada_gis.load_gazette_reference()
+            for c in corps:
+                g = gazette_ref.get(c.get('ward_number'))
+                if g:
+                    c['blocks'] = g.get('blocks', [])
+                    c['gazetteBoundaries'] = {
+                        'north': g.get('north', ''),
+                        'east': g.get('east', ''),
+                        'south': g.get('south', ''),
+                        'west': g.get('west', ''),
+                    }
+
             if q_search:
                 corps = [
                     c for c in corps
                     if q_search in str(c.get('name', '')).lower()
                     or q_search in str(c.get('ward_label', '')).lower()
                     or q_search == str(c.get('ward_number', ''))
+                    or q_search in ' '.join(str(b).lower() for b in c.get('blocks', []))
+                    or any(q_search in str(v).lower() for v in (c.get('gazetteBoundaries') or {}).values())
                 ]
 
             self.send_json_response({

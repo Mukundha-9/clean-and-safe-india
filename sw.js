@@ -3,7 +3,7 @@
    Provides Offline Support, Asset Caching, Push Notifications & Background Sync
    ========================================================================== */
 
-const CACHE_NAME = 'clean-safe-india-v45.0.3';
+const CACHE_NAME = 'clean-safe-india-v45.0.4';
 const STATIC_ASSETS = [
   './',
   './manifest.json',

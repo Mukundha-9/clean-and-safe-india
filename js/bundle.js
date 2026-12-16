@@ -7746,10 +7746,13 @@
         const outerBadge = bs.municipalOuterBoundaryLoaded
           ? `<span style="color:#34d399; font-weight:700;">✓ KMC Municipal Boundary Loaded</span> (APSAC GeoJSON, ${bs.municipalOuterBoundaryAreaSqKm || 32.27} km²)`
           : `<span style="color:#f87171; font-weight:700;">✕ Municipal Outer Boundary Missing</span>`;
+        const gazetteBadge = bs.gazetteReferenceLoaded
+          ? `<br><span style="color:#38bdf8; font-weight:700;">✓ Oct 21, 2026 AP Gazette Boundaries Loaded</span> (66 Wards • Roc.No.8100/2026/G1 text/blocks)`
+          : '';
         const ward66Badge = bs.ward66BoundaryLoaded
           ? `<span style="color:#34d399; font-weight:700;">✓ Validated 66-Ward Polygons Active</span>`
-          : `<span style="color:#fbbf24; font-weight:700;">⚠️ 66-Ward Oct 2026 Polygons Not Loaded</span> (GPS/Map Pin identifies KMC limits; upload validated <code>data/kakinada_66_wards.geojson</code> to enable automatic Ward 1–66 polygon matching)`;
-        statusEl.innerHTML = `${outerBadge}<br>${ward66Badge}`;
+          : `<span style="color:#fbbf24; font-weight:700;">⚠️ 66-Ward Vector Polygons Not Loaded</span> (GPS/Map Pin identifies KMC limits; upload <code>data/kakinada_66_wards.geojson</code> for automatic Ward 1–66 polygon matching)`;
+        statusEl.innerHTML = `${outerBadge}${gazetteBadge}<br>${ward66Badge}`;
       }
       window.renderKmcDirectoryGrid(data.corporators || []);
     }
@@ -7761,20 +7764,37 @@
     if (!grid) return;
     if (badge) badge.textContent = `${list.length} of 66 Corporators`;
     if (!list.length) {
-      grid.innerHTML = `<div style="color:#94a3b8; padding:1rem;">No matching ward or corporator found.</div>`;
+      grid.innerHTML = `<div style="color:#94a3b8; padding:1rem;">No matching ward, corporator, or street found.</div>`;
       return;
     }
-    grid.innerHTML = list.map(c => `
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    grid.innerHTML = list.map(c => {
+      const blocksTxt = Array.isArray(c.blocks) && c.blocks.length ? `Block: ${c.blocks.join(', ')}` : 'Corporator';
+      const gb = c.gazetteBoundaries;
+      const detailsHtml = gb ? `
+        <details style="margin-top: 0.25rem; font-size: 0.72rem; color: #94a3b8;">
+          <summary style="cursor: pointer; color: #38bdf8; font-weight: 600;">📜 Oct 2026 Gazette Boundaries</summary>
+          <div style="margin-top: 0.35rem; line-height: 1.4; display: flex; flex-direction: column; gap: 0.2rem;">
+            <div><strong>N:</strong> ${escHtml(gb.north)}</div>
+            <div><strong>E:</strong> ${escHtml(gb.east)}</div>
+            <div><strong>S:</strong> ${escHtml(gb.south)}</div>
+            <div><strong>W:</strong> ${escHtml(gb.west)}</div>
+          </div>
+        </details>
+      ` : '';
+      return `
       <div class="card" style="padding: 0.7rem 0.85rem; border: 1px solid rgba(56, 189, 248, 0.22); background: rgba(15, 23, 42, 0.55); display: flex; flex-direction: column; justify-content: space-between; gap: 0.35rem;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
           <span style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800; color: #38bdf8; background: rgba(56, 189, 248, 0.14); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
             WARD ${c.ward_number}
           </span>
-          <span style="font-size: 0.68rem; color: #94a3b8;">Corporator</span>
+          <span style="font-size: 0.68rem; color: #94a3b8;">${escHtml(blocksTxt)}</span>
         </div>
-        <div style="font-weight: 700; font-size: 0.86rem; color: var(--text-bright); line-height: 1.3;">${c.name}</div>
+        <div style="font-weight: 700; font-size: 0.86rem; color: var(--text-bright); line-height: 1.3;">${escHtml(c.name)}</div>
+        ${detailsHtml}
       </div>
-    `).join('');
+    `;
+    }).join('');
   };
 
   window.filterKmcDirectory = function(term) {
@@ -7784,11 +7804,18 @@
       window.renderKmcDirectoryGrid(window.kmcDirectoryCache.corporators);
       return;
     }
-    const filtered = window.kmcDirectoryCache.corporators.filter(c =>
-      String(c.name || '').toLowerCase().includes(q) ||
-      String(c.ward_label || '').toLowerCase().includes(q) ||
-      String(c.ward_number || '') === q
-    );
+    const filtered = window.kmcDirectoryCache.corporators.filter(c => {
+      const gb = c.gazetteBoundaries || {};
+      const blocks = Array.isArray(c.blocks) ? c.blocks.join(' ') : '';
+      return String(c.name || '').toLowerCase().includes(q) ||
+        String(c.ward_label || '').toLowerCase().includes(q) ||
+        String(c.ward_number || '') === q ||
+        blocks.toLowerCase().includes(q) ||
+        String(gb.north || '').toLowerCase().includes(q) ||
+        String(gb.east || '').toLowerCase().includes(q) ||
+        String(gb.south || '').toLowerCase().includes(q) ||
+        String(gb.west || '').toLowerCase().includes(q);
+    });
     window.renderKmcDirectoryGrid(filtered);
   };
 
