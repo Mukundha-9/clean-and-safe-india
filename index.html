@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=45.0.1">
+  <link rel="stylesheet" href="css/theme.css?v=45.0.2">
 
   <script>
     /* Immediate Theme Pre-loader: avoids theme flashing */
@@ -2005,6 +2005,10 @@
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.5rem; margin-bottom: 0.5rem;">
                 <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">GPS Location:</span>
+                  <strong id="modalKmcGpsStateText" style="color: #38bdf8;">Detecting...</strong>
+                </div>
+                <div>
                   <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Latitude:</span>
                   <strong id="modalKmcLatText" style="color: var(--text-bright); font-family: monospace;">—</strong>
                 </div>
@@ -2013,11 +2017,15 @@
                   <strong id="modalKmcLngText" style="color: var(--text-bright); font-family: monospace;">—</strong>
                 </div>
                 <div>
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Municipal Ward:</span>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Municipal Corporation:</span>
+                  <strong id="modalKmcCorpNameText" style="color: var(--text-bright);">Kakinada</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Number:</span>
                   <strong id="modalKmcWardText" style="color: var(--text-bright);">Detecting via GIS...</strong>
                 </div>
                 <div>
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Corporator:</span>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Corporator:</span>
                   <strong id="modalKmcCorporatorText" style="color: #34d399;">Auto-assigned by GIS</strong>
                 </div>
                 <div>
@@ -2025,7 +2033,7 @@
                   <strong id="modalKmcMayorText" style="color: #fbbf24;">Akula Bhavani</strong>
                 </div>
                 <div>
-                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Detection Status:</span>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Status:</span>
                   <strong id="modalKmcDetectionStatusText" style="color: #cbd5e1;">Awaiting GPS / Map Pin</strong>
                 </div>
               </div>
@@ -3167,7 +3175,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v45.0.1') {
+            if (name !== 'clean-safe-india-v45.0.2') {
               caches.delete(name);
             }
           });
@@ -3177,6 +3185,6 @@
   </script>
 
   <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=45.0.1"></script>
+  <script src="js/bundle.js?v=45.0.2"></script>
 </body>
 </html>

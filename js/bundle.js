@@ -6241,8 +6241,10 @@
 
     panel.style.display = 'block';
     const badgeEl = document.getElementById('modalKmcStatusBadge');
+    const gpsStateEl = document.getElementById('modalKmcGpsStateText');
     const latTextEl = document.getElementById('modalKmcLatText');
     const lngTextEl = document.getElementById('modalKmcLngText');
+    const corpNameEl = document.getElementById('modalKmcCorpNameText');
     const wardTextEl = document.getElementById('modalKmcWardText');
     const corpTextEl = document.getElementById('modalKmcCorporatorText');
     const mayorTextEl = document.getElementById('modalKmcMayorText');
@@ -6251,8 +6253,15 @@
     const accEl = document.getElementById('modalKmcAccuracyText');
 
     const hasCoords = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null && currentDetectedGpsCoords.lng !== null;
-    if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Tap Map / Allow GPS';
-    if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Tap Map / Allow GPS';
+    if (gpsStateEl) {
+      gpsStateEl.textContent = hasCoords
+        ? (currentLocationSource === 'MAP_PIN' ? 'Map Pin Selected' : 'Detected')
+        : (currentGpsDenied ? 'Permission Denied' : 'Detecting...');
+      gpsStateEl.style.color = hasCoords ? '#34d399' : '#fbbf24';
+    }
+    if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Location Required';
+    if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Location Required';
+    if (corpNameEl) corpNameEl.textContent = outsideExplicit ? 'Outside Kakinada Limits' : 'Kakinada';
 
     const status = currentKakinadaWardState.wardIdentificationStatus || '';
     const wNum = currentKakinadaWardState.wardNumber;
@@ -6423,10 +6432,40 @@
     }
 
     if (navigator.geolocation) {
+      let poorRetryDone = false;
       const onGeoSuccess = async (position) => {
-        const lat = parseFloat(position.coords.latitude.toFixed(6));
-        const lng = parseFloat(position.coords.longitude.toFixed(6));
-        const acc = Math.round(position.coords.accuracy || 5);
+        let lat = parseFloat(position.coords.latitude.toFixed(6));
+        let lng = parseFloat(position.coords.longitude.toFixed(6));
+        let acc = Math.round(position.coords.accuracy || 5);
+
+        // If GPS accuracy is poor (> 100m), automatically retry once for a tighter reading
+        if (acc > 100 && !poorRetryDone) {
+          poorRetryDone = true;
+          if (statusText) {
+            statusText.innerHTML = `
+              <span class="gps-pulse-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></span>
+              <span style="color:#fbbf24;">Poor GPS accuracy (±${acc}m) — retrying for stronger lock...</span>
+            `;
+          }
+          try {
+            const betterPos = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 6500,
+                maximumAge: 0
+              });
+            });
+            const bAcc = Math.round(betterPos.coords.accuracy || 999);
+            if (bAcc < acc) {
+              lat = parseFloat(betterPos.coords.latitude.toFixed(6));
+              lng = parseFloat(betterPos.coords.longitude.toFixed(6));
+              acc = bAcc;
+            }
+          } catch (_) {
+            // Keep first reading if retry times out
+          }
+        }
+
         currentGpsLockedByBrowser = true;
         currentGpsDenied = false;
         currentLocationSource = 'GPS';
@@ -6464,7 +6503,7 @@
         currentKakinadaWardState.wardIdentificationStatus = isPermDenied ? 'GPS_DENIED_MAP_PIN_REQUIRED' : 'MAP_PIN_REQUIRED';
         currentKakinadaWardState.requiresVerification = true;
         currentKakinadaWardState.message = isPermDenied
-          ? 'Browser location permission is denied/blocked. Enable Location in your browser site settings and tap Locate, OR tap anywhere on the map above to pin your complaint.'
+          ? 'Location access is required for automatic GPS ward detection. Please allow Location permission in your browser settings and tap Locate, or tap anywhere on the map above to pin the complaint location.'
           : 'Device GPS signal timed out or is unavailable indoors. Tap anywhere on the map above or drag the marker to pinpoint your complaint location.';
         window.refreshModalKakinadaPanel();
         if (!isAuto) {
