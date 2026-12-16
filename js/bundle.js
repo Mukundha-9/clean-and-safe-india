@@ -6225,6 +6225,24 @@
     }, 450);
   };
 
+  window.centerReportMapOnKakinada = function() {
+    const stateEl = document.getElementById('modalReportState');
+    const cityEl = document.getElementById('modalReportCity');
+    if (stateEl && stateEl.value !== 'Andhra Pradesh') {
+      stateEl.value = 'Andhra Pradesh';
+      window.handleModalStateChange('Andhra Pradesh');
+    }
+    if (cityEl && cityEl.value !== 'Kakinada') {
+      cityEl.value = 'Kakinada';
+      window.handleModalCityChange('Kakinada');
+    }
+    if (reportLocationMapInstance) {
+      reportLocationMapInstance.setView([16.9600, 82.2400], 13);
+      if (reportLocationMarker) reportLocationMarker.setLatLng([16.9600, 82.2400]);
+    }
+    window.applyPinnedLocationFromMap(16.9600, 82.2400, null, 'MAP_PIN');
+  };
+
   window.refreshModalKakinadaPanel = function() {
     const panel = document.getElementById('modalKakinadaWardPanel');
     const cityEl = document.getElementById('modalReportCity');
@@ -6233,8 +6251,10 @@
     const isKmcCity = (cityEl.value === 'Kakinada');
     const outsideExplicit = (currentKakinadaWardState.inKakinadaLimits === false && isKmcCity);
     const insideKmc = (currentKakinadaWardState.inKakinadaLimits === true);
+    const hasCoords = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null && currentDetectedGpsCoords.lng !== null;
+    const gpsErrored = currentGpsDenied || currentLocationSource === 'GPS_UNAVAILABLE';
 
-    if (!isKmcCity && !insideKmc) {
+    if (!isKmcCity && !insideKmc && !hasCoords && !gpsErrored) {
       panel.style.display = 'none';
       return;
     }
@@ -6252,16 +6272,15 @@
     const guidanceEl = document.getElementById('modalKmcGuidanceText');
     const accEl = document.getElementById('modalKmcAccuracyText');
 
-    const hasCoords = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null && currentDetectedGpsCoords.lng !== null;
     if (gpsStateEl) {
       gpsStateEl.textContent = hasCoords
         ? (currentLocationSource === 'MAP_PIN' ? 'Map Pin Selected' : 'Detected')
-        : (currentGpsDenied ? 'Permission Denied' : 'Detecting...');
+        : (currentGpsDenied ? 'Permission Denied' : (currentLocationSource === 'GPS_UNAVAILABLE' ? 'Signal Unavailable' : 'Detecting...'));
       gpsStateEl.style.color = hasCoords ? '#34d399' : '#fbbf24';
     }
-    if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Location Required';
-    if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Location Required';
-    if (corpNameEl) corpNameEl.textContent = outsideExplicit ? 'Outside Kakinada Limits' : 'Kakinada';
+    if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Tap Map / Allow GPS';
+    if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Tap Map / Allow GPS';
+    if (corpNameEl) corpNameEl.textContent = insideKmc ? 'Kakinada' : (isKmcCity ? (outsideExplicit ? 'Outside Kakinada Limits' : 'Kakinada') : `${cityEl.value} (Outside KMC)`);
 
     const status = currentKakinadaWardState.wardIdentificationStatus || '';
     const wNum = currentKakinadaWardState.wardNumber;
@@ -6270,14 +6289,14 @@
 
     if (mayorTextEl) mayorTextEl.textContent = mayorName;
 
-    if (outsideExplicit || status === 'OUTSIDE_KAKINADA_LIMITS' || status === 'OUTSIDE_OR_BORDER_REQUIRES_VERIFICATION') {
+    if (outsideExplicit || (!insideKmc && status === 'OUTSIDE_KAKINADA_LIMITS') || status === 'OUTSIDE_OR_BORDER_REQUIRES_VERIFICATION') {
       if (badgeEl) {
         badgeEl.textContent = 'OUTSIDE KAKINADA LIMITS';
         badgeEl.style.background = 'rgba(239, 68, 68, 0.16)';
         badgeEl.style.color = '#f87171';
         badgeEl.style.borderColor = 'rgba(239, 68, 68, 0.45)';
       }
-      if (wardTextEl) wardTextEl.textContent = 'Not Assigned (Outside KMC)';
+      if (wardTextEl) wardTextEl.textContent = isKmcCity ? 'Not Assigned (Outside KMC)' : (document.getElementById('modalReportWard')?.value || 'Outside Kakinada');
       if (corpTextEl) corpTextEl.textContent = 'Not Applicable';
       if (mayorTextEl) mayorTextEl.textContent = 'Not Applicable';
       if (detStatusEl) detStatusEl.textContent = 'Outside Kakinada Municipal Limits';
@@ -6429,6 +6448,20 @@
         <span class="gps-pulse-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></span>
         <span style="color:#f59e0b;">Acquiring high-precision GPS lock...</span>
       `;
+    }
+
+    if (!window.isSecureContext) {
+      currentGpsDenied = true;
+      currentLocationSource = 'GPS_DENIED';
+      currentDetectedGpsCoords = { lat: null, lng: null, accuracy: null };
+      if (btn) btn.classList.remove('locating');
+      if (label) label.textContent = '🔒 HTTPS Needed';
+      if (statusText) {
+        statusText.innerHTML = `<span style="color:#fbbf24;">Browser blocks GPS on non-HTTPS URLs — open https://clean-and-safe-india.onrender.com or http://localhost:8000, or tap the map below</span>`;
+      }
+      currentKakinadaWardState.message = 'Browser Geolocation requires HTTPS (https://clean-and-safe-india.onrender.com) or http://localhost:8000. Tap the map above or click View Kakinada to pin location.';
+      window.refreshModalKakinadaPanel();
+      return;
     }
 
     if (navigator.geolocation) {
