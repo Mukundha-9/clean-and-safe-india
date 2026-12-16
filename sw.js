@@ -3,7 +3,7 @@
    Provides Offline Support, Asset Caching, Push Notifications & Background Sync
    ========================================================================== */
 
-const CACHE_NAME = 'clean-safe-india-v46.0.1';
+const CACHE_NAME = 'clean-safe-india-v46.0.2';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
@@ -20,14 +20,25 @@ const STATIC_ASSETS = [
   './assets/maskable-icon.png',
   './assets/civic/garbage_overflow.jpg',
   './assets/civic/garbage_dump.jpg',
+  './assets/civic/garbage_varanasi.jpg',
+  './assets/civic/garbage_bin_street.jpg',
+  './assets/civic/garbage_market.jpg',
+  './assets/civic/garbage_corner.jpg',
   './assets/civic/clean_street.jpg',
   './assets/civic/pothole_damage.jpg',
+  './assets/civic/pothole_kolkata.jpg',
+  './assets/civic/pothole_bengaluru.jpg',
   './assets/civic/road_repaired.jpg',
   './assets/civic/electric_hazard.jpg',
+  './assets/civic/electric_pole_india.jpg',
+  './assets/civic/electric_wires_street.jpg',
   './assets/civic/streetlight_fixed.jpg',
   './assets/civic/water_leak.jpg',
   './assets/civic/flooded_drain.jpg',
+  './assets/civic/flood_mumbai_drain.jpg',
   './assets/civic/food_stall.jpg',
+  './assets/civic/food_market_india.jpg',
+  './assets/civic/food_dhaba_kitchen.jpg',
   './assets/civic/food_hygiene_clean.jpg',
   './assets/apple-touch-icon.png'
 ];

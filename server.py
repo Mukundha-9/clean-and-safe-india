@@ -1108,22 +1108,67 @@ def init_database():
     print('[Database] SQLite database initialized successfully at', DB_FILE)
 
 
-def pick_real_world_before_image(dept, cat='', title=''):
-    """Selects an authentic local real-world civic photograph based on department/category/title."""
+REAL_WORLD_BEFORE_POOLS = {
+    'food_safety': [
+        'assets/civic/food_dhaba_kitchen.jpg',
+        'assets/civic/food_stall.jpg',
+        'assets/civic/food_market_india.jpg',
+    ],
+    'electricity': [
+        'assets/civic/electric_hazard.jpg',
+        'assets/civic/electric_pole_india.jpg',
+        'assets/civic/electric_wires_street.jpg',
+    ],
+    'roads': [
+        'assets/civic/pothole_damage.jpg',
+        'assets/civic/pothole_kolkata.jpg',
+        'assets/civic/pothole_bengaluru.jpg',
+    ],
+    'drain': [
+        'assets/civic/flooded_drain.jpg',
+        'assets/civic/flood_mumbai_drain.jpg',
+    ],
+    'water_supply': [
+        'assets/civic/water_leak.jpg',
+        'assets/civic/flooded_drain.jpg',
+    ],
+    'sanitation': [
+        'assets/civic/garbage_overflow.jpg',
+        'assets/civic/garbage_varanasi.jpg',
+        'assets/civic/garbage_bin_street.jpg',
+        'assets/civic/garbage_dump.jpg',
+        'assets/civic/garbage_market.jpg',
+        'assets/civic/garbage_corner.jpg',
+    ],
+}
+
+
+def resolve_civic_image_pool_key(dept, cat='', title=''):
+    """Determines the semantic civic photograph category for an issue."""
     t = f"{dept or ''} {cat or ''} {title or ''}".lower()
-    if dept == 'food_safety' or 'food' in t or 'hygiene' in t or 'stall' in t:
-        return 'assets/civic/food_stall.jpg'
-    if dept == 'electricity' or any(k in t for k in ('spark', 'transformer', 'wire', 'streetlight', 'feeder', 'outage')):
-        return 'assets/civic/electric_hazard.jpg'
-    if dept == 'roads' or any(k in t for k in ('pothole', 'road', 'asphalt', 'paver', 'bitumen')):
-        return 'assets/civic/pothole_damage.jpg'
+    if dept == 'food_safety' or any(k in t for k in ('food', 'hygiene', 'stall', 'dhaba', 'hotel', 'restaurant')):
+        return 'food_safety'
+    if dept == 'electricity' or any(k in t for k in ('spark', 'transformer', 'wire', 'streetlight', 'feeder', 'outage', 'cable')):
+        return 'electricity'
+    if dept == 'roads' or any(k in t for k in ('pothole', 'road damage', 'broken road', 'asphalt', 'paver', 'bitumen', 'crater')):
+        return 'roads'
     if any(k in t for k in ('drain', 'flood', 'gutter', 'culvert', 'silt', 'waterlogging')):
-        return 'assets/civic/flooded_drain.jpg'
-    if dept == 'water_supply' or any(k in t for k in ('water', 'pipe', 'leak')):
-        return 'assets/civic/water_leak.jpg'
-    if any(k in t for k in ('dump', 'open', 'carton', 'litter', 'black spot', 'night market')):
-        return 'assets/civic/garbage_dump.jpg'
-    return 'assets/civic/garbage_overflow.jpg'
+        return 'drain'
+    if dept == 'water_supply' or any(k in t for k in ('water', 'pipe', 'leak', 'seepage')):
+        return 'water_supply'
+    return 'sanitation'
+
+
+def pick_real_world_before_image(dept, cat='', title='', seed_key='', slot_idx=None):
+    """Selects a diverse, topic-matched local real-world civic photograph."""
+    pool_key = resolve_civic_image_pool_key(dept, cat, title)
+    pool = REAL_WORLD_BEFORE_POOLS[pool_key]
+    if slot_idx is not None:
+        return pool[int(slot_idx) % len(pool)]
+    if seed_key:
+        h = int(hashlib.md5(str(seed_key).encode('utf-8')).hexdigest()[:8], 16)
+        return pool[h % len(pool)]
+    return pool[0]
 
 
 def pick_real_world_after_image(dept, cat='', title=''):
@@ -1139,24 +1184,40 @@ def pick_real_world_after_image(dept, cat='', title=''):
 
 
 def migrate_demo_images_to_real_world(conn):
-    """Upgrades legacy Unsplash/1px placeholder URLs in existing rows to local real-world civic photos while preserving real user uploads."""
+    """Assigns diverse, non-repeating real-world civic photos across demo/seed rows while preserving user camera uploads."""
     cur = conn.cursor()
-    cur.execute('SELECT id, department, category, title, imageBefore, imageAfter FROM issues')
+    cur.execute('SELECT id, department, category, title, imageBefore, imageAfter FROM issues ORDER BY timestamp DESC')
+    pool_cursors = {}
     updates = []
     for row in cur.fetchall():
         iss_id, dept, cat, title, img_before, img_after = row
         nb = img_before
         na = img_after
-        if not img_before or 'unsplash.com' in str(img_before) or (str(img_before).startswith('data:image') and len(str(img_before)) < 250):
-            nb = pick_real_world_before_image(dept, cat, title)
-        if img_after and ('unsplash.com' in str(img_after) or (str(img_after).startswith('data:image') and len(str(img_after)) < 250)):
+        s_before = str(img_before or '')
+        is_demo_before = (
+            not img_before
+            or 'unsplash.com' in s_before
+            or s_before.startswith('assets/civic/')
+            or (s_before.startswith('data:image') and len(s_before) < 250)
+        )
+        if is_demo_before:
+            pk = resolve_civic_image_pool_key(dept, cat, title)
+            idx = pool_cursors.get(pk, 0)
+            pool_cursors[pk] = idx + 1
+            nb = pick_real_world_before_image(dept, cat, title, seed_key=iss_id, slot_idx=idx)
+        s_after = str(img_after or '')
+        if img_after and (
+            'unsplash.com' in s_after
+            or s_after.startswith('assets/civic/')
+            or (s_after.startswith('data:image') and len(s_after) < 250)
+        ):
             na = pick_real_world_after_image(dept, cat, title)
         if nb != img_before or na != img_after:
             updates.append((nb, na, iss_id))
     if updates:
         cur.executemany('UPDATE issues SET imageBefore = ?, imageAfter = ? WHERE id = ?', updates)
         conn.commit()
-        print(f'[Database] Upgraded {len(updates)} issue image records to real-world local civic photographs.')
+        print(f'[Database] Diversified {len(updates)} issue image records across real-world civic photo pools.')
 
 def seed_initial_data(conn):
     cursor = conn.cursor()
@@ -2374,7 +2435,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'slaHoursLeft': 48.0,
                 'resolvedTimestamp': None,
                 'isSlaBreached': 0,
-                'imageBefore': body.get('imageBefore') or pick_real_world_before_image(dept_key, body.get('category', ''), body.get('title', '')),
+                'imageBefore': body.get('imageBefore') or pick_real_world_before_image(dept_key, body.get('category', ''), body.get('title', ''), seed_key=issue_id),
                 'imageAfter': None,
                 'reportedBy': reporter_actor,
                 'reportedById': user_id,

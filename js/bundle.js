@@ -2029,7 +2029,7 @@
       userId: 'user-202',
       upvotes: 45,
       upvotedBy: [],
-      imageBefore: 'assets/civic/electric_hazard.jpg',
+      imageBefore: 'assets/civic/electric_wires_street.jpg',
       imageAfter: null,
       recommendedResource: 'TSSPDCL Hydraulic Squad',
       assignedWorker: 'Madhapur Electrical Division',
@@ -2066,7 +2066,7 @@
       userId: 'user-301',
       upvotes: 38,
       upvotedBy: [],
-      imageBefore: 'assets/civic/garbage_dump.jpg',
+      imageBefore: 'assets/civic/garbage_market.jpg',
       imageAfter: null,
       recommendedResource: 'PMC Compactor Unit',
       assignedWorker: 'PMC Ward 5 Squad',
@@ -2103,7 +2103,7 @@
       userId: 'user-302',
       upvotes: 72,
       upvotedBy: [],
-      imageBefore: 'assets/civic/flooded_drain.jpg',
+      imageBefore: 'assets/civic/flood_mumbai_drain.jpg',
       imageAfter: null,
       recommendedResource: 'BMC H-West Maintenance Squad',
       assignedWorker: 'BMC Civil Team',
@@ -2140,7 +2140,7 @@
       userId: 'user-401',
       upvotes: 54,
       upvotedBy: [],
-      imageBefore: 'assets/civic/garbage_dump.jpg',
+      imageBefore: 'assets/civic/garbage_varanasi.jpg',
       imageAfter: null,
       recommendedResource: 'BBMP Heavy Tipper Squad',
       assignedWorker: 'BBMP East Zone Team',
@@ -2177,7 +2177,7 @@
       userId: 'user-402',
       upvotes: 63,
       upvotedBy: [],
-      imageBefore: 'assets/civic/electric_hazard.jpg',
+      imageBefore: 'assets/civic/electric_pole_india.jpg',
       imageAfter: null,
       recommendedResource: 'BESCOM Heavy Rapid Squad',
       assignedWorker: 'BESCOM Whitefield Substation',
@@ -2214,7 +2214,7 @@
       userId: 'user-501',
       upvotes: 41,
       upvotedBy: [],
-      imageBefore: 'assets/civic/garbage_overflow.jpg',
+      imageBefore: 'assets/civic/garbage_bin_street.jpg',
       imageAfter: null,
       recommendedResource: 'GCC Compactor Unit',
       assignedWorker: 'GCC Zone 10 Team',
@@ -2254,7 +2254,7 @@
       mq135GasPpm: 520,
       upvotes: 35,
       upvotedBy: [],
-      imageBefore: 'assets/civic/food_stall.jpg',
+      imageBefore: 'assets/civic/food_dhaba_kitchen.jpg',
       imageAfter: null,
       recommendedResource: 'Tamil Nadu FDA Squad',
       assignedWorker: 'Chennai FSO Squad 3',
@@ -2291,7 +2291,7 @@
       userId: 'user-601',
       upvotes: 49,
       upvotedBy: [],
-      imageBefore: 'assets/civic/pothole_damage.jpg',
+      imageBefore: 'assets/civic/pothole_kolkata.jpg',
       imageAfter: null,
       recommendedResource: 'NDMC Civil Repair Unit',
       assignedWorker: 'NDMC Central Division',
@@ -2328,7 +2328,7 @@
       userId: 'user-602',
       upvotes: 81,
       upvotedBy: [],
-      imageBefore: 'assets/civic/electric_hazard.jpg',
+      imageBefore: 'assets/civic/electric_pole_india.jpg',
       imageAfter: null,
       recommendedResource: 'BSES Emergency SCADA Squad',
       assignedWorker: 'BSES Central Squad 4',
@@ -2457,7 +2457,8 @@
 
   class DatabaseManager {
     constructor() {
-      this.issues = this.loadFromStorage('clean_safe_issues_v11', INITIAL_ISSUES);
+      try { localStorage.removeItem('clean_safe_issues_v11'); } catch (e) {}
+      this.issues = this.loadFromStorage('clean_safe_issues_v12', INITIAL_ISSUES);
       this.vendors = this.loadFromStorage('clean_safe_vendors_v10', INITIAL_VENDORS);
       this.finesCollected = this.loadFromStorage('clean_safe_fines_v9', 2500);
       this.listeners = [];
@@ -2478,7 +2479,7 @@
               if (!i.userId && i.reportedById) i.userId = i.reportedById;
               return i;
             });
-            this.saveToStorage('clean_safe_issues_v11', this.issues);
+            this.saveToStorage('clean_safe_issues_v12', this.issues);
             this.notify();
           }
         }
@@ -2641,7 +2642,7 @@
       };
 
       this.issues.unshift(newIssue);
-      this.saveToStorage('clean_safe_issues_v11', this.issues);
+      this.saveToStorage('clean_safe_issues_v12', this.issues);
       this.notify();
       broadcastRealtimeEvent('ISSUE_CREATED', newIssue);
 
@@ -2662,7 +2663,7 @@
             const idx = this.issues.findIndex(i => i.id === newIssue.id || i.id === resData.issue.id);
             if (idx !== -1) {
               this.issues[idx] = { ...this.issues[idx], ...resData.issue, userId: resData.issue.reportedById || this.issues[idx].userId };
-              this.saveToStorage('clean_safe_issues_v11', this.issues);
+              this.saveToStorage('clean_safe_issues_v12', this.issues);
               this.notify();
             }
           }
@@ -2695,7 +2696,7 @@
         time: 'Just now'
       });
 
-      this.saveToStorage('clean_safe_issues_v11', this.issues);
+      this.saveToStorage('clean_safe_issues_v12', this.issues);
       this.notify();
       broadcastRealtimeEvent('ISSUE_RESOLVED', issue);
 
@@ -2740,7 +2741,7 @@
         }
       }
 
-      this.saveToStorage('clean_safe_issues_v11', this.issues);
+      this.saveToStorage('clean_safe_issues_v12', this.issues);
       this.saveToStorage('clean_safe_vendors_v10', this.vendors);
       this.notify();
       broadcastRealtimeEvent('FOOD_RECTIFIED', issue);
@@ -2770,7 +2771,7 @@
         timestamp: Date.now()
       };
       issue.comments.push(newComment);
-      this.saveToStorage('clean_safe_issues_v11', this.issues);
+      this.saveToStorage('clean_safe_issues_v12', this.issues);
       this.notify();
       broadcastRealtimeEvent('COMMENT_ADDED', { issueId, comment: newComment });
 
@@ -2877,7 +2878,7 @@
         issue.upvotes = (issue.upvotes || 0) + 1;
       }
 
-      this.saveToStorage('clean_safe_issues_v11', this.issues);
+      this.saveToStorage('clean_safe_issues_v12', this.issues);
       this.notify();
       broadcastRealtimeEvent('ISSUE_UPVOTED', issue);
       return issue;
@@ -3276,7 +3277,7 @@
       const existing = db.issues.find(i => i.id === issue.id);
       if (!existing) {
         db.issues.unshift(issue);
-        db.saveToStorage('clean_safe_issues_v11', db.issues);
+        db.saveToStorage('clean_safe_issues_v12', db.issues);
         db.notify();
       }
       showToast(`🚨 New Complaint #${issue.id} reported in ${issue.ward || 'Ward'}!`, 'info', '📢');
@@ -3292,7 +3293,7 @@
       } else {
         db.issues.unshift(updated);
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
       showToast(`✅ Complaint #${updated.id} resolved by field team!`, 'reward', '🎉');
       playNotificationSound('chime');
@@ -3307,7 +3308,7 @@
       } else {
         db.issues.unshift(assigned);
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
       showToast(`🚛 Squad Assigned to Ticket #${assigned.id} (${assigned.assignedWorker})`, 'info', '👷');
       playNotificationSound('chime');
@@ -3325,7 +3326,7 @@
       } else {
         db.issues.unshift(transitioned);
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
       const isEnRoute = transitioned.workerStatus && transitioned.workerStatus.includes('En Route');
       const statusIcon = isEnRoute ? '🚗' : '📍';
@@ -7101,7 +7102,7 @@
       issue.imageOfficerOverrideReason = null;
       issue.verifiedByOfficer = officerName;
       issue.verifiedTimestamp = Date.now();
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
 
       showToast('✅ Visual evidence verified by Officer!', 'reward', '🛡️');
@@ -7146,7 +7147,7 @@
       issue.imageOfficerOverrideReason = reason.trim();
       issue.verifiedByOfficer = officerName;
       issue.verifiedTimestamp = Date.now();
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
 
       showToast('⚠️ Officer override registered with audit justification.', 'reward', '📝');
@@ -9675,7 +9676,7 @@
       if (idx !== -1) {
         db.issues[idx] = { ...db.issues[idx], ...updatedIssue };
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
 
       window.closeModal('assignSquadModal');
@@ -9796,7 +9797,7 @@
           text: `⚠️ Resolution Rejected & Returned to Worker: ${reason}`,
           time: 'Just now'
         });
-        db.saveToStorage('clean_safe_issues_v11', db.issues);
+        db.saveToStorage('clean_safe_issues_v12', db.issues);
         db.notify();
       }
 
@@ -10088,16 +10089,16 @@
         const ward = document.getElementById('modalReportWard').value;
         const dept = document.getElementById('reportDeptSelect').value;
 
-        // Use user captured photo or real-world department photo
-        const deptFallbackImg = dept === 'electricity'
-          ? 'assets/civic/electric_hazard.jpg'
-          : dept === 'roads'
-            ? 'assets/civic/pothole_damage.jpg'
-            : dept === 'water_supply'
-              ? 'assets/civic/water_leak.jpg'
-              : dept === 'food_safety'
-                ? 'assets/civic/food_stall.jpg'
-                : 'assets/civic/garbage_overflow.jpg';
+        // Use user captured photo or varied real-world department photo
+        const civicFallbackPools = {
+          electricity: ['assets/civic/electric_hazard.jpg', 'assets/civic/electric_pole_india.jpg', 'assets/civic/electric_wires_street.jpg'],
+          roads: ['assets/civic/pothole_damage.jpg', 'assets/civic/pothole_kolkata.jpg', 'assets/civic/pothole_bengaluru.jpg'],
+          water_supply: ['assets/civic/water_leak.jpg', 'assets/civic/flooded_drain.jpg'],
+          food_safety: ['assets/civic/food_dhaba_kitchen.jpg', 'assets/civic/food_stall.jpg', 'assets/civic/food_market_india.jpg'],
+          sanitation: ['assets/civic/garbage_overflow.jpg', 'assets/civic/garbage_varanasi.jpg', 'assets/civic/garbage_bin_street.jpg', 'assets/civic/garbage_dump.jpg', 'assets/civic/garbage_market.jpg', 'assets/civic/garbage_corner.jpg']
+        };
+        const deptPool = civicFallbackPools[dept] || civicFallbackPools.sanitation;
+        const deptFallbackImg = deptPool[Math.floor(Date.now() / 1000) % deptPool.length];
         const submittedImage = selectedReportImageBase64 || deptFallbackImg;
 
         const aiMeta = window.currentAiAnalysisData || {};
@@ -10635,7 +10636,7 @@
             if (data.issue && data.issue.workCompletedTimestamp) {
               issue.workCompletedTimestamp = data.issue.workCompletedTimestamp;
             }
-            db.saveToStorage('clean_safe_issues_v11', db.issues);
+            db.saveToStorage('clean_safe_issues_v12', db.issues);
             db.notify();
           }
 
@@ -11668,7 +11669,7 @@
       if (idx !== -1) {
         db.issues[idx] = { ...db.issues[idx], ...updatedIssue };
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
 
       showToast(`🚗 Squad is now en route to #${issueId}!`, 'info', '🚗');
@@ -11717,7 +11718,7 @@
       if (idx !== -1) {
         db.issues[idx] = { ...db.issues[idx], ...updatedIssue };
       }
-      db.saveToStorage('clean_safe_issues_v11', db.issues);
+      db.saveToStorage('clean_safe_issues_v12', db.issues);
       db.notify();
 
       showToast(`📍 Squad marked arrived on site for #${issueId}! Remediation underway.`, 'reward', '📍');
