@@ -18,6 +18,7 @@ import predictive_engine
 import ai_engine
 import llm_adapter
 import kakinada_gis
+import representative_module
 
 # ------------------------------------------------------------------------------
 # INDUSTRY-STANDARD PASSWORD SECURITY (SCRYPT WITH PER-USER SALT)
@@ -230,13 +231,24 @@ def create_session(user_dict, conn):
     token = secrets.token_hex(32)
     now_ms = int(time.time() * 1000)
     expires_at = now_ms + (7 * 86400 * 1000)  # 7 Days valid
+
+    active_role = None
+    active_ward = None
+    if user_dict.get('department') == 'municipal':
+        auth_roles = representative_module.get_user_authorized_roles(conn, user_dict.get('email'))
+        if auth_roles:
+            active_role = auth_roles[0]['role']
+            active_ward = auth_roles[0].get('wardNumber')
+        else:
+            active_role = 'MUNICIPAL_OFFICER'
     
     cursor = conn.cursor()
     cursor.execute('''
         INSERT OR REPLACE INTO sessions (
             token, userId, email, department, roleTitle, name, officialId,
-            jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt,
+            activeRole, activeWardNumber
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         token,
         user_dict.get('id'),
@@ -249,7 +261,9 @@ def create_session(user_dict, conn):
         user_dict.get('jurisdictionCity'),
         user_dict.get('jurisdictionWard'),
         now_ms,
-        expires_at
+        expires_at,
+        active_role,
+        active_ward
     ))
     conn.commit()
     return token
@@ -315,6 +329,7 @@ def get_authenticated_user(handler, conn=None):
                 d['jurisdictionCity'] = d['u_city']
             if d.get('u_ward'):
                 d['jurisdictionWard'] = d['u_ward']
+            representative_module.enrich_auth_context(conn, d)
             return d
 
         return None
@@ -1102,6 +1117,7 @@ def init_database():
     predictive_engine.seed_predictive_intelligence_data(conn)
     ai_engine.init_ai_settings(conn)
     migrate_demo_images_to_real_world(conn)
+    representative_module.init_representative_tables(conn, hash_password)
     conn.commit()
 
     conn.close()
@@ -2151,6 +2167,268 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # 5c. Corporator & Mayor Management Module Endpoints (GET)
+        if path in ('/api/auth/me', '/api/auth/roles'):
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            conn.close()
+            if not auth_user:
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            safe_u = {k: v for k, v in auth_user.items() if k not in ('password',)}
+            self.send_json_response({
+                'success': True,
+                'activeRole': auth_user.get('activeRole'),
+                'authorizedRoles': auth_user.get('authorizedRoles', []),
+                'assignedWardNumber': auth_user.get('assignedWardNumber'),
+                'corporatorName': auth_user.get('corporatorName'),
+                'mayorName': auth_user.get('mayorName', kakinada_gis.KAKINADA_MAYOR),
+                'user': safe_u,
+            })
+            return
+
+        if path == '/api/corporator/dashboard':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') != 'CORPORATOR':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Corporator role required for ward dashboard.'}, status=403)
+                return
+            q_flat = {k: (v[0] if isinstance(v, list) else v) for k, v in query.items()}
+            payload, err = representative_module.get_corporator_dashboard_data(conn, auth_user, q_flat)
+            conn.close()
+            if payload == 'FORBIDDEN':
+                self.send_json_response({'success': False, 'error': err}, status=403)
+                return
+            if err:
+                self.send_json_response({'success': False, 'error': err}, status=400)
+                return
+            self.send_json_response(payload)
+            return
+
+        if path.startswith('/api/corporator/complaints/'):
+            issue_id = path.split('/')[-1].strip()
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('CORPORATOR', 'MAYOR', 'MUNICIPAL_OFFICER'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Municipal representative role required.'}, status=403)
+                return
+            payload, status_code, err = representative_module.get_corporator_complaint_detail(conn, auth_user, issue_id)
+            conn.close()
+            if err:
+                self.send_json_response({'success': False, 'error': err}, status=status_code)
+                return
+            self.send_json_response(payload)
+            return
+
+        if path == '/api/mayor/dashboard':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') != 'MAYOR':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Mayor role required for city-wide dashboard.'}, status=403)
+                return
+            q_flat = {k: (v[0] if isinstance(v, list) else v) for k, v in query.items()}
+            payload, err = representative_module.get_mayor_dashboard_data(conn, auth_user, q_flat)
+            conn.close()
+            if err:
+                self.send_json_response({'success': False, 'error': err}, status=400)
+                return
+            self.send_json_response(payload)
+            return
+
+        if path == '/api/escalations':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            active_role = auth_user.get('activeRole')
+            if auth_user.get('department') != 'municipal' or active_role not in ('CORPORATOR', 'MAYOR', 'MUNICIPAL_OFFICER'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Municipal role required.'}, status=403)
+                return
+            cur = conn.cursor()
+            if active_role == 'CORPORATOR':
+                assigned_ward = auth_user.get('assignedWardNumber')
+                req_w = query.get('ward', [None])[0]
+                if req_w and str(req_w) not in ('all', str(assigned_ward)):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': f'Forbidden: Ward {assigned_ward} corporator cannot view Ward {req_w} escalations.'}, status=403)
+                    return
+                cur.execute('SELECT * FROM sla_escalations WHERE wardNumber = ? ORDER BY escalationTimestamp DESC', (int(assigned_ward or 0),))
+            else:
+                req_w = query.get('ward', [None])[0]
+                if req_w and req_w != 'all':
+                    try:
+                        cur.execute('SELECT * FROM sla_escalations WHERE wardNumber = ? ORDER BY escalationTimestamp DESC', (int(req_w),))
+                    except ValueError:
+                        cur.execute('SELECT * FROM sla_escalations ORDER BY escalationTimestamp DESC')
+                else:
+                    cur.execute('SELECT * FROM sla_escalations ORDER BY escalationTimestamp DESC')
+            escs = [dict(r) for r in cur.fetchall()]
+            conn.close()
+            self.send_json_response({'success': True, 'activeRole': active_role, 'count': len(escs), 'escalations': escs})
+            return
+
+        if path.startswith('/api/reports/daily/') and path.endswith('/pdf'):
+            parts = [p for p in path.split('/') if p]
+            report_id = parts[3] if len(parts) >= 5 else ''
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            active_role = auth_user.get('activeRole')
+            if auth_user.get('department') != 'municipal' or active_role not in ('CORPORATOR', 'MAYOR', 'MUNICIPAL_OFFICER'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
+                return
+            cur = conn.cursor()
+            cur.execute('SELECT * FROM daily_reports WHERE id = ?', (report_id,))
+            row = cur.fetchone()
+            conn.close()
+            if not row:
+                self.send_json_response({'success': False, 'error': 'Daily report not found.'}, status=404)
+                return
+            rep = dict(row)
+            if active_role == 'CORPORATOR':
+                if rep.get('reportType') != 'CORPORATOR_WARD' or int(rep.get('wardNumber') or 0) != int(auth_user.get('assignedWardNumber') or -1):
+                    self.send_json_response({'success': False, 'error': 'Forbidden: You may only download your own assigned ward report.'}, status=403)
+                    return
+            pdf_bytes = representative_module.generate_daily_report_pdf_bytes(rep)
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/pdf')
+            self.send_header('Content-Disposition', f'attachment; filename="{report_id}.pdf"')
+            self.send_header('Content-Length', str(len(pdf_bytes)))
+            self.send_cors_headers()
+            self.end_headers()
+            self.wfile.write(pdf_bytes)
+            return
+
+        if path == '/api/reports/daily':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            active_role = auth_user.get('activeRole')
+            if auth_user.get('department') != 'municipal' or active_role not in ('CORPORATOR', 'MAYOR', 'MUNICIPAL_OFFICER'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
+                return
+            q_date = query.get('date', [None])[0]
+            q_type = query.get('type', [None])[0]
+            q_ward = query.get('ward', [None])[0]
+            cur = conn.cursor()
+            if active_role == 'CORPORATOR':
+                assigned_ward = int(auth_user.get('assignedWardNumber') or 0)
+                if q_type == 'MAYOR_CITY' or (q_ward and str(q_ward) not in ('all', str(assigned_ward))):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Corporators may only access their assigned ward reports.'}, status=403)
+                    return
+                sql = "SELECT * FROM daily_reports WHERE reportType = 'CORPORATOR_WARD' AND wardNumber = ?"
+                params = [assigned_ward]
+                if q_date:
+                    sql += " AND reportDate = ?"
+                    params.append(q_date)
+                sql += " ORDER BY reportDate DESC, generatedAt DESC LIMIT 60"
+                cur.execute(sql, params)
+            else:
+                sql = "SELECT * FROM daily_reports WHERE 1=1"
+                params = []
+                if q_type in ('CORPORATOR_WARD', 'MAYOR_CITY'):
+                    sql += " AND reportType = ?"
+                    params.append(q_type)
+                elif active_role == 'MAYOR' and not q_ward:
+                    sql += " AND reportType = 'MAYOR_CITY'"
+                if q_ward and q_ward != 'all':
+                    try:
+                        sql += " AND wardNumber = ?"
+                        params.append(int(q_ward))
+                    except ValueError:
+                        pass
+                if q_date:
+                    sql += " AND reportDate = ?"
+                    params.append(q_date)
+                sql += " ORDER BY reportDate DESC, wardNumber ASC LIMIT 120"
+                cur.execute(sql, params)
+
+            rep_rows = [dict(r) for r in cur.fetchall()]
+            rep_ids = [r['id'] for r in rep_rows]
+            deliveries_by_rep = {}
+            if rep_ids:
+                placeholders = ','.join(['?'] * len(rep_ids))
+                cur.execute(f"SELECT * FROM report_delivery_logs WHERE reportId IN ({placeholders}) ORDER BY createdAt DESC", rep_ids)
+                for drow in cur.fetchall():
+                    dd = dict(drow)
+                    deliveries_by_rep.setdefault(dd['reportId'], []).append(dd)
+            conn.close()
+            for r in rep_rows:
+                try:
+                    r['summary'] = json.loads(r.get('summaryJson') or '{}')
+                except Exception:
+                    r['summary'] = {}
+                r.pop('summaryJson', None)
+                r['deliveries'] = deliveries_by_rep.get(r['id'], [])
+                r['pdfUrl'] = f"/api/reports/daily/{r['id']}/pdf"
+            self.send_json_response({'success': True, 'activeRole': active_role, 'count': len(rep_rows), 'reports': rep_rows})
+            return
+
+        if path == '/api/notifications':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            active_role = auth_user.get('activeRole')
+            if auth_user.get('department') != 'municipal' or active_role not in ('CORPORATOR', 'MAYOR', 'MUNICIPAL_OFFICER'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
+                return
+            cur = conn.cursor()
+            if active_role == 'CORPORATOR':
+                wn = int(auth_user.get('assignedWardNumber') or 0)
+                cur.execute('''
+                    SELECT * FROM notifications
+                    WHERE recipientRole = 'CORPORATOR' AND wardNumber = ?
+                    ORDER BY createdAt DESC LIMIT 80
+                ''', (wn,))
+            elif active_role == 'MAYOR':
+                cur.execute('''
+                    SELECT * FROM notifications
+                    WHERE recipientRole = 'MAYOR'
+                    ORDER BY createdAt DESC LIMIT 80
+                ''')
+            else:
+                cur.execute('''
+                    SELECT * FROM notifications
+                    WHERE recipientRole = 'MUNICIPAL_OFFICER'
+                    ORDER BY createdAt DESC LIMIT 80
+                ''')
+            notifs = [dict(r) for r in cur.fetchall()]
+            unread_count = sum(1 for n in notifs if int(n.get('isRead') or 0) == 0)
+            conn.close()
+            self.send_json_response({'success': True, 'activeRole': active_role, 'unreadCount': unread_count, 'notifications': notifs})
+            return
+
         # 6. Static Asset Serving
         self.serve_static_file(path)
 
@@ -2785,11 +3063,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 }, status=401)
                 return
 
-            if auth_user.get('department') != 'municipal':
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
                 conn.close()
                 self.send_json_response({
                     'success': False,
-                    'error': 'Unauthorized. Only authenticated Municipal Officers may authorize field squad assignments.'
+                    'error': 'Unauthorized. Only authenticated Municipal Officers (MUNICIPAL_OFFICER) may authorize field squad assignments.'
                 }, status=403)
                 return
 
@@ -3319,11 +3597,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     }, status=403)
                     return
             else:
-                if auth_user.get('department') != 'municipal':
+                if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
                     conn.close()
                     self.send_json_response({
                         'success': False,
-                        'error': 'Unauthorized. Only Municipal Officers may verify and resolve municipal grievances. Field workers cannot directly resolve issues.'
+                        'error': 'Unauthorized. Only Municipal Officers may verify and resolve municipal grievances. Representatives and field workers cannot directly resolve issues.'
                     }, status=403)
                     return
 
@@ -3434,7 +3712,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             issue_dict = dict(row)
 
             # 2. Authority Check
-            if auth_user.get('department') != 'municipal':
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
                 conn.close()
                 self.send_json_response({'success': False, 'error': 'Unauthorized. Only Municipal Officers may reject resolution and return tasks.'}, status=403)
                 return
@@ -4919,17 +5197,121 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             # Generate real cryptographic session token persisted in SQLite
             sess_conn = get_db_connection()
             token = create_session(user_dict, sess_conn)
-            sess_conn.close()
-
             safe_user = {k: v for k, v in user_dict.items() if k != 'password'}
             safe_user['profileCompleted'] = 1 if safe_user.get('profileCompleted') == 1 else 0
+            safe_user['token'] = token
+            representative_module.enrich_auth_context(sess_conn, safe_user)
+            sess_conn.close()
+
             session_payload = {
                 'success': True,
                 'token': token,
                 'department': user_dict.get('department') or department,
+                'activeRole': safe_user.get('activeRole'),
+                'authorizedRoles': safe_user.get('authorizedRoles', []),
+                'assignedWardNumber': safe_user.get('assignedWardNumber'),
+                'corporatorName': safe_user.get('corporatorName'),
+                'mayorName': safe_user.get('mayorName'),
                 'user': safe_user
             }
             self.send_json_response(session_payload)
+            return
+
+        # 8. Corporator & Mayor Management Module Endpoints (POST)
+        if path == '/api/auth/switch-role':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            requested_role = body.get('role') or body.get('activeRole')
+            ok, msg, updated_user = representative_module.switch_user_role(conn, auth_user, requested_role)
+            conn.close()
+            if not ok:
+                self.send_json_response({'success': False, 'error': msg}, status=403)
+                return
+            safe_u = {k: v for k, v in updated_user.items() if k not in ('password',)}
+            self.send_json_response({
+                'success': True,
+                'message': msg,
+                'activeRole': updated_user.get('activeRole'),
+                'authorizedRoles': updated_user.get('authorizedRoles', []),
+                'assignedWardNumber': updated_user.get('assignedWardNumber'),
+                'corporatorName': updated_user.get('corporatorName'),
+                'mayorName': updated_user.get('mayorName'),
+                'user': safe_u,
+            })
+            return
+
+        if path == '/api/admin/roles/assign':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            ok, msg = representative_module.assign_role_admin(
+                conn,
+                auth_user,
+                body.get('email'),
+                body.get('role'),
+                body.get('wardNumber'),
+                body.get('isActive', 1),
+            )
+            conn.close()
+            self.send_json_response({'success': ok, 'message': msg if ok else None, 'error': None if ok else msg}, status=200 if ok else 403)
+            return
+
+        if path == '/api/escalations/run-check':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user or auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR', 'CORPORATOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized municipal role required.'}, status=403)
+                return
+            res = representative_module.process_48h_sla_escalations(conn)
+            conn.close()
+            self.send_json_response({'success': True, **res})
+            return
+
+        if path == '/api/reports/daily/generate':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user or auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR', 'CORPORATOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized municipal role required.'}, status=403)
+                return
+            res = representative_module.generate_daily_reports_for_date(conn, report_date_str=body.get('date'), trigger='MANUAL')
+            conn.close()
+            self.send_json_response({'success': True, **res})
+            return
+
+        if path == '/api/notifications/read':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user or auth_user.get('department') != 'municipal':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
+                return
+            active_role = auth_user.get('activeRole')
+            notif_id = body.get('notificationId')
+            mark_all = bool(body.get('markAll'))
+            cur = conn.cursor()
+            ts_read = int(time.time() * 1000)
+            if mark_all:
+                if active_role == 'CORPORATOR':
+                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = 'CORPORATOR' AND wardNumber = ? AND isRead = 0", (ts_read, int(auth_user.get('assignedWardNumber') or 0)))
+                else:
+                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = ? AND isRead = 0", (ts_read, active_role))
+            elif notif_id:
+                if active_role == 'CORPORATOR':
+                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE id = ? AND recipientRole = 'CORPORATOR' AND wardNumber = ?", (ts_read, notif_id, int(auth_user.get('assignedWardNumber') or 0)))
+                else:
+                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE id = ? AND recipientRole = ?", (ts_read, notif_id, active_role))
+            conn.commit()
+            conn.close()
+            self.send_json_response({'success': True})
             return
 
         self.send_json_response({'error': 'Not Found'}, status=404)
@@ -5017,6 +5399,7 @@ if __name__ == '__main__':
 
     telemetry_thread = threading.Thread(target=background_telemetry_loop, daemon=True)
     telemetry_thread.start()
+    representative_module.start_accountability_scheduler(get_db_connection, interval_seconds=30)
 
     server = ThreadingHTTPServer(('0.0.0.0', PORT), CivicAppRequestHandler)
     print(f'===========================================================')

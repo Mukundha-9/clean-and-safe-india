@@ -5528,6 +5528,9 @@
         db.initBackend();
       }
       renderMunicipalDashboard();
+      if (typeof window.syncMunicipalPerspectiveFromAuth === 'function') {
+        window.syncMunicipalPerspectiveFromAuth();
+      }
       setTimeout(() => initGISMap([17.0010, 81.8045], 14), 120);
     } else if (sessionDept === 'food') {
       const fView = document.getElementById('foodSafetyMasterView');
@@ -5828,6 +5831,8 @@
     // A. CITIZEN PORTAL CHATBOT REPLIES (PERSONA: CITIZEN HELPDESK)
     // =========================================================================
     if (dept === 'citizen') {
+      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
+      if (munQuickSel) munQuickSel.style.display = 'none';
       const userCredits = calculateCitizenCreditsBalance();
       if (q.match(/\b(hi|hello|hey|greetings|good morning|good afternoon|namaste)\b/)) {
         return `
@@ -7557,8 +7562,10 @@
     const emailInput = document.getElementById('authEmailInput');
     const demoEmailEl = document.getElementById('demoCredsEmail');
     const demoPassEl = document.getElementById('demoCredsPass');
+    const munQuickSel = document.getElementById('municipalRoleQuickSelect');
 
     if (submode === 'worker') {
+      if (munQuickSel) munQuickSel.style.display = 'none';
       activeAuthDept = 'worker';
       if (adminBtn) {
         adminBtn.style.background = 'transparent';
@@ -7582,6 +7589,7 @@
       if (demoPassEl && deptAcc) demoPassEl.textContent = deptAcc.password;
     } else {
       activeAuthDept = 'municipal';
+      if (munQuickSel) munQuickSel.style.display = 'block';
       if (adminBtn) {
         adminBtn.style.background = '#38bdf8';
         adminBtn.style.color = '#060911';
@@ -7624,6 +7632,8 @@
     const deptAcc = SYSTEM_ACCOUNTS[dept] || SYSTEM_ACCOUNTS['municipal'];
 
     if (dept === 'citizen') {
+      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
+      if (munQuickSel) munQuickSel.style.display = 'none';
       if (headerTitle) headerTitle.textContent = "Citizen Portal Login";
       if (headerDesc) headerDesc.textContent = "Report civic issues, track 48h SLA & earn citizen credits";
       if (submitBtn) {
@@ -7647,6 +7657,8 @@
       if (regForm) regForm.style.display = 'none';
       window.switchMunicipalAuthSubMode('admin');
     } else if (dept === 'food') {
+      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
+      if (munQuickSel) munQuickSel.style.display = 'none';
       if (headerTitle) headerTitle.textContent = "Food Safety Authority (FSO) Login";
       if (headerDesc) headerDesc.textContent = "Official food hygiene inspections & digital QR certification";
       if (submitBtn) {

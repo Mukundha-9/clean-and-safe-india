@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=46.0.0">
+  <link rel="stylesheet" href="css/theme.css?v=47.0.0">
 
   <script>
     /* Immediate Theme Pre-loader: defaults to Light Government Theme, honors saved preference */
@@ -349,6 +349,18 @@
         <button type="button" class="demo-autofill-btn" onclick="window.fillDemoCredentials()">
           Auto-Fill
         </button>
+      </div>
+
+      <!-- Municipal Role Quick-Fill Bar (Visible in Municipal Admin Login Mode) -->
+      <div id="municipalRoleQuickSelect" class="mun-role-quick-bar" style="display: none;">
+        <div class="mun-rq-label">Authorized KMC Role Accounts (Single Municipal Login):</div>
+        <div class="mun-rq-pills">
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ Municipal Officer</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ Corporator (W27)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 Mayor (KMC)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 Dual Role (W27+Mayor)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ All 3 Roles</button>
+        </div>
       </div>
 
       <!-- 📲 Prominent Desktop / Mobile App Download Banner (Login Page Only) -->
@@ -725,13 +737,13 @@
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
         <img src="assets/logo.png" alt="Clean & Safe India" class="topbar-logo-img">
         <div style="min-width: 0;">
-          <div class="topbar-brand-title" style="font-weight: 800; font-size: 1.1rem; color: #38bdf8;">Municipal Command</div>
-          <div class="topbar-brand-subtitle" style="font-size: 0.72rem; color: #94a3b8;">Control Room • K. Mukundha</div>
+          <div id="munTopbarBrandTitle" class="topbar-brand-title" style="font-weight: 800; font-size: 1.1rem; color: #38bdf8;">Municipal Command</div>
+          <div id="munTopbarBrandSub" class="topbar-brand-subtitle" style="font-size: 0.72rem; color: #94a3b8;">Control Room • K. Mukundha</div>
         </div>
       </div>
 
       <!-- Sub-tabs (Municipal Shallow Nav: Overview, Issues, Hotspots, Map, Audit & Grid) -->
-      <ul class="dashboard-nav-pills">
+      <ul id="munDeptNavPills" class="dashboard-nav-pills">
         <li class="dash-nav-pill municipal-nav-btn active" data-tab="overview" onclick="window.switchMunicipalSubTab('overview')">
           <span>📊</span> Overview
         </li>
@@ -752,8 +764,14 @@
         </li>
       </ul>
 
-      <!-- User Actions & Logout -->
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <!-- User Actions, Role Switcher, Notification Bell & Logout -->
+      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <div id="munRoleSwitcherWrap" class="rep-role-switcher" aria-label="Authorized Role Switcher"></div>
+        <button type="button" id="munNotifBellBtn" class="rep-notif-bell-btn" onclick="window.openRepNotificationModal()" title="Notification Centre">
+          <span>🔔</span>
+          <span class="rep-notif-label">Alerts</span>
+          <span id="munNotifUnreadBadge" class="rep-notif-badge" style="display: none;">0</span>
+        </button>
         <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
           <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
           <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
@@ -766,6 +784,7 @@
     </header>
 
     <main class="app-container">
+      <div id="munDeptPerspectiveWrap">
       <!-- Official Authorized Government Jurisdiction Badge (Authoritative Server-Enforced Territory) -->
       <div class="location-filter-bar" style="border-color: var(--border); background: var(--bg-card); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.25rem; border-radius: var(--radius-md); flex-wrap: wrap; gap: 0.75rem; box-shadow: var(--shadow-sm);">
         <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -1476,11 +1495,294 @@
 
       <!-- Municipal Footer -->
       <footer class="dashboard-footer">
-        <div style="font-weight: 700; color: #38bdf8; margin-bottom: 0.25rem;">Integrated Municipal & Electricity Command Center</div>
+        <div style="font-weight: 700; color: #38bdf8; margin-bottom: 0.25rem;">Integrated Municipal &amp; Electricity Command Center</div>
         <div style="color: var(--text-muted); font-size: 0.8rem;">
-          Surampalem Circle • Municipal Administration & Urban Development Department
+          Surampalem Circle • Municipal Administration &amp; Urban Development Department
         </div>
       </footer>
+      </div> <!-- /#munDeptPerspectiveWrap -->
+
+      <!-- =====================================================================
+           CORPORATOR PERSPECTIVE: WARD-LEVEL MONITORING & ACCOUNTABILITY
+           ===================================================================== -->
+      <section id="corporatorPerspectiveView" style="display: none;" aria-label="Corporator Ward Dashboard">
+        <div class="rep-hero-banner rep-banner-corporator">
+          <div>
+            <div class="rep-eyebrow">Kakinada Municipal Corporation • Ward Representative Accountability Portal</div>
+            <h2 id="corpWardHeading" class="rep-banner-title">Ward — Corporator Dashboard</h2>
+            <p id="corpWardSub" class="rep-banner-sub">Assigned Ward Monitoring • Department Routing &amp; Officer Verification Remain Authoritative</p>
+          </div>
+          <div class="rep-subtab-pills">
+            <button type="button" class="rep-subtab-btn active" data-corp-tab="overview" onclick="window.switchCorporatorTab('overview')">📊 Ward Overview</button>
+            <button type="button" class="rep-subtab-btn" data-corp-tab="escalations" onclick="window.switchCorporatorTab('escalations')">🚨 48h Escalations</button>
+            <button type="button" class="rep-subtab-btn" data-corp-tab="reports" onclick="window.switchCorporatorTab('reports')">📄 Ward Daily Reports</button>
+          </div>
+        </div>
+
+        <div id="corpTab_overview" class="corp-subtab-pane">
+          <div id="corpMetricsGrid" class="rep-kpi-grid"></div>
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>Ward Complaint Monitoring Queue</h3>
+                <p>Strictly scoped to your assigned ward. Click Inspect History for complete timelines, audit logs, and escalations.</p>
+              </div>
+              <span id="corpQueueCountBadge" class="rep-count-pill">0 complaints</span>
+            </div>
+            <div class="rep-filter-bar">
+              <input type="text" id="corpFilterSearch" class="form-input" placeholder="Search ticket ID, street, issue..." oninput="window.loadCorporatorDashboard()">
+              <select id="corpFilterCategory" class="form-select" onchange="window.loadCorporatorDashboard()">
+                <option value="all">All Categories</option>
+                <option value="garbage">Garbage / Sanitation</option>
+                <option value="pothole">Pothole / Roads</option>
+                <option value="water">Water / Drainage</option>
+                <option value="electricity">Electricity / Streetlight</option>
+                <option value="food">Food Safety</option>
+              </select>
+              <select id="corpFilterSeverity" class="form-select" onchange="window.loadCorporatorDashboard()">
+                <option value="all">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="bulk">Bulk / High Risk</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <select id="corpFilterStatus" class="form-select" onchange="window.loadCorporatorDashboard()">
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="in_progress">In Progress</option>
+                <option value="work_completed">Awaiting Sign-off</option>
+                <option value="overdue">Overdue (&gt;48h)</option>
+                <option value="resolved">Resolved</option>
+              </select>
+              <input type="date" id="corpFilterDateFrom" class="form-input" title="From Date (IST)" onchange="window.loadCorporatorDashboard()">
+              <input type="date" id="corpFilterDateTo" class="form-input" title="To Date (IST)" onchange="window.loadCorporatorDashboard()">
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.resetCorporatorFilters()">Reset</button>
+            </div>
+            <div class="cmd-table-container">
+              <table class="cmd-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Complaint &amp; Location</th>
+                    <th>Responsible Dept &amp; Officer</th>
+                    <th>Severity &amp; Status</th>
+                    <th>SLA Status</th>
+                    <th>History</th>
+                  </tr>
+                </thead>
+                <tbody id="corpComplaintsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="corpTab_escalations" class="corp-subtab-pane" style="display: none;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>Ward 48-Hour SLA Escalations</h3>
+                <p>Complaints reaching the 48-hour SLA threshold are automatically escalated for ward accountability without changing departmental routing.</p>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.loadCorporatorDashboard()">↻ Refresh</button>
+            </div>
+            <div id="corpEscalationsList" class="rep-card-list"></div>
+          </div>
+        </div>
+
+        <div id="corpTab_reports" class="corp-subtab-pane" style="display: none;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>Automated Daily Ward Reports &amp; PDF Archive</h3>
+                <p>Scheduled daily at 08:00 AM IST covering the prior 00:00:00–23:59:59 IST day plus current backlog. You can also trigger report generation for a selected IST date.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                <input type="date" id="corpGenReportDate" class="form-input" style="max-width: 155px;">
+                <button type="button" class="btn btn-sm btn-primary" onclick="window.triggerRepDailyReport('corp')">Generate &amp; Archive</button>
+              </div>
+            </div>
+            <div id="corpReportsList" class="rep-card-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           MAYOR PERSPECTIVE: CITY-WIDE 66-WARD MONITORING & ACCOUNTABILITY
+           ===================================================================== -->
+      <section id="mayorPerspectiveView" style="display: none;" aria-label="Mayor City Dashboard">
+        <div class="rep-hero-banner rep-banner-mayor">
+          <div>
+            <div class="rep-eyebrow">Kakinada Municipal Corporation • City Administration Command</div>
+            <h2 id="mayorHeadingTitle" class="rep-banner-title">Hon'ble Mayor City Dashboard — Akula Bhavani</h2>
+            <p class="rep-banner-sub">City-Wide Performance Across All 66 Municipal Wards • Real SQLite Metrics Only</p>
+          </div>
+          <div class="rep-subtab-pills">
+            <button type="button" class="rep-subtab-btn active" data-mayor-tab="overview" onclick="window.switchMayorTab('overview')">📊 City Overview</button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="wards" onclick="window.switchMayorTab('wards')">🏛️ 66-Ward Comparison</button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="escalations" onclick="window.switchMayorTab('escalations')">🚨 City Escalations</button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="reports" onclick="window.switchMayorTab('reports')">📄 Consolidated Daily Reports</button>
+          </div>
+        </div>
+
+        <div id="mayorTab_overview" class="mayor-subtab-pane">
+          <div id="mayorMetricsGrid" class="rep-kpi-grid"></div>
+          <div class="rep-two-col">
+            <div class="rep-panel">
+              <div class="rep-panel-header"><h3>Department Performance Comparison</h3></div>
+              <div id="mayorDeptComparisonBox"></div>
+            </div>
+            <div class="rep-panel">
+              <div class="rep-panel-header"><h3>7-Day Daily Complaint Trend (IST)</h3></div>
+              <div id="mayorDailyTrendBox"></div>
+            </div>
+          </div>
+          <div class="rep-two-col" style="margin-top: 1rem;">
+            <div class="rep-panel">
+              <div class="rep-panel-header"><h3>Highest-Pending &amp; Overdue Wards</h3></div>
+              <div id="mayorHighPendingBox"></div>
+            </div>
+            <div class="rep-panel">
+              <div class="rep-panel-header"><h3>Recurring &amp; Follow-Up Civic Issues</h3></div>
+              <div id="mayorRecurringBox"></div>
+            </div>
+          </div>
+
+          <div class="rep-panel" style="margin-top: 1rem;">
+            <div class="rep-panel-header">
+              <div>
+                <h3>All 66-Ward City Complaints Monitor</h3>
+                <p>Filter Kakinada grievances across ward, department, date range, category, severity, status, and SLA status.</p>
+              </div>
+              <span id="mayorQueueCountBadge" class="rep-count-pill">0 complaints</span>
+            </div>
+            <div class="rep-filter-bar">
+              <select id="mayorFilterWard" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All 66 Wards</option>
+              </select>
+              <select id="mayorFilterDept" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All Departments</option>
+                <option value="sanitation">Sanitation</option>
+                <option value="electricity">Electricity</option>
+                <option value="roads">Roads</option>
+                <option value="water_supply">Water Supply</option>
+                <option value="food_safety">Food Safety</option>
+              </select>
+              <select id="mayorFilterCategory" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All Categories</option>
+                <option value="garbage">Garbage</option>
+                <option value="pothole">Potholes</option>
+                <option value="water">Water / Drains</option>
+                <option value="electricity">Electricity</option>
+                <option value="food">Food Hygiene</option>
+              </select>
+              <select id="mayorFilterSeverity" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All Severities</option>
+                <option value="critical">Critical</option>
+                <option value="bulk">Bulk</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <select id="mayorFilterStatus" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="in_progress">In Progress</option>
+                <option value="work_completed">Awaiting Sign-off</option>
+                <option value="overdue">Overdue</option>
+                <option value="resolved">Resolved</option>
+              </select>
+              <select id="mayorFilterSla" class="form-select" onchange="window.loadMayorDashboard()">
+                <option value="all">All SLA States</option>
+                <option value="breached">48h SLA Breached</option>
+                <option value="approaching">Approaching 48h</option>
+                <option value="within_sla">Within SLA</option>
+                <option value="resolved">Resolved</option>
+              </select>
+              <input type="date" id="mayorFilterDateFrom" class="form-input" onchange="window.loadMayorDashboard()">
+              <input type="date" id="mayorFilterDateTo" class="form-input" onchange="window.loadMayorDashboard()">
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.resetMayorFilters()">Reset</button>
+            </div>
+            <div class="cmd-table-container">
+              <table class="cmd-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Ward &amp; Corporator</th>
+                    <th>Issue Details</th>
+                    <th>Dept &amp; Officer</th>
+                    <th>Status &amp; SLA</th>
+                    <th>History</th>
+                  </tr>
+                </thead>
+                <tbody id="mayorComplaintsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="mayorTab_wards" class="mayor-subtab-pane" style="display: none;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>66-Ward Performance Comparison Matrix</h3>
+                <p>Live ward-by-ward totals, pending backlog, 48h escalations, and resolution rate across all 66 Kakinada wards.</p>
+              </div>
+              <input type="text" id="mayorWardSearchInput" class="form-input" style="max-width: 240px;" placeholder="Search ward or corporator..." oninput="window.renderMayorWardComparisonTable()">
+            </div>
+            <div class="cmd-table-container">
+              <table class="cmd-table">
+                <thead>
+                  <tr>
+                    <th>Ward</th>
+                    <th>Corporator</th>
+                    <th>Total</th>
+                    <th>Pending</th>
+                    <th>In Progress</th>
+                    <th>Overdue</th>
+                    <th>48h Escalations</th>
+                    <th>Resolved</th>
+                    <th>Res. Rate</th>
+                  </tr>
+                </thead>
+                <tbody id="mayorWardComparisonBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="mayorTab_escalations" class="mayor-subtab-pane" style="display: none;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>City-Wide 48-Hour SLA Escalation Ledger</h3>
+                <p>All Kakinada grievances that breached 48 hours, with assigned ward corporator and accountable department.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem;">
+                <button type="button" class="btn btn-sm btn-primary" onclick="window.runBackendSlaCheck()">⚡ Run 48h SLA Audit Now</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.loadMayorDashboard()">↻ Refresh</button>
+              </div>
+            </div>
+            <div id="mayorEscalationsList" class="rep-card-list"></div>
+          </div>
+        </div>
+
+        <div id="mayorTab_reports" class="mayor-subtab-pane" style="display: none;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3>Consolidated 66-Ward Daily Reports &amp; Delivery History</h3>
+                <p>Automatically generated at 08:00 AM IST covering the prior calendar day (00:00:00–23:59:59 IST) plus outstanding backlog.</p>
+              </div>
+              <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                <input type="date" id="mayorGenReportDate" class="form-input" style="max-width: 155px;">
+                <button type="button" class="btn btn-sm btn-primary" onclick="window.triggerRepDailyReport('mayor')">Generate Consolidated Report</button>
+              </div>
+            </div>
+            <div id="mayorReportsList" class="rep-card-list"></div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- Mobile Municipal Bottom Nav -->
@@ -3289,6 +3591,39 @@
     </div>
   </div>
 
+  <!-- Unified Representative Notification Centre Modal -->
+  <div class="modal-overlay" id="repNotificationModal">
+    <div class="modal-box modal-lg" style="max-width: 680px;">
+      <div class="modal-header" style="padding: 1rem 1.3rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">🔔 Unified Notification Centre</h3>
+          <p id="repNotifModalScope" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);">Scoped strictly to your active authorized role &amp; ward</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.markAllRepNotificationsRead()">Mark All Read</button>
+          <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('repNotificationModal')">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" style="padding: 1rem 1.3rem; max-height: 460px; overflow-y: auto;">
+        <div id="repNotificationList" class="rep-card-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Representative Detailed Complaint History Modal -->
+  <div class="modal-overlay" id="repComplaintDetailModal">
+    <div class="modal-box modal-lg" style="max-width: 780px;">
+      <div class="modal-header" style="padding: 1rem 1.3rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 id="repCompDetailTitle" style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">Complaint Accountability Record</h3>
+          <p id="repCompDetailSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);">Read-only monitoring &amp; SLA history</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('repComplaintDetailModal')">✕</button>
+      </div>
+      <div class="modal-body" id="repCompDetailBody" style="padding: 1.1rem 1.3rem; max-height: 75vh; overflow-y: auto;"></div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Cache Invalidation & Direct Refresh Script -->
@@ -3300,7 +3635,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v46.0.2') {
+            if (name !== 'clean-safe-india-v47.0.0') {
               caches.delete(name);
             }
           });
@@ -3310,6 +3645,7 @@
   </script>
 
   <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=46.0.2"></script>
+  <script src="js/bundle.js?v=47.0.0"></script>
+  <script src="js/representative.js?v=47.0.0"></script>
 </body>
 </html>
