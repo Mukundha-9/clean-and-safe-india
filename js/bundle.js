@@ -2957,18 +2957,18 @@
         scrollWheelZoom: true
       }).setView(center, zoom);
 
-      // Original Free Map Tiles (CARTO Voyager with automatic OpenStreetMap fallback — zero API key required)
-      const primaryTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      // Free OpenStreetMap Tiles with automatic Esri World Street Map fallback (no API key required)
+      const primaryTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '© OpenStreetMap, © CARTO'
+        attribution: '© OpenStreetMap contributors'
       }).addTo(gisMapInstance);
       let gisFallbackAdded = false;
       primaryTiles.on('tileerror', () => {
         if (!gisFallbackAdded && gisMapInstance) {
           gisFallbackAdded = true;
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 19,
-            attribution: '© OpenStreetMap'
+            attribution: 'Tiles © Esri'
           }).addTo(gisMapInstance);
         }
       });
@@ -6187,17 +6187,17 @@
 
     if (!reportLocationMapInstance) {
       reportLocationMapInstance = L.map('reportLocationMap', { zoomControl: true }).setView([targetLat, targetLng], acc ? 15 : 13);
-      const modalPrimaryTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      const modalPrimaryTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; OpenStreetMap &copy; CARTO'
+        attribution: '&copy; OpenStreetMap contributors'
       }).addTo(reportLocationMapInstance);
-      let modalOsmFallbackAdded = false;
+      let modalFallbackAdded = false;
       modalPrimaryTiles.on('tileerror', () => {
-        if (!modalOsmFallbackAdded && reportLocationMapInstance) {
-          modalOsmFallbackAdded = true;
-          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        if (!modalFallbackAdded && reportLocationMapInstance) {
+          modalFallbackAdded = true;
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
             maxZoom: 19,
-            attribution: '&copy; OpenStreetMap'
+            attribution: 'Tiles &copy; Esri'
           }).addTo(reportLocationMapInstance);
         }
       });
