@@ -2150,6 +2150,35 @@ html, body, .dashboard-topbar, .card, .modal-box, .mun-command-tier, .auth-card 
   }
 }
 
+/* Kakinada 66-Ward Directory & GPS Status Panels (Light Theme Overrides) */
+[data-theme="light"] #modalKakinadaWardPanel {
+  background: #f0f9ff !important;
+  border-color: #bae6fd !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] #modalKmcGuidanceText,
+[data-theme="light"] #modalKmcDetectionStatusText {
+  color: #1e293b !important;
+}
+[data-theme="light"] #modalKmcAccuracyText {
+  color: #475569 !important;
+}
+[data-theme="light"] #reportLocationMap {
+  background: #e2e8f0 !important;
+  border-color: #7dd3fc !important;
+}
+[data-theme="light"] #kmcDirectoryModal #kmcDirGrid .card {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+[data-theme="light"] #kmcDirectoryModal #kmcDirMayorName {
+  color: #0f172a !important;
+}
+[data-theme="light"] #kmcDirectoryModal #kmcDirBoundaryStatusText {
+  color: #1e293b !important;
+}
+
 
 
 

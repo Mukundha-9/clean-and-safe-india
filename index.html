@@ -345,6 +345,9 @@
         <li class="dash-nav-pill citizen-nav-btn" data-tab="wallet" onclick="window.switchCitizenSubTab('wallet')">
           <span>🏅</span> Credits
         </li>
+        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View Kakinada 66-Ward Corporators & Mayor Directory">
+          <span>🏛️</span> KMC 66 Wards
+        </li>
       </ul>
 
       <!-- User Actions & Logout -->
@@ -687,6 +690,9 @@
         </li>
         <li class="dash-nav-pill municipal-nav-btn" data-tab="electricity" onclick="window.switchMunicipalSubTab('electricity')">
           <span>⚡</span> Audit & Grid
+        </li>
+        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View Kakinada 66-Ward Corporators & Mayor Directory">
+          <span>🏛️</span> KMC 66 Wards
         </li>
       </ul>
 
@@ -1956,10 +1962,10 @@
                 </select>
               </div>
             </div>
-            <div class="grid-2" style="gap: 0.65rem;">
-              <div>
+            <div id="modalReportWardStreetRow" class="grid-2" style="gap: 0.65rem;">
+              <div id="modalReportWardContainer">
                 <label class="form-label" style="font-size: 0.74rem;">Ward / Zone:</label>
-                <select id="modalReportWard" class="form-select">
+                <select id="modalReportWard" class="form-select" onchange="window.handleModalWardChange(this.value)">
                   <option value="Ward 12 (Market Zone)" selected>Ward 12 (Market Zone)</option>
                   <option value="Ward 11 (Lake View Zone)">Ward 11 (Lake View Zone)</option>
                   <option value="Ward 14 (Campus Zone)">Ward 14 (Campus Zone)</option>
@@ -1968,6 +1974,64 @@
               <div>
                 <label class="form-label" style="font-size: 0.74rem;">Street Name &amp; Landmark:</label>
                 <input type="text" id="reportLocationInput" class="form-input" placeholder="e.g. Gandhi Statue Main Road" required>
+              </div>
+            </div>
+
+            <!-- Interactive Complaint Map for Automatic GPS & Tap-to-Pin Ward Detection -->
+            <div id="reportLocationMapContainer" style="margin-top: 0.65rem;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.3rem;">
+                <span style="font-size: 0.72rem; color: #94a3b8;">
+                  📍 Drag the marker or tap the map to adjust complaint location (auto-recalculates ward)
+                </span>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.detectLiveGPSLocation(false)" style="font-size: 0.69rem; padding: 2px 8px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+                  <span>🎯</span> Re-center Live GPS
+                </button>
+              </div>
+              <div id="reportLocationMap" style="height: 220px; width: 100%; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); z-index: 1; background: rgba(15, 23, 42, 0.6);"></div>
+            </div>
+
+            <!-- Kakinada Automatic GPS Ward Identification & Corporator Association Panel -->
+            <div id="modalKakinadaWardPanel" style="display: none; margin-top: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 8px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.35); font-size: 0.78rem;">
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem;">
+                <span style="font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 0.35rem;">
+                  <span>📍</span> Location Detected — Automatic Ward &amp; Corporator Allocation
+                </span>
+                <span id="modalKmcStatusBadge" class="badge" style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; font-weight: 800; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4);">
+                  DETECTING GPS
+                </span>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.5rem; margin-bottom: 0.5rem;">
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Latitude:</span>
+                  <strong id="modalKmcLatText" style="color: var(--text-bright); font-family: monospace;">—</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Longitude:</span>
+                  <strong id="modalKmcLngText" style="color: var(--text-bright); font-family: monospace;">—</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Municipal Ward:</span>
+                  <strong id="modalKmcWardText" style="color: var(--text-bright);">Detecting via GIS...</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Corporator:</span>
+                  <strong id="modalKmcCorporatorText" style="color: #34d399;">Auto-assigned by GIS</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">KMC Mayor:</span>
+                  <strong id="modalKmcMayorText" style="color: #fbbf24;">Akula Bhavani</strong>
+                </div>
+                <div>
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Detection Status:</span>
+                  <strong id="modalKmcDetectionStatusText" style="color: #cbd5e1;">Awaiting GPS / Map Pin</strong>
+                </div>
+              </div>
+              <div id="modalKmcGuidanceText" style="font-size: 0.72rem; color: #cbd5e1; line-height: 1.4; margin-bottom: 0.35rem;"></div>
+              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem;">
+                <span id="modalKmcAccuracyText" style="font-size: 0.69rem; color: #94a3b8;"></span>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.openKmcDirectoryModal(false)" style="font-size: 0.7rem; padding: 2px 8px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
+                  <span>📖</span> View 66-Ward Corporator Directory
+                </button>
               </div>
             </div>
           </div>
@@ -3029,6 +3093,61 @@
           <button type="button" class="btn btn-outline" onclick="window.closeModal('civicIdentityMatchModal')" style="border-color: rgba(255,255,255,0.1); color: #94a3b8; font-size: 0.75rem; padding: 0.45rem;">
             Cancel / Edit Complaint Details
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kakinada Municipal Corporation 66-Ward Representative Directory Modal -->
+  <div class="modal-overlay" id="kmcDirectoryModal">
+    <div class="modal-box modal-lg" style="max-width: 860px;">
+      <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding: 1.15rem 1.4rem;">
+        <div>
+          <h3 style="font-size: 1.2rem; color: var(--text-bright); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+            <span>🏛️</span> Kakinada Municipal Corporation — 66 Ward Representatives
+          </h3>
+          <p style="font-size: 0.75rem; color: #94a3b8; margin: 3px 0 0 0;">
+            Representative Information Layer • Routing remains under authorized Municipal Commissioner &amp; Department SLA workflow
+          </p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('kmcDirectoryModal')">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 1.15rem 1.4rem;">
+        <!-- Mayor & GIS Status Header -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
+          <div style="padding: 0.85rem 1rem; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);">
+            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #fbbf24; font-weight: 800;">👑 Mayor — Kakinada Municipal Corporation</div>
+            <div id="kmcDirMayorName" style="font-size: 1.15rem; font-weight: 800; color: var(--text-bright); margin-top: 2px;">Akula Bhavani</div>
+            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">Total Municipal Divisions: 66 Wards</div>
+          </div>
+          <div id="kmcDirBoundaryBox" style="padding: 0.85rem 1rem; border-radius: 10px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;">
+              <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #38bdf8; font-weight: 800;">🛰️ GIS Ward Boundary Dataset Status</div>
+              <input type="file" id="kmcWardGeojsonUploadInput" accept=".geojson,.json" style="display: none;" onchange="window.handleKmcWardGeojsonUpload(this)">
+              <button type="button" id="btnUploadKmc66Geojson" class="btn btn-sm btn-outline" onclick="document.getElementById('kmcWardGeojsonUploadInput').click()" style="display: none; font-size: 0.68rem; padding: 2px 8px; border-color: rgba(16, 185, 129, 0.45); color: #34d399;">
+                <span>📤</span> Import 66-Ward GeoJSON
+              </button>
+            </div>
+            <div id="kmcDirBoundaryStatusText" style="font-size: 0.78rem; color: var(--text-bright); margin-top: 4px; line-height: 1.35;">Checking APSAC &amp; 66-ward GIS dataset status...</div>
+          </div>
+        </div>
+
+        <!-- Search Filter -->
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.85rem;">
+          <input type="text" id="kmcDirSearchInput" class="form-input" oninput="window.filterKmcDirectory(this.value)" placeholder="🔍 Search by Ward Number (1–66) or Corporator Name..." style="flex: 1; min-width: 240px;">
+          <span id="kmcDirCountBadge" class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 700;">
+            66 Corporators Loaded
+          </span>
+        </div>
+
+        <!-- 66-Ward Grid -->
+        <div id="kmcDirGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.6rem; max-height: 380px; overflow-y: auto; padding-right: 4px;">
+          <div style="color: #94a3b8; font-size: 0.85rem;">Loading Kakinada 66-ward directory...</div>
+        </div>
+
+        <div style="margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid var(--border); font-size: 0.72rem; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+          <span>Note: Corporator &amp; Mayor names are stored as user-provided directory records and do not override Municipal Commissioner / Department authority.</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.closeModal('kmcDirectoryModal')">Close</button>
         </div>
       </div>
     </div>

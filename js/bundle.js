@@ -22,11 +22,14 @@
         }
       },
       "Kakinada": {
-        coords: [16.9891, 82.2475],
-        wards: {
-          "Smart City Zone 1": ["Main Port Road", "Bhanugudi Junction", "Collectorate Road"],
-          "Smart City Zone 2": ["Cinema Road", "Jagannaickpur Bridge Lane", "Indrapalayam Road"]
-        }
+        coords: [16.9600, 82.2400],
+        wards: (() => {
+          const w = {};
+          for (let i = 1; i <= 66; i++) {
+            w[`Ward ${i}`] = ["Main Road", "Ward Secretariat Road", "Market Junction"];
+          }
+          return w;
+        })()
       },
       "Visakhapatnam": {
         coords: [17.6868, 83.2185],
@@ -2981,6 +2984,30 @@
       // Plot All Issues
       renderMapIssueMarkers();
 
+      // Overlay Official APSAC Kakinada Municipal Corporation Outer Boundary (GeoJSON)
+      fetch('/api/kakinada/boundary-geojson')
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+          if (res && res.success && res.outerBoundary && gisMapInstance && typeof L.geoJSON === 'function') {
+            L.geoJSON(res.outerBoundary, {
+              style: {
+                color: '#38bdf8',
+                weight: 2.5,
+                dashArray: '6, 4',
+                fillColor: '#38bdf8',
+                fillOpacity: 0.06
+              }
+            }).bindPopup(`
+              <div style="color: #0f172a; font-family: sans-serif;">
+                <div style="font-weight: 800; color: #0284c7;">🏛️ Kakinada Municipal Corporation Limits</div>
+                <div style="font-size: 0.78rem; color: #475569; margin-top: 2px;">Official APSAC ULB Boundary (Code: 1060 • 66 Wards)</div>
+                <div style="font-size: 0.74rem; margin-top: 4px;">Mayor: <strong>Akula Bhavani</strong></div>
+              </div>
+            `).addTo(gisMapInstance);
+          }
+        })
+        .catch(() => {});
+
       // Phase 4: GIS Predictive Hotspot Layer Group
       if (!gisPredictiveLayerGroup) {
         gisPredictiveLayerGroup = L.layerGroup().addTo(gisMapInstance);
@@ -3572,13 +3599,46 @@
   };
 
   window.handleModalCityChange = function(city) {
-    const state = document.getElementById('modalReportState').value;
+    const stateEl = document.getElementById('modalReportState');
+    const state = stateEl ? stateEl.value : 'Andhra Pradesh';
     const wardSelect = document.getElementById('modalReportWard');
+    const wardContainer = document.getElementById('modalReportWardContainer');
     if (!wardSelect) return;
 
     const cityData = (GEOSPATIAL_DIRECTORY[state] || {})[city];
     const wardNames = Object.keys(cityData ? cityData.wards : {});
-    wardSelect.innerHTML = wardNames.map(w => `<option value="${w}">${w}</option>`).join('');
+    if (city === 'Kakinada') {
+      // Kakinada wards (1-66) are automatically determined via GPS / Map Pin, never via manual dropdown
+      if (wardContainer) wardContainer.style.display = 'none';
+      wardSelect.innerHTML = '<option value="">Auto-detected via GPS / Map</option>';
+      if (currentKakinadaWardState && currentKakinadaWardState.wardNumber) {
+        wardSelect.innerHTML += `<option value="Ward ${currentKakinadaWardState.wardNumber}" selected>Ward ${currentKakinadaWardState.wardNumber}</option>`;
+      }
+      // If browser hasn't locked a Kakinada pin yet, center the interactive map on Kakinada city limits
+      if (!currentGpsLockedByBrowser || currentKakinadaWardState.inKakinadaLimits === false) {
+        const kmcCoords = (cityData && cityData.coords) ? cityData.coords : [16.9600, 82.2400];
+        if (window.updateReportMapMarker && reportLocationMapInstance) {
+          window.updateReportMapMarker(kmcCoords[0], kmcCoords[1], null, true);
+        }
+      }
+      window.ensureKmcDirectoryLoaded().then(() => {
+        window.refreshModalKakinadaPanel();
+      });
+    } else {
+      if (wardContainer) wardContainer.style.display = '';
+      wardSelect.innerHTML = wardNames.map(w => `<option value="${w}">${w}</option>`).join('');
+      if (!currentGpsLockedByBrowser && cityData && Array.isArray(cityData.coords) && window.updateReportMapMarker && reportLocationMapInstance) {
+        window.updateReportMapMarker(cityData.coords[0], cityData.coords[1], null, true);
+      }
+      window.refreshModalKakinadaPanel();
+    }
+  };
+
+  window.handleModalWardChange = function(wardVal) {
+    const cityEl = document.getElementById('modalReportCity');
+    if (cityEl && cityEl.value !== 'Kakinada') {
+      window.refreshModalKakinadaPanel();
+    }
   };
 
   // Setup Modal State / City / Ward cascading handlers
@@ -5953,12 +6013,377 @@
 
 
   // =========================================================================
-  // 8.1 LIVE GPS GEOLOCATION & IMAGE EVIDENCE SUBMISSION ENGINE
+  // 8.1 LIVE GPS GEOLOCATION & KAKINADA 66-WARD GEOSPATIAL ENGINE
   // =========================================================================
   let currentDetectedGpsCoords = { lat: 17.0010, lng: 81.8045, accuracy: 4 };
+  let currentGpsLockedByBrowser = false;
+  let currentGpsDenied = false;
+  let currentLocationSource = 'DEFAULT';
+  let reportLocationMapInstance = null;
+  let reportLocationMarker = null;
+  let reportLocationAccuracyCircle = null;
+  let reportMapOuterLayer = null;
+  let reportMapWardsLayer = null;
+  let currentKakinadaWardState = {
+    inKakinadaLimits: null,
+    wardNumber: null,
+    corporatorName: null,
+    mayorName: 'Akula Bhavani',
+    wardIdentificationStatus: null,
+    boundaryDistanceMeters: null,
+    requiresVerification: false,
+    gpsAccuracy: null,
+    locationSource: 'DEFAULT',
+    message: ''
+  };
   let selectedReportImageBase64 = null;
 
-  window.detectLiveGPSLocation = function() {
+  window.kmcDirectoryCache = null;
+  window.kmcDirectoryOpenedFromReport = false;
+
+  window.ensureKmcDirectoryLoaded = async function() {
+    if (window.kmcDirectoryCache) return window.kmcDirectoryCache;
+    try {
+      const res = await fetch('/api/kakinada/representatives');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success) {
+          window.kmcDirectoryCache = data;
+          return data;
+        }
+      }
+    } catch (e) {
+      console.warn('[KMC Directory] Fetch failed:', e);
+    }
+    return null;
+  };
+
+  window.getKmcCorporatorLocal = function(wardNumber) {
+    const wNum = parseInt(wardNumber, 10);
+    if (!wNum || wNum < 1 || wNum > 66) return null;
+    if (window.kmcDirectoryCache && Array.isArray(window.kmcDirectoryCache.corporators)) {
+      const hit = window.kmcDirectoryCache.corporators.find(c => Number(c.ward_number) === wNum);
+      if (hit) return hit.name;
+    }
+    return null;
+  };
+
+  window.applyPinnedLocationFromMap = async function(rawLat, rawLng, acc = null, source = 'MAP_PIN') {
+    const lat = parseFloat(Number(rawLat).toFixed(6));
+    const lng = parseFloat(Number(rawLng).toFixed(6));
+    currentGpsLockedByBrowser = true;
+    currentGpsDenied = false;
+    currentLocationSource = source;
+    currentDetectedGpsCoords = { lat, lng, accuracy: acc };
+
+    window.updateReportMapMarker(lat, lng, acc, false);
+
+    const statusText = document.getElementById('modalGpsStatusText');
+    const label = document.getElementById('modalGpsBtnLabel');
+    const watermarkGps = document.getElementById('previewGpsWatermark');
+    if (label) label.textContent = source === 'GPS' ? '📍 GPS Locked' : '📍 Pin Set';
+    if (statusText) {
+      const accTxt = (acc !== null && acc !== undefined) ? ` (±${Math.round(acc)}m)` : ' (Map Pin)';
+      statusText.innerHTML = `
+        <span class="gps-pulse-dot" style="background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span>
+        <span style="color:#38bdf8;">Location Selected: ${lat}° N, ${lng}° E${accTxt}</span>
+      `;
+    }
+    if (watermarkGps) {
+      const accTxt = (acc !== null && acc !== undefined) ? ` (±${Math.round(acc)}m)` : ' (Pinned on Map)';
+      watermarkGps.textContent = `📍 Location: ${lat}° N, ${lng}° E${accTxt}`;
+    }
+
+    await window.identifyKakinadaWardFromGps(lat, lng, acc, source);
+  };
+
+  window.updateReportMapMarker = function(lat, lng, acc = null, panMap = true) {
+    if (!reportLocationMapInstance || typeof L === 'undefined') return;
+    if (reportLocationMarker) {
+      reportLocationMarker.setLatLng([lat, lng]);
+    } else {
+      reportLocationMarker = L.marker([lat, lng], { draggable: true }).addTo(reportLocationMapInstance);
+      reportLocationMarker.on('dragend', async (ev) => {
+        const pos = ev.target.getLatLng();
+        await window.applyPinnedLocationFromMap(pos.lat, pos.lng, null, 'MAP_PIN');
+      });
+    }
+    if (reportLocationAccuracyCircle) {
+      reportLocationMapInstance.removeLayer(reportLocationAccuracyCircle);
+      reportLocationAccuracyCircle = null;
+    }
+    if (acc && acc > 0) {
+      reportLocationAccuracyCircle = L.circle([lat, lng], {
+        radius: Math.min(Math.max(acc, 10), 1500),
+        color: acc > 100 ? '#f59e0b' : '#38bdf8',
+        fillColor: acc > 100 ? '#f59e0b' : '#38bdf8',
+        fillOpacity: 0.12,
+        weight: 1.5
+      }).addTo(reportLocationMapInstance);
+    }
+    if (panMap) {
+      reportLocationMapInstance.setView([lat, lng], acc ? 15 : Math.max(reportLocationMapInstance.getZoom(), 14));
+    }
+  };
+
+  window.refreshReportMapWardsOverlay = async function() {
+    if (!reportLocationMapInstance || typeof L === 'undefined') return;
+    try {
+      if (!reportMapOuterLayer) {
+        const bResp = await fetch('/api/kakinada/boundary-geojson');
+        if (bResp.ok) {
+          const bData = await bResp.json();
+          if (bData && bData.success && bData.outerBoundary) {
+            reportMapOuterLayer = L.geoJSON(bData.outerBoundary, {
+              interactive: false,
+              style: { color: '#38bdf8', weight: 2, dashArray: '5, 5', fillColor: '#38bdf8', fillOpacity: 0.04 }
+            }).addTo(reportLocationMapInstance);
+          }
+        }
+      }
+      if (reportMapWardsLayer) {
+        reportLocationMapInstance.removeLayer(reportMapWardsLayer);
+        reportMapWardsLayer = null;
+      }
+      const wResp = await fetch('/api/kakinada/wards-geojson');
+      if (wResp.ok) {
+        const wData = await wResp.json();
+        if (wData && wData.success && wData.available && wData.geojson) {
+          reportMapWardsLayer = L.geoJSON(wData.geojson, {
+            interactive: false,
+            style: { color: '#10b981', weight: 1.4, fillColor: '#10b981', fillOpacity: 0.07 },
+            onEachFeature: (ft, layer) => {
+              const p = ft.properties || {};
+              if (p.ward_number) {
+                layer.bindTooltip(`Ward ${p.ward_number}${p.corporator ? ': ' + p.corporator : ''}`, { sticky: true });
+              }
+            }
+          }).addTo(reportLocationMapInstance);
+        }
+      }
+    } catch (e) {
+      console.warn('[Report Map Overlay] Notice:', e);
+    }
+  };
+
+  window.initReportLocationMap = async function(lat, lng, acc = null) {
+    const mapEl = document.getElementById('reportLocationMap');
+    if (!mapEl || typeof L === 'undefined') return;
+
+    const cityEl = document.getElementById('modalReportCity');
+    const defaultKmc = [16.9600, 82.2400];
+    const targetLat = (lat !== null && lat !== undefined) ? lat : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[0] : 17.0010);
+    const targetLng = (lng !== null && lng !== undefined) ? lng : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[1] : 81.8045);
+
+    if (!reportLocationMapInstance) {
+      reportLocationMapInstance = L.map('reportLocationMap', { zoomControl: true }).setView([targetLat, targetLng], acc ? 15 : 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
+      }).addTo(reportLocationMapInstance);
+
+      reportLocationMarker = L.marker([targetLat, targetLng], { draggable: true }).addTo(reportLocationMapInstance);
+      reportLocationMarker.on('dragend', async (ev) => {
+        const pos = ev.target.getLatLng();
+        await window.applyPinnedLocationFromMap(pos.lat, pos.lng, null, 'MAP_PIN');
+      });
+
+      reportLocationMapInstance.on('click', async (ev) => {
+        await window.applyPinnedLocationFromMap(ev.latlng.lat, ev.latlng.lng, null, 'MAP_PIN');
+      });
+
+      window.refreshReportMapWardsOverlay();
+    } else {
+      window.updateReportMapMarker(targetLat, targetLng, acc, true);
+    }
+
+    setTimeout(() => {
+      if (reportLocationMapInstance) reportLocationMapInstance.invalidateSize();
+    }, 180);
+  };
+
+  window.refreshModalKakinadaPanel = function() {
+    const panel = document.getElementById('modalKakinadaWardPanel');
+    const cityEl = document.getElementById('modalReportCity');
+    if (!panel || !cityEl) return;
+
+    const isKmcCity = (cityEl.value === 'Kakinada');
+    const outsideExplicit = (currentKakinadaWardState.inKakinadaLimits === false && isKmcCity);
+    const insideKmc = (currentKakinadaWardState.inKakinadaLimits === true);
+
+    if (!isKmcCity && !insideKmc) {
+      panel.style.display = 'none';
+      return;
+    }
+
+    panel.style.display = 'block';
+    const badgeEl = document.getElementById('modalKmcStatusBadge');
+    const latTextEl = document.getElementById('modalKmcLatText');
+    const lngTextEl = document.getElementById('modalKmcLngText');
+    const wardTextEl = document.getElementById('modalKmcWardText');
+    const corpTextEl = document.getElementById('modalKmcCorporatorText');
+    const mayorTextEl = document.getElementById('modalKmcMayorText');
+    const detStatusEl = document.getElementById('modalKmcDetectionStatusText');
+    const guidanceEl = document.getElementById('modalKmcGuidanceText');
+    const accEl = document.getElementById('modalKmcAccuracyText');
+
+    const hasCoords = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null && currentDetectedGpsCoords.lng !== null;
+    if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Tap Map / Allow GPS';
+    if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Tap Map / Allow GPS';
+
+    const status = currentKakinadaWardState.wardIdentificationStatus || '';
+    const wNum = currentKakinadaWardState.wardNumber;
+    const corpName = currentKakinadaWardState.corporatorName || (wNum ? window.getKmcCorporatorLocal(wNum) : null);
+    const mayorName = currentKakinadaWardState.mayorName || (window.kmcDirectoryCache && window.kmcDirectoryCache.mayor) || 'Akula Bhavani';
+
+    if (mayorTextEl) mayorTextEl.textContent = mayorName;
+
+    if (outsideExplicit || status === 'OUTSIDE_KAKINADA_LIMITS' || status === 'OUTSIDE_OR_BORDER_REQUIRES_VERIFICATION') {
+      if (badgeEl) {
+        badgeEl.textContent = 'OUTSIDE KAKINADA LIMITS';
+        badgeEl.style.background = 'rgba(239, 68, 68, 0.16)';
+        badgeEl.style.color = '#f87171';
+        badgeEl.style.borderColor = 'rgba(239, 68, 68, 0.45)';
+      }
+      if (wardTextEl) wardTextEl.textContent = 'Not Assigned (Outside KMC)';
+      if (corpTextEl) corpTextEl.textContent = 'Not Applicable';
+      if (mayorTextEl) mayorTextEl.textContent = 'Not Applicable';
+      if (detStatusEl) detStatusEl.textContent = 'Outside Kakinada Municipal Limits';
+    } else if (status === 'CONFIRMED' && wNum) {
+      if (badgeEl) {
+        badgeEl.textContent = 'SUCCESSFULLY IDENTIFIED';
+        badgeEl.style.background = 'rgba(16, 185, 129, 0.16)';
+        badgeEl.style.color = '#34d399';
+        badgeEl.style.borderColor = 'rgba(16, 185, 129, 0.45)';
+      }
+      if (wardTextEl) wardTextEl.textContent = `Ward ${wNum}`;
+      if (corpTextEl) corpTextEl.textContent = corpName || 'Assigned Corporator';
+      if (detStatusEl) detStatusEl.textContent = currentLocationSource === 'MAP_PIN' ? 'Successfully identified (Map Pin GIS)' : 'Successfully identified (GPS Polygon)';
+    } else if (status === 'NEAR_BOUNDARY_REQUIRES_VERIFICATION' || status === 'POOR_GPS_ACCURACY_REQUIRES_VERIFICATION' || status === 'AMBIGUOUS_BOUNDARY_REQUIRES_VERIFICATION') {
+      if (badgeEl) {
+        badgeEl.textContent = 'REQUIRES VERIFICATION';
+        badgeEl.style.background = 'rgba(245, 158, 11, 0.16)';
+        badgeEl.style.color = '#fbbf24';
+        badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+      }
+      if (wardTextEl) wardTextEl.textContent = 'Pending Verification (Uncertain Boundary / GPS)';
+      if (corpTextEl) corpTextEl.textContent = 'Pending Ward Verification';
+      if (detStatusEl) {
+        detStatusEl.textContent = status === 'POOR_GPS_ACCURACY_REQUIRES_VERIFICATION'
+          ? 'Poor GPS Accuracy — Retry Outdoors or Tap Map Pin'
+          : 'Near Ward Boundary — Flagged for Verification';
+      }
+    } else if (status === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || status === 'BOUNDARY_DATASET_MISSING') {
+      if (badgeEl) {
+        badgeEl.textContent = '66-WARD GIS MISSING';
+        badgeEl.style.background = 'rgba(245, 158, 11, 0.16)';
+        badgeEl.style.color = '#fbbf24';
+        badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+      }
+      if (wardTextEl) wardTextEl.textContent = 'Awaiting 66-Ward Polygons';
+      if (corpTextEl) corpTextEl.textContent = 'Requires 66-Ward GeoJSON Dataset';
+      if (detStatusEl) detStatusEl.textContent = 'Inside KMC Limits • 66-Ward GeoJSON Not Loaded';
+    } else {
+      if (badgeEl) {
+        badgeEl.textContent = currentGpsDenied ? 'TAP MAP TO PIN' : 'AWAITING LOCATION';
+        badgeEl.style.background = 'rgba(245, 158, 11, 0.16)';
+        badgeEl.style.color = '#fbbf24';
+        badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+      }
+      if (wardTextEl) wardTextEl.textContent = 'Auto-detecting from Map / GPS...';
+      if (corpTextEl) corpTextEl.textContent = 'Auto-retrieved on pin';
+      if (detStatusEl) detStatusEl.textContent = currentGpsDenied ? 'GPS Denied — Tap map or drag marker' : 'Detecting GPS / Awaiting Map Pin';
+    }
+
+    if (guidanceEl) {
+      if (currentKakinadaWardState.message) {
+        guidanceEl.textContent = currentKakinadaWardState.message;
+      } else if (currentGpsDenied) {
+        guidanceEl.textContent = 'GPS permission denied or unavailable. Tap anywhere on the map above or drag the marker to pinpoint your complaint location.';
+      } else {
+        guidanceEl.textContent = 'Kakinada Municipal Ward (1–66) and Corporator are automatically identified from your GPS or map pin.';
+      }
+    }
+
+    if (accEl) {
+      const acc = currentKakinadaWardState.gpsAccuracy;
+      const dist = currentKakinadaWardState.boundaryDistanceMeters;
+      const parts = [];
+      if (currentLocationSource === 'MAP_PIN') {
+        parts.push('Source: Interactive Map Pin');
+      } else if (acc !== null && acc !== undefined) {
+        parts.push(`GPS Accuracy: ±${Math.round(acc)}m`);
+      }
+      if (dist !== null && dist !== undefined) parts.push(`Boundary Dist: ${Math.round(dist)}m`);
+      accEl.textContent = parts.join(' • ');
+    }
+  };
+
+  window.identifyKakinadaWardFromGps = async function(lat, lng, acc, source = 'GPS') {
+    try {
+      await window.ensureKmcDirectoryLoaded();
+      const resp = await fetch('/api/kakinada/identify-ward', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lat, lng, accuracy: acc, gpsDenied: false, locationSource: source })
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
+
+      currentKakinadaWardState = {
+        inKakinadaLimits: data.inKakinadaLimits,
+        wardNumber: data.wardNumber || null,
+        corporatorName: data.corporatorName || null,
+        mayorName: data.mayorName || 'Akula Bhavani',
+        wardIdentificationStatus: data.wardIdentificationStatus,
+        boundaryDistanceMeters: data.boundaryDistanceMeters,
+        requiresVerification: Boolean(data.requiresVerification),
+        gpsAccuracy: acc,
+        locationSource: source,
+        message: data.message || ''
+      };
+
+      const stateEl = document.getElementById('modalReportState');
+      const cityEl = document.getElementById('modalReportCity');
+      const wardEl = document.getElementById('modalReportWard');
+
+      if (data.inKakinadaLimits === true) {
+        if (stateEl) stateEl.value = 'Andhra Pradesh';
+        if (cityEl && cityEl.value !== 'Kakinada') {
+          window.handleModalStateChange('Andhra Pradesh');
+          cityEl.value = 'Kakinada';
+          window.handleModalCityChange('Kakinada');
+        }
+        if (wardEl) {
+          if (data.wardNumber && data.wardIdentificationStatus === 'CONFIRMED') {
+            wardEl.innerHTML = `<option value="Ward ${data.wardNumber}" selected>Ward ${data.wardNumber}</option>`;
+          } else {
+            wardEl.innerHTML = '<option value="">Auto-detected via GPS / Map</option>';
+          }
+        }
+        if (data.wardIdentificationStatus === 'CONFIRMED') {
+          showToast(`🏛️ Kakinada Ward ${data.wardNumber} identified! Corporator: ${data.corporatorName}`, 'reward', '✅');
+        } else if (data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING') {
+          showToast('📍 Inside KMC limits — validated 66-ward GIS dataset (data/kakinada_66_wards.geojson) is not loaded.', 'info', '🛰️');
+        } else if (data.requiresVerification) {
+          showToast(`⚠️ Flagged for verification (${data.wardIdentificationStatus}). Tap/drag the map pin if GPS is imprecise.`, 'warning', '🏛️');
+        }
+      } else if (data.inKakinadaLimits === false) {
+        if (cityEl && cityEl.value === 'Kakinada') {
+          if (wardEl) wardEl.value = '';
+          showToast('⚠️ Selected coordinates are outside Kakinada Municipal Corporation limits. No Kakinada ward assigned.', 'warning', '📍');
+        }
+      }
+
+      window.refreshModalKakinadaPanel();
+      return data;
+    } catch (err) {
+      console.warn('[KMC Ward Identify Error]:', err);
+      return null;
+    }
+  };
+
+  window.detectLiveGPSLocation = function(isAuto = false) {
     const btn = document.getElementById('modalGpsDetectBtn');
     const label = document.getElementById('modalGpsBtnLabel');
     const statusText = document.getElementById('modalGpsStatusText');
@@ -5976,46 +6401,81 @@
 
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        async (position) => {
           const lat = parseFloat(position.coords.latitude.toFixed(6));
           const lng = parseFloat(position.coords.longitude.toFixed(6));
           const acc = Math.round(position.coords.accuracy || 5);
+          currentGpsLockedByBrowser = true;
+          currentGpsDenied = false;
+          currentLocationSource = 'GPS';
           currentDetectedGpsCoords = { lat, lng, accuracy: acc };
 
-          finishGpsLock(lat, lng, acc);
+          await finishGpsLock(lat, lng, acc);
         },
         (error) => {
           console.warn("GPS Access notice:", error.message);
-          // Graceful fallback to authentic local municipality coordinates
-          const simLat = 17.0010 + (Math.random() - 0.5) * 0.004;
-          const simLng = 81.8045 + (Math.random() - 0.5) * 0.004;
-          currentDetectedGpsCoords = { lat: parseFloat(simLat.toFixed(6)), lng: parseFloat(simLng.toFixed(6)), accuracy: 4 };
-          finishGpsLock(currentDetectedGpsCoords.lat, currentDetectedGpsCoords.lng, 4);
+          currentGpsLockedByBrowser = false;
+          currentGpsDenied = true;
+          currentLocationSource = 'GPS_DENIED';
+          currentDetectedGpsCoords = { lat: null, lng: null, accuracy: null };
+
+          if (btn) btn.classList.remove('locating');
+          if (label) label.textContent = '📡 Retry GPS';
+          if (statusText) {
+            statusText.innerHTML = `
+              <span class="gps-pulse-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></span>
+              <span style="color:#fbbf24;">GPS denied/unavailable — tap map below to pin location</span>
+            `;
+          }
+          if (watermarkGps) {
+            watermarkGps.textContent = '📍 GPS Denied — Tap Map to Pin Location';
+          }
+          currentKakinadaWardState.inKakinadaLimits = null;
+          currentKakinadaWardState.wardNumber = null;
+          currentKakinadaWardState.corporatorName = null;
+          currentKakinadaWardState.gpsAccuracy = null;
+          currentKakinadaWardState.wardIdentificationStatus = 'GPS_DENIED_MAP_PIN_REQUIRED';
+          currentKakinadaWardState.requiresVerification = true;
+          currentKakinadaWardState.message = 'Browser GPS permission was denied or unavailable. Please tap anywhere on the map above or drag the marker to pinpoint the complaint location.';
+          window.refreshModalKakinadaPanel();
+          if (!isAuto) {
+            showToast('GPS unavailable — tap the map above to pin your complaint location.', 'warning', '📍');
+          }
         },
-        { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
       );
     } else {
-      finishGpsLock(17.0010, 81.8045, 5);
+      currentGpsDenied = true;
+      currentLocationSource = 'GPS_DENIED';
+      currentDetectedGpsCoords = { lat: null, lng: null, accuracy: null };
+      if (btn) btn.classList.remove('locating');
+      if (label) label.textContent = 'Tap Map';
+      if (statusText) {
+        statusText.innerHTML = `<span style="color:#fbbf24;">Geolocation unsupported — tap map to pin location</span>`;
+      }
+      window.refreshModalKakinadaPanel();
     }
 
-    function finishGpsLock(lat, lng, acc) {
-      setTimeout(() => {
-        if (btn) btn.classList.remove('locating');
-        if (label) label.textContent = '📍 GPS Locked';
-        if (statusText) {
-          statusText.innerHTML = `
-            <span class="gps-pulse-dot"></span>
-            <span style="color:#38bdf8;">GPS Locked: ${lat}° N, ${lng}° E (±${acc}m)</span>
-          `;
-        }
-        if (watermarkGps) {
-          watermarkGps.textContent = `📍 GPS: ${lat}° N, ${lng}° E (±${acc}m)`;
-        }
-        if (streetInput && !streetInput.value) {
-          streetInput.value = `Gandhi Statue Main Road (Geotagged #${Math.floor(100+Math.random()*900)})`;
-        }
-        showToast(`📍 GPS Geotag Locked (${lat}° N, ${lng}° E)!`, 'reward', '📡');
-      }, 700);
+    async function finishGpsLock(lat, lng, acc) {
+      if (btn) btn.classList.remove('locating');
+      const isPoor = acc > 100;
+      if (label) label.textContent = isPoor ? '⚠️ Retry GPS' : '📍 GPS Locked';
+      if (statusText) {
+        const color = isPoor ? '#fbbf24' : '#38bdf8';
+        const note = isPoor ? ' (Poor Accuracy — Retry or Drag Map Pin)' : '';
+        statusText.innerHTML = `
+          <span class="gps-pulse-dot" style="background:${color}; box-shadow:0 0 8px ${color};"></span>
+          <span style="color:${color};">GPS Locked: ${lat}° N, ${lng}° E (±${acc}m)${note}</span>
+        `;
+      }
+      if (watermarkGps) {
+        watermarkGps.textContent = `📍 GPS: ${lat}° N, ${lng}° E (±${acc}m)`;
+      }
+      window.updateReportMapMarker(lat, lng, acc, true);
+      await window.identifyKakinadaWardFromGps(lat, lng, acc, 'GPS');
+      if (streetInput && !streetInput.value && currentKakinadaWardState.inKakinadaLimits !== true) {
+        streetInput.value = `Gandhi Statue Main Road (Geotagged #${Math.floor(100+Math.random()*900)})`;
+      }
     }
   };
 
@@ -7091,7 +7551,117 @@
     } else if (descInput && descInput.value.trim().length >= 6) {
       window.triggerRealtimeTriage(descInput.value);
     }
+    window.handleModalCityChange(document.getElementById('modalReportCity')?.value || 'Surampalem');
     window.openModal('reportIssueModal');
+    setTimeout(() => {
+      const hasLocked = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null;
+      window.initReportLocationMap(
+        hasLocked ? currentDetectedGpsCoords.lat : null,
+        hasLocked ? currentDetectedGpsCoords.lng : null,
+        hasLocked ? currentDetectedGpsCoords.accuracy : null
+      );
+      if (navigator.geolocation && !currentGpsLockedByBrowser) {
+        window.detectLiveGPSLocation(true);
+      }
+    }, 200);
+  };
+
+  window.handleKmcWardGeojsonUpload = function(inputEl) {
+    if (!inputEl || !inputEl.files || !inputEl.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = async function(ev) {
+      try {
+        const gj = JSON.parse(ev.target.result);
+        const headers = { 'Content-Type': 'application/json' };
+        const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const resp = await fetch('/api/kakinada/upload-ward-geojson', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ geojson: gj })
+        });
+        const data = await resp.json();
+        if (resp.ok && data.success) {
+          window.kmcDirectoryCache = null;
+          await window.openKmcDirectoryModal(window.kmcDirectoryOpenedFromReport);
+          if (window.refreshReportMapWardsOverlay) window.refreshReportMapWardsOverlay();
+          showToast(data.message || '66-ward GeoJSON imported!', 'reward', '🛰️');
+        } else {
+          showToast(data.error || 'Failed to validate 66-ward GeoJSON dataset.', 'error', '⚠️');
+        }
+      } catch (err) {
+        showToast('Invalid JSON/GeoJSON file format.', 'error', '⚠️');
+      } finally {
+        inputEl.value = '';
+      }
+    };
+    reader.readAsText(inputEl.files[0]);
+  };
+
+  window.openKmcDirectoryModal = async function(fromReport = false) {
+    window.kmcDirectoryOpenedFromReport = Boolean(fromReport);
+    const uploadBtn = document.getElementById('btnUploadKmc66Geojson');
+    if (uploadBtn) {
+      const isMun = (typeof auth !== 'undefined' && auth.getDepartment && auth.getDepartment() === 'municipal');
+      uploadBtn.style.display = isMun ? 'inline-flex' : 'none';
+    }
+    window.openModal('kmcDirectoryModal');
+    const data = await window.ensureKmcDirectoryLoaded();
+    if (data) {
+      const mayorEl = document.getElementById('kmcDirMayorName');
+      if (mayorEl) mayorEl.textContent = data.mayor || 'Akula Bhavani';
+
+      const statusEl = document.getElementById('kmcDirBoundaryStatusText');
+      const bs = data.boundaryStatus || {};
+      if (statusEl) {
+        const outerBadge = bs.municipalOuterBoundaryLoaded
+          ? `<span style="color:#34d399; font-weight:700;">✓ KMC Municipal Boundary Loaded</span> (APSAC GeoJSON, ${bs.municipalOuterBoundaryAreaSqKm || 32.27} km²)`
+          : `<span style="color:#f87171; font-weight:700;">✕ Municipal Outer Boundary Missing</span>`;
+        const ward66Badge = bs.ward66BoundaryLoaded
+          ? `<span style="color:#34d399; font-weight:700;">✓ Validated 66-Ward Polygons Active</span>`
+          : `<span style="color:#fbbf24; font-weight:700;">⚠️ 66-Ward Oct 2026 Polygons Not Loaded</span> (GPS/Map Pin identifies KMC limits; upload validated <code>data/kakinada_66_wards.geojson</code> to enable automatic Ward 1–66 polygon matching)`;
+        statusEl.innerHTML = `${outerBadge}<br>${ward66Badge}`;
+      }
+      window.renderKmcDirectoryGrid(data.corporators || []);
+    }
+  };
+
+  window.renderKmcDirectoryGrid = function(list) {
+    const grid = document.getElementById('kmcDirGrid');
+    const badge = document.getElementById('kmcDirCountBadge');
+    if (!grid) return;
+    if (badge) badge.textContent = `${list.length} of 66 Corporators`;
+    if (!list.length) {
+      grid.innerHTML = `<div style="color:#94a3b8; padding:1rem;">No matching ward or corporator found.</div>`;
+      return;
+    }
+    grid.innerHTML = list.map(c => `
+      <div class="card" style="padding: 0.7rem 0.85rem; border: 1px solid rgba(56, 189, 248, 0.22); background: rgba(15, 23, 42, 0.55); display: flex; flex-direction: column; justify-content: space-between; gap: 0.35rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
+          <span style="font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800; color: #38bdf8; background: rgba(56, 189, 248, 0.14); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
+            WARD ${c.ward_number}
+          </span>
+          <span style="font-size: 0.68rem; color: #94a3b8;">Corporator</span>
+        </div>
+        <div style="font-weight: 700; font-size: 0.86rem; color: var(--text-bright); line-height: 1.3;">${c.name}</div>
+      </div>
+    `).join('');
+  };
+
+  window.filterKmcDirectory = function(term) {
+    if (!window.kmcDirectoryCache || !Array.isArray(window.kmcDirectoryCache.corporators)) return;
+    const q = String(term || '').trim().toLowerCase();
+    if (!q) {
+      window.renderKmcDirectoryGrid(window.kmcDirectoryCache.corporators);
+      return;
+    }
+    const filtered = window.kmcDirectoryCache.corporators.filter(c =>
+      String(c.name || '').toLowerCase().includes(q) ||
+      String(c.ward_label || '').toLowerCase().includes(q) ||
+      String(c.ward_number || '') === q
+    );
+    window.renderKmcDirectoryGrid(filtered);
   };
 
   window.openFoodInspectionModal = function() {
@@ -8009,6 +8579,43 @@
               <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Surampalem'}</strong>.</span>
             </div>
           </div>
+
+          ${(issue.wardNumber || issue.corporatorName || issue.mayorName || issue.wardIdentificationStatus) ? `
+            <!-- Kakinada Representative Information & GPS Ward Verification Layer -->
+            <div style="background: rgba(15, 23, 42, 0.75); border: 1px solid ${issue.wardIdentificationStatus === 'CONFIRMED' ? 'rgba(16, 185, 129, 0.4)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.35)' : 'rgba(245, 158, 11, 0.4)'}; border-radius: var(--radius-md); padding: 0.9rem 1.1rem; margin-bottom: 1.25rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.55rem;">
+                <span style="font-weight: 800; font-size: 0.85rem; color: #38bdf8; display: flex; align-items: center; gap: 0.4rem;">
+                  <span>🏛️</span> MUNICIPAL REPRESENTATIVE &amp; GPS WARD STATUS
+                </span>
+                <span class="badge" style="font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 800; background: ${issue.wardIdentificationStatus === 'CONFIRMED' ? 'rgba(16, 185, 129, 0.16)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.15)' : 'rgba(245, 158, 11, 0.16)'}; color: ${issue.wardIdentificationStatus === 'CONFIRMED' ? '#34d399' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? '#cbd5e1' : '#fbbf24'}; border: 1px solid currentColor;">
+                  ${issue.wardIdentificationStatus || 'RECORDED'}
+                </span>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.55rem; font-size: 0.78rem;">
+                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Detected / Associated Ward:</span>
+                  <strong style="color: var(--text-bright);">${issue.wardNumber ? `Kakinada Ward ${issue.wardNumber}` : (issue.inKakinadaLimits === 0 ? 'Outside Kakinada Limits' : (issue.ward || 'Not Assigned'))}</strong>
+                </div>
+                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Corporator:</span>
+                  <strong style="color: #34d399;">${issue.corporatorName || 'Not Assigned'}</strong>
+                </div>
+                <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
+                  <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Mayor (KMC):</span>
+                  <strong style="color: #fbbf24;">${issue.mayorName || 'Not Applicable'}</strong>
+                </div>
+                ${issue.gpsAccuracy !== null && issue.gpsAccuracy !== undefined ? `
+                  <div style="background: rgba(255,255,255,0.03); padding: 0.45rem 0.65rem; border-radius: 6px;">
+                    <span style="color: #94a3b8; font-size: 0.7rem; display: block;">GPS Accuracy / Boundary Dist:</span>
+                    <strong style="color: #38bdf8;">±${Math.round(issue.gpsAccuracy)}m${issue.boundaryDistanceMeters ? ` • ${Math.round(issue.boundaryDistanceMeters)}m to edge` : ''}</strong>
+                  </div>
+                ` : ''}
+              </div>
+              <div style="margin-top: 0.45rem; font-size: 0.7rem; color: #94a3b8;">
+                Representative information layer only. Departmental dispatch, SLA escalation, and officer verification remain authoritative.
+              </div>
+            </div>
+          ` : ''}
 
           <!-- Field Resolution Evidence Record (Before & After) -->
           <div style="margin-bottom: 1.5rem;">
@@ -9068,19 +9675,35 @@
         const aiMeta = window.currentAiAnalysisData || {};
         const isAiConfirmed = aiMeta.aiDepartment ? (dept === aiMeta.aiDepartment ? 1 : 0) : 1;
 
+        const isKmcSelected = (city === 'Kakinada');
+        const effectiveGpsDenied = currentGpsDenied || (isKmcSelected && !currentGpsLockedByBrowser);
+        const submitLat = effectiveGpsDenied ? null : currentDetectedGpsCoords.lat;
+        const submitLng = effectiveGpsDenied ? null : currentDetectedGpsCoords.lng;
+        const submitAcc = effectiveGpsDenied ? null : currentDetectedGpsCoords.accuracy;
+        const submitWardNum = currentKakinadaWardState.wardNumber || null;
+
         const baseIssuePayload = {
           state: state,
           city: city,
-          ward: ward,
+          ward: isKmcSelected ? (submitWardNum ? `Ward ${submitWardNum}` : 'Kakinada Municipal Limits') : ward,
           street: street,
-          lat: currentDetectedGpsCoords.lat,
-          lng: currentDetectedGpsCoords.lng,
+          lat: submitLat,
+          lng: submitLng,
+          gpsAccuracy: submitAcc,
+          gpsDenied: effectiveGpsDenied,
+          locationSource: currentLocationSource,
+          wardNumber: submitWardNum,
+          corporatorName: currentKakinadaWardState.corporatorName,
+          mayorName: currentKakinadaWardState.mayorName,
+          wardIdentificationStatus: currentKakinadaWardState.wardIdentificationStatus,
+          boundaryDistanceMeters: currentKakinadaWardState.boundaryDistanceMeters,
+          inKakinadaLimits: currentKakinadaWardState.inKakinadaLimits,
           department: dept,
           deptName: dept === 'electricity' ? 'Smart Electricity Department' : dept === 'food_safety' ? 'Food Safety Department' : dept === 'roads' ? 'Infrastructure / Roads' : dept === 'water_supply' ? 'Water Supply' : 'Sanitation & Waste Management',
           deptIcon: dept === 'electricity' ? '⚡' : dept === 'food_safety' ? '🍲' : dept === 'roads' ? '🛣️' : dept === 'water_supply' ? '💧' : '🏢',
           title: title,
           description: desc,
-          location: `${ward}, ${street}, ${city}`,
+          location: isKmcSelected ? `${submitWardNum ? 'Ward ' + submitWardNum + ', ' : ''}${street}, ${city}` : `${ward}, ${street}, ${city}`,
           category: aiMeta.aiCategory || 'garbage',
           categoryName: aiMeta.aiCategoryName || 'Civic Report',
           categoryIcon: aiMeta.aiCategoryIcon || '📢',

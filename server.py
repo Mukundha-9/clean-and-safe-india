@@ -17,6 +17,7 @@ import base64
 import predictive_engine
 import ai_engine
 import llm_adapter
+import kakinada_gis
 
 # ------------------------------------------------------------------------------
 # INDUSTRY-STANDARD PASSWORD SECURITY (SCRYPT WITH PER-USER SALT)
@@ -825,7 +826,14 @@ def init_database():
         ('identityReviewedBy', 'TEXT'),
         ('identityReviewedTimestamp', 'INTEGER'),
         ('followUpCount', 'INTEGER DEFAULT 0'),
-        ('evidenceHash', 'TEXT')
+        ('evidenceHash', 'TEXT'),
+        ('gpsAccuracy', 'REAL'),
+        ('wardNumber', 'INTEGER'),
+        ('corporatorName', 'TEXT'),
+        ('mayorName', 'TEXT'),
+        ('wardIdentificationStatus', 'TEXT'),
+        ('boundaryDistanceMeters', 'REAL'),
+        ('inKakinadaLimits', 'INTEGER')
     ]
     for col_name, col_type in new_issue_cols:
         if col_name not in existing_issue_cols:
@@ -1011,6 +1019,36 @@ def init_database():
         INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', demo_sessions)
+
+    # Table: Municipal Representatives Directory (Kakinada Municipal Corporation: Mayor + 66 Ward Corporators)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS municipal_representatives (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            city TEXT NOT NULL DEFAULT 'Kakinada',
+            role TEXT NOT NULL DEFAULT 'Corporator',
+            ward_number INTEGER CHECK(ward_number IS NULL OR (ward_number >= 1 AND ward_number <= 66)),
+            ward_label TEXT,
+            name TEXT NOT NULL,
+            source_note TEXT DEFAULT 'User-provided directory (not independently verified)',
+            updated_at INTEGER,
+            UNIQUE(city, role, ward_number)
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_mun_rep_city_ward ON municipal_representatives(city, ward_number)')
+
+    # Seed Kakinada Mayor & 66 Ward Corporators idempotently
+    cursor.execute('''
+        INSERT OR IGNORE INTO municipal_representatives (city, role, ward_number, ward_label, name, updated_at)
+        VALUES ('Kakinada', 'Mayor', NULL, 'Municipal Corporation', ?, ?)
+    ''', (kakinada_gis.KAKINADA_MAYOR, now_ms))
+    corp_rows = [
+        ('Kakinada', 'Corporator', w_no, f'Ward {w_no}', corp_name, now_ms)
+        for w_no, corp_name in sorted(kakinada_gis.KAKINADA_CORPORATORS.items())
+    ]
+    cursor.executemany('''
+        INSERT OR IGNORE INTO municipal_representatives (city, role, ward_number, ward_label, name, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ''', corp_rows)
 
     conn.commit()
 
@@ -1894,6 +1932,98 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             })
             return
 
+        # 5b. Kakinada Municipal Corporation 66-Ward Directory & GIS Boundary Endpoints
+        if path == '/api/kakinada/representatives':
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            q_ward = query.get('ward', [None])[0]
+            q_search = (query.get('search', [''])[0] or '').strip().lower()
+
+            cursor.execute("SELECT name, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Mayor' LIMIT 1")
+            m_row = cursor.fetchone()
+            mayor_name = m_row['name'] if m_row else kakinada_gis.KAKINADA_MAYOR
+
+            if q_ward is not None:
+                try:
+                    w_int = int(q_ward)
+                    if not (1 <= w_int <= 66):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Invalid ward number. Must be 1..66.'}, status=400)
+                        return
+                except ValueError:
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Ward parameter must be an integer 1..66.'}, status=400)
+                    return
+                cursor.execute(
+                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Corporator' AND ward_number = ?",
+                    (w_int,)
+                )
+            else:
+                cursor.execute(
+                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Corporator' ORDER BY ward_number ASC"
+                )
+
+            corps = [dict(r) for r in cursor.fetchall()]
+            conn.close()
+
+            if q_search:
+                corps = [
+                    c for c in corps
+                    if q_search in str(c.get('name', '')).lower()
+                    or q_search in str(c.get('ward_label', '')).lower()
+                    or q_search == str(c.get('ward_number', ''))
+                ]
+
+            self.send_json_response({
+                'success': True,
+                'city': 'Kakinada',
+                'corporation': 'Kakinada Municipal Corporation',
+                'mayor': mayor_name,
+                'totalWards': 66,
+                'count': len(corps),
+                'boundaryStatus': kakinada_gis.get_boundary_dataset_status(),
+                'corporators': corps
+            })
+            return
+
+        if path == '/api/kakinada/boundary-status':
+            self.send_json_response({
+                'success': True,
+                **kakinada_gis.get_boundary_dataset_status()
+            })
+            return
+
+        if path == '/api/kakinada/boundary-geojson':
+            outer = kakinada_gis.load_municipal_outer_boundary()
+            if not outer:
+                self.send_json_response({'success': False, 'error': 'Kakinada boundary dataset not found.'}, status=404)
+                return
+            self.send_json_response({
+                'success': True,
+                'outerBoundary': outer['raw'],
+                'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
+            })
+            return
+
+        if path == '/api/kakinada/wards-geojson':
+            wards_gj = kakinada_gis.get_validated_66_wards_geojson()
+            if not wards_gj:
+                self.send_json_response({
+                    'success': True,
+                    'available': False,
+                    'message': 'Validated 66-ward GeoJSON dataset (data/kakinada_66_wards.geojson) is not loaded.',
+                    'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
+                })
+                return
+            self.send_json_response({
+                'success': True,
+                'available': True,
+                'geojson': wards_gj,
+                'wardCount': len(wards_gj.get('features', [])),
+                'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
+            })
+            return
+
         # 6. Static Asset Serving
         self.serve_static_file(path)
 
@@ -1913,6 +2043,101 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         auth_user_pred = get_authenticated_user(self, conn_pred)
         conn_pred.close()
         if predictive_engine.handle_predictive_post(self, path, body, sse_hub, auth_user=auth_user_pred):
+            return
+
+        # 0b. REST API: POST /api/kakinada/identify-ward (GPS Point-in-Polygon & Boundary Accuracy Engine)
+        if path == '/api/kakinada/identify-ward':
+            lat = body.get('lat')
+            lng = body.get('lng')
+            accuracy = body.get('accuracy')
+            gps_denied = bool(body.get('gpsDenied', False))
+            manual_ward = body.get('manualWardNumber')
+
+            conn = get_db_connection()
+            if gps_denied or lat is None or lng is None:
+                mayor_name = kakinada_gis.get_mayor_name(conn)
+                if manual_ward is not None and str(manual_ward).strip() != '':
+                    try:
+                        w_int = int(manual_ward)
+                        if not (1 <= w_int <= 66):
+                            conn.close()
+                            self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be 1..66.'}, status=400)
+                            return
+                    except (TypeError, ValueError):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Ward number must be an integer 1..66.'}, status=400)
+                        return
+                    corp = kakinada_gis.get_corporator_for_ward(w_int, conn)
+                    conn.close()
+                    self.send_json_response({
+                        'success': True,
+                        'inKakinadaLimits': None,
+                        'wardNumber': w_int,
+                        'wardLabel': f'Ward {w_int}',
+                        'corporatorName': corp,
+                        'mayorName': mayor_name,
+                        'wardIdentificationStatus': 'REQUIRES_VERIFICATION:GPS_DENIED_MANUAL',
+                        'requiresVerification': True,
+                        'gpsAccuracyMeters': None,
+                        'boundaryDistanceMeters': None,
+                        'boundaryDatasetAvailable': kakinada_gis.load_validated_66_wards() is not None,
+                        'candidateWards': [],
+                        'message': f'GPS unavailable/denied. Manually associated with Kakinada Ward {w_int} (Corporator: {corp}) — flagged for verification.'
+                    })
+                    return
+
+                res = kakinada_gis.identify_kakinada_ward(None, None, accuracy, db_conn=conn)
+                conn.close()
+                self.send_json_response(res)
+                return
+
+            res = kakinada_gis.identify_kakinada_ward(lat, lng, accuracy, db_conn=conn)
+            # If citizen also supplied a manual ward choice while inside KMC limits needing verification
+            if res.get('inKakinadaLimits') is True and res.get('wardIdentificationStatus') != 'CONFIRMED' and manual_ward is not None and str(manual_ward).strip() != '':
+                try:
+                    w_int = int(manual_ward)
+                    if 1 <= w_int <= 66:
+                        res['wardNumber'] = w_int
+                        res['wardLabel'] = f'Ward {w_int}'
+                        res['corporatorName'] = kakinada_gis.get_corporator_for_ward(w_int, conn)
+                        res['wardIdentificationStatus'] = f"REQUIRES_VERIFICATION:{res.get('wardIdentificationStatus')}"
+                except (TypeError, ValueError):
+                    pass
+            conn.close()
+            self.send_json_response(res)
+            return
+
+        # 0c. REST API: POST /api/kakinada/upload-ward-geojson (Municipal Admin: Upload Validated 66-Ward GeoJSON)
+        if path == '/api/kakinada/upload-ward-geojson':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            conn.close()
+            if not auth_user or auth_user.get('department') != 'municipal':
+                self.send_json_response({
+                    'success': False,
+                    'error': 'Unauthorized. Only authenticated Municipal Officers may install ward boundary GIS datasets.'
+                }, status=403)
+                return
+
+            geojson_obj = body.get('geojson') if isinstance(body.get('geojson'), dict) else body
+            val = kakinada_gis.validate_66_ward_geojson(geojson_obj)
+            if not val.get('valid'):
+                self.send_json_response({
+                    'success': False,
+                    'error': val.get('reason', 'Invalid 66-ward GeoJSON dataset.'),
+                    'wardCount': val.get('ward_count', 0)
+                }, status=400)
+                return
+
+            os.makedirs(kakinada_gis.DATA_DIR, exist_ok=True)
+            with open(kakinada_gis.WARD_66_BOUNDARY_PATH, 'w', encoding='utf-8') as f:
+                json.dump(geojson_obj, f)
+            kakinada_gis.reset_gis_caches()
+            self.send_json_response({
+                'success': True,
+                'message': 'Validated 66-ward Kakinada GeoJSON dataset installed successfully. Automatic GPS ward allocation is now active.',
+                'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
+            })
             return
 
         # 1. REST API: POST /api/issues
@@ -1965,18 +2190,101 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. Squad allocated and dispatched.', 'time': 'Just now'}
             ]
 
+            # Authoritative Kakinada Ward & Corporator Validation / GPS Identification Layer
+            raw_state = body.get('state', 'Andhra Pradesh')
+            raw_city = body.get('city', 'Surampalem')
+            raw_ward = body.get('ward', 'Ward 12 (Market Zone)')
+            raw_street = body.get('street', 'Main Road')
+            raw_gps_denied = bool(body.get('gpsDenied', False))
+
+            if raw_gps_denied:
+                raw_lat = body.get('lat')
+                raw_lng = body.get('lng')
+            else:
+                raw_lat = body.get('lat', 17.0010 if raw_city != 'Kakinada' else None)
+                raw_lng = body.get('lng', 81.8045 if raw_city != 'Kakinada' else None)
+
+            raw_acc = body.get('gpsAccuracy')
+            try:
+                acc_val = float(raw_acc) if raw_acc is not None and str(raw_acc).strip() != '' else None
+            except (TypeError, ValueError):
+                acc_val = None
+
+            req_ward_num = None
+            if body.get('wardNumber') is not None and str(body.get('wardNumber')).strip() != '':
+                try:
+                    req_ward_num = int(body.get('wardNumber'))
+                except (TypeError, ValueError):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be an integer between 1 and 66.'}, status=400)
+                    return
+                if not (1 <= req_ward_num <= 66):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be between 1 and 66.'}, status=400)
+                    return
+            elif str(raw_city).strip().lower() == 'kakinada':
+                parsed_from_label = kakinada_gis.parse_ward_number_from_label(raw_ward)
+                if parsed_from_label is not None:
+                    req_ward_num = parsed_from_label
+
+            final_ward_num = None
+            final_corp_name = None
+            final_mayor_name = None
+            final_ward_status = None
+            final_boundary_dist = None
+            final_in_kmc = None
+
+            if not raw_gps_denied and raw_lat is not None and raw_lng is not None:
+                gps_eval = kakinada_gis.identify_kakinada_ward(raw_lat, raw_lng, acc_val, db_conn=conn)
+                final_in_kmc = 1 if gps_eval.get('inKakinadaLimits') is True else (0 if gps_eval.get('inKakinadaLimits') is False else None)
+                final_boundary_dist = gps_eval.get('boundaryDistanceMeters')
+
+                if gps_eval.get('inKakinadaLimits') is True:
+                    raw_city = 'Kakinada'
+                    final_mayor_name = kakinada_gis.get_mayor_name(conn)
+                    eval_status = gps_eval.get('wardIdentificationStatus')
+                    if eval_status == 'CONFIRMED' and gps_eval.get('wardNumber'):
+                        final_ward_num = gps_eval['wardNumber']
+                        final_corp_name = kakinada_gis.get_corporator_for_ward(final_ward_num, conn)
+                        final_ward_status = 'CONFIRMED'
+                        raw_ward = f"Ward {final_ward_num}"
+                    elif eval_status in ('NEAR_BOUNDARY_REQUIRES_VERIFICATION', 'POOR_GPS_ACCURACY_REQUIRES_VERIFICATION', 'AMBIGUOUS_BOUNDARY_REQUIRES_VERIFICATION'):
+                        # Do not silently assign an uncertain ward; store status + boundary distance for verification
+                        final_ward_num = None
+                        final_corp_name = None
+                        final_ward_status = eval_status
+                        raw_ward = 'Kakinada Municipal Limits (Ward Verification Required)'
+                    else:
+                        # BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED or unmapped sliver
+                        final_ward_num = None
+                        final_corp_name = None
+                        final_ward_status = eval_status or 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
+                        raw_ward = 'Kakinada Municipal Limits (66-Ward GIS Pending)'
+                else:
+                    # Strictly outside Kakinada Municipal Corporation limits -> never assign a Kakinada ward
+                    final_ward_status = gps_eval.get('wardIdentificationStatus')
+                    final_ward_num = None
+                    final_corp_name = None
+                    final_mayor_name = None
+            elif str(raw_city).strip().lower() == 'kakinada':
+                final_mayor_name = kakinada_gis.get_mayor_name(conn)
+                final_ward_num = None
+                final_corp_name = None
+                final_ward_status = 'GPS_DENIED_MAP_PIN_REQUIRED' if raw_gps_denied else 'MAP_PIN_REQUIRED'
+                raw_ward = 'Kakinada Municipal Limits (Map Location Pending)'
+
             new_issue = {
                 'id': issue_id,
-                'state': body.get('state', 'Andhra Pradesh'),
-                'city': body.get('city', 'Surampalem'),
-                'ward': body.get('ward', 'Ward 12 (Market Zone)'),
-                'street': body.get('street', 'Main Road'),
+                'state': raw_state,
+                'city': raw_city,
+                'ward': raw_ward,
+                'street': raw_street,
                 'department': dept_key,
                 'deptName': dept_name,
                 'deptIcon': dept_icon,
                 'title': body.get('title', 'Civic Hazard'),
                 'description': body.get('description', ''),
-                'location': f"{body.get('city', 'Surampalem')} • {body.get('ward', 'Ward 12')}, {body.get('street', '')}",
+                'location': f"{raw_city} • {raw_ward}, {raw_street}",
                 'category': body.get('category', 'general'),
                 'categoryName': body.get('categoryName', 'Civic Hazard'),
                 'categoryIcon': dept_icon,
@@ -2003,8 +2311,15 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'comments': json.dumps(comments),
                 'rewardIssued': 0,
                 'fineLevied': 0,
-                'lat': body.get('lat', 17.0010),
-                'lng': body.get('lng', 81.8045),
+                'lat': raw_lat,
+                'lng': raw_lng,
+                'gpsAccuracy': acc_val,
+                'wardNumber': final_ward_num,
+                'corporatorName': final_corp_name,
+                'mayorName': final_mayor_name,
+                'wardIdentificationStatus': final_ward_status,
+                'boundaryDistanceMeters': final_boundary_dist,
+                'inKakinadaLimits': final_in_kmc,
                 'vendorId': body.get('vendorId'),
                 'vendorName': body.get('vendorName'),
                 'mq135GasPpm': body.get('mq135GasPpm'),
