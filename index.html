@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=44.2.0">
+  <link rel="stylesheet" href="css/theme.css?v=45.0.0">
 
   <script>
     /* Immediate Theme Pre-loader: avoids theme flashing */
@@ -1714,8 +1714,11 @@
                 <span class="gps-pulse-dot"></span>
                 <span>GPS: 17.0010° N, 81.8045° E (Surampalem)</span>
               </div>
-              <button type="button" class="gps-pill-btn" id="modalGpsDetectBtn" onclick="window.detectLiveGPSLocation()" title="Re-detect GPS location">
+              <button type="button" class="gps-pill-btn" id="modalGpsDetectBtn" onclick="window.detectLiveGPSLocation(false)" title="Re-detect GPS location">
                 <span>📡</span> <span id="modalGpsBtnLabel">Locate</span>
+              </button>
+              <button type="button" class="gps-pill-btn" onclick="document.getElementById('reportLocationMapContainer')?.scrollIntoView({ behavior: 'smooth', block: 'center' })" title="Select location on map" style="background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); color: #34d399;">
+                <span>🗺️</span> <span>Map</span>
               </button>
             </div>
 
@@ -1978,7 +1981,7 @@
             </div>
 
             <!-- Interactive Complaint Map for Automatic GPS & Tap-to-Pin Ward Detection -->
-            <div id="reportLocationMapContainer" style="margin-top: 0.65rem;">
+            <div id="reportLocationMapContainer" style="margin-top: 0.65rem; flex-shrink: 0;">
               <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.3rem;">
                 <span style="font-size: 0.72rem; color: #94a3b8;">
                   📍 Drag the marker or tap the map to adjust complaint location (auto-recalculates ward)
@@ -1987,7 +1990,7 @@
                   <span>🎯</span> Re-center Live GPS
                 </button>
               </div>
-              <div id="reportLocationMap" style="height: 220px; width: 100%; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); z-index: 1; background: rgba(15, 23, 42, 0.6);"></div>
+              <div id="reportLocationMap" style="height: 230px; min-height: 230px; width: 100%; flex-shrink: 0; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.35); z-index: 1; background: rgba(15, 23, 42, 0.6);"></div>
             </div>
 
             <!-- Kakinada Automatic GPS Ward Identification & Corporator Association Panel -->
@@ -3164,7 +3167,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v44.0.0') {
+            if (name !== 'clean-safe-india-v45.0.0') {
               caches.delete(name);
             }
           });
@@ -3174,6 +3177,6 @@
   </script>
 
   <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=44.2.0"></script>
+  <script src="js/bundle.js?v=45.0.0"></script>
 </body>
 </html>

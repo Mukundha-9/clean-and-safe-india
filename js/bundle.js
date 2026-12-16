@@ -2957,11 +2957,21 @@
         scrollWheelZoom: true
       }).setView(center, zoom);
 
-      // Dark Tiles
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      // Original Free Map Tiles (CARTO Voyager with automatic OpenStreetMap fallback — zero API key required)
+      const primaryTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         maxZoom: 19,
         attribution: '© OpenStreetMap, © CARTO'
       }).addTo(gisMapInstance);
+      let gisFallbackAdded = false;
+      primaryTiles.on('tileerror', () => {
+        if (!gisFallbackAdded && gisMapInstance) {
+          gisFallbackAdded = true;
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+          }).addTo(gisMapInstance);
+        }
+      });
 
       // Red-Zone Hazard Perimeter
       const redZone = L.circle([17.0005, 81.8040], {
@@ -6177,10 +6187,20 @@
 
     if (!reportLocationMapInstance) {
       reportLocationMapInstance = L.map('reportLocationMap', { zoomControl: true }).setView([targetLat, targetLng], acc ? 15 : 13);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      const modalPrimaryTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap &copy; CARTO'
       }).addTo(reportLocationMapInstance);
+      let modalOsmFallbackAdded = false;
+      modalPrimaryTiles.on('tileerror', () => {
+        if (!modalOsmFallbackAdded && reportLocationMapInstance) {
+          modalOsmFallbackAdded = true;
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(reportLocationMapInstance);
+        }
+      });
 
       reportLocationMarker = L.marker([targetLat, targetLng], { draggable: true }).addTo(reportLocationMapInstance);
       reportLocationMarker.on('dragend', async (ev) => {
@@ -6200,6 +6220,9 @@
     setTimeout(() => {
       if (reportLocationMapInstance) reportLocationMapInstance.invalidateSize();
     }, 180);
+    setTimeout(() => {
+      if (reportLocationMapInstance) reportLocationMapInstance.invalidateSize();
+    }, 450);
   };
 
   window.refreshModalKakinadaPanel = function() {
@@ -6275,14 +6298,14 @@
       }
     } else if (status === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || status === 'BOUNDARY_DATASET_MISSING') {
       if (badgeEl) {
-        badgeEl.textContent = '66-WARD GIS MISSING';
+        badgeEl.textContent = 'KMC LIMITS • 66-WARD GIS PENDING';
         badgeEl.style.background = 'rgba(245, 158, 11, 0.16)';
         badgeEl.style.color = '#fbbf24';
         badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
       }
-      if (wardTextEl) wardTextEl.textContent = 'Awaiting 66-Ward Polygons';
-      if (corpTextEl) corpTextEl.textContent = 'Requires 66-Ward GeoJSON Dataset';
-      if (detStatusEl) detStatusEl.textContent = 'Inside KMC Limits • 66-Ward GeoJSON Not Loaded';
+      if (wardTextEl) wardTextEl.textContent = 'Inside Kakinada Limits (66-Ward Polygons Pending)';
+      if (corpTextEl) corpTextEl.textContent = 'Pending Official 66-Ward Polygons';
+      if (detStatusEl) detStatusEl.textContent = 'Inside KMC Limits • Free Leaflet Map Active';
     } else {
       if (badgeEl) {
         badgeEl.textContent = currentGpsDenied ? 'TAP MAP TO PIN' : 'AWAITING LOCATION';
@@ -6400,49 +6423,82 @@
     }
 
     if (navigator.geolocation) {
+      const onGeoSuccess = async (position) => {
+        const lat = parseFloat(position.coords.latitude.toFixed(6));
+        const lng = parseFloat(position.coords.longitude.toFixed(6));
+        const acc = Math.round(position.coords.accuracy || 5);
+        currentGpsLockedByBrowser = true;
+        currentGpsDenied = false;
+        currentLocationSource = 'GPS';
+        currentDetectedGpsCoords = { lat, lng, accuracy: acc };
+
+        await finishGpsLock(lat, lng, acc);
+      };
+
+      const onGeoFinalError = (error) => {
+        console.warn("GPS Access notice:", error && error.code, error && error.message);
+        const isPermDenied = Boolean(error && error.code === 1);
+        currentGpsLockedByBrowser = false;
+        currentGpsDenied = isPermDenied;
+        currentLocationSource = isPermDenied ? 'GPS_DENIED' : 'GPS_UNAVAILABLE';
+        currentDetectedGpsCoords = { lat: null, lng: null, accuracy: null };
+
+        if (btn) btn.classList.remove('locating');
+        if (label) label.textContent = '📡 Retry GPS';
+        if (statusText) {
+          const shortMsg = isPermDenied
+            ? 'Location permission blocked — allow in browser or tap Map to pin'
+            : 'GPS signal unavailable — tap Map below to pin location';
+          statusText.innerHTML = `
+            <span class="gps-pulse-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></span>
+            <span style="color:#fbbf24;">${shortMsg}</span>
+          `;
+        }
+        if (watermarkGps) {
+          watermarkGps.textContent = isPermDenied ? '📍 GPS Permission Blocked — Tap Map to Pin' : '📍 Tap Map to Pin Complaint Location';
+        }
+        currentKakinadaWardState.inKakinadaLimits = null;
+        currentKakinadaWardState.wardNumber = null;
+        currentKakinadaWardState.corporatorName = null;
+        currentKakinadaWardState.gpsAccuracy = null;
+        currentKakinadaWardState.wardIdentificationStatus = isPermDenied ? 'GPS_DENIED_MAP_PIN_REQUIRED' : 'MAP_PIN_REQUIRED';
+        currentKakinadaWardState.requiresVerification = true;
+        currentKakinadaWardState.message = isPermDenied
+          ? 'Browser location permission is denied/blocked. Enable Location in your browser site settings and tap Locate, OR tap anywhere on the map above to pin your complaint.'
+          : 'Device GPS signal timed out or is unavailable indoors. Tap anywhere on the map above or drag the marker to pinpoint your complaint location.';
+        window.refreshModalKakinadaPanel();
+        if (!isAuto) {
+          showToast(
+            isPermDenied
+              ? 'Location permission denied in browser — allow Location in site settings or tap the map to pin.'
+              : 'GPS signal unavailable — tap the map below to set your complaint pin.',
+            'warning',
+            '📍'
+          );
+        }
+      };
+
+      // Two-pass geolocation: try high-accuracy GPS first, then fall back to standard Wi-Fi/network positioning
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const lat = parseFloat(position.coords.latitude.toFixed(6));
-          const lng = parseFloat(position.coords.longitude.toFixed(6));
-          const acc = Math.round(position.coords.accuracy || 5);
-          currentGpsLockedByBrowser = true;
-          currentGpsDenied = false;
-          currentLocationSource = 'GPS';
-          currentDetectedGpsCoords = { lat, lng, accuracy: acc };
-
-          await finishGpsLock(lat, lng, acc);
-        },
-        (error) => {
-          console.warn("GPS Access notice:", error.message);
-          currentGpsLockedByBrowser = false;
-          currentGpsDenied = true;
-          currentLocationSource = 'GPS_DENIED';
-          currentDetectedGpsCoords = { lat: null, lng: null, accuracy: null };
-
-          if (btn) btn.classList.remove('locating');
-          if (label) label.textContent = '📡 Retry GPS';
-          if (statusText) {
-            statusText.innerHTML = `
-              <span class="gps-pulse-dot" style="background:#f59e0b; box-shadow:0 0 8px #f59e0b;"></span>
-              <span style="color:#fbbf24;">GPS denied/unavailable — tap map below to pin location</span>
-            `;
-          }
-          if (watermarkGps) {
-            watermarkGps.textContent = '📍 GPS Denied — Tap Map to Pin Location';
-          }
-          currentKakinadaWardState.inKakinadaLimits = null;
-          currentKakinadaWardState.wardNumber = null;
-          currentKakinadaWardState.corporatorName = null;
-          currentKakinadaWardState.gpsAccuracy = null;
-          currentKakinadaWardState.wardIdentificationStatus = 'GPS_DENIED_MAP_PIN_REQUIRED';
-          currentKakinadaWardState.requiresVerification = true;
-          currentKakinadaWardState.message = 'Browser GPS permission was denied or unavailable. Please tap anywhere on the map above or drag the marker to pinpoint the complaint location.';
-          window.refreshModalKakinadaPanel();
-          if (!isAuto) {
-            showToast('GPS unavailable — tap the map above to pin your complaint location.', 'warning', '📍');
+        onGeoSuccess,
+        (err) => {
+          if (err && err.code !== 1) {
+            if (statusText) {
+              statusText.innerHTML = `
+                <span class="gps-pulse-dot" style="background:#38bdf8; box-shadow:0 0 8px #38bdf8;"></span>
+                <span style="color:#38bdf8;">Switching to network/Wi-Fi location...</span>
+              `;
+            }
+            navigator.geolocation.getCurrentPosition(
+              onGeoSuccess,
+              onGeoFinalError,
+              { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 }
+            );
+          } else {
+            onGeoFinalError(err);
           }
         },
-        { enableHighAccuracy: true, timeout: 7000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
       );
     } else {
       currentGpsDenied = true;
