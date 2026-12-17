@@ -7,63 +7,9 @@ const STORAGE_SESSION_KEY = 'smart_civic_auth_session';
 
 // Registered Official System Accounts
 export const SYSTEM_ACCOUNTS = {
-  citizen: {
-    department: 'citizen',
-    deptTitle: 'Citizen Portal',
-    email: 'citizen@civictech.in',
-    password: 'password123',
-    name: 'KRISH',
-    fullName: 'Krish Varma',
-    phone: '+91 98480 22334',
-    ward: 'Ward 12 (Market Zone), Surampalem',
-    permanentAddress: 'Plot 42, Sri Rama Nagar, Surampalem, Gandepalli Mandal, Kakinada District, Andhra Pradesh - 533437',
-    homeGps: {
-      lat: 17.0042,
-      lng: 81.8021,
-      landmark: 'Near Sri Rama Temple & Community Center',
-      city: 'Surampalem',
-      district: 'Kakinada',
-      state: 'Andhra Pradesh'
-    },
-    kycStatus: 'Verified via Aadhaar / Civic DigiLocker',
-    kycVerified: true,
-    aadhaarMasked: 'XXXX-XXXX-8941',
-    reliabilityScore: '98% (High Credibility - 4 Verified Grievances)',
-    role: 'citizen',
-    roleTitle: 'Verified Citizen Reporter',
-    officialId: 'CIT-IND-2026-8941',
-    avatar: 'KR',
-    walletBalance: 90,
-    rewardPoints: 150
-  },
-  municipal: {
-    department: 'municipal',
-    deptTitle: 'Municipal & Electricity Command',
-    email: 'admin@municipality.gov.in',
-    password: 'password123',
-    name: 'K. Mukundha (Zonal Administrator)',
-    ward: 'Central Municipal Command & SCADA Grid Room',
-    role: 'government_admin',
-    roleTitle: 'Designated Municipal & Electricity Administrator',
-    officialId: 'Zonal Administrator',
-    avatar: 'KM',
-    walletBalance: 0,
-    rewardPoints: 0
-  },
-  food: {
-    department: 'food',
-    deptTitle: 'Food Safety & Standards Authority',
-    email: 'fso.officer@foodsafety.gov.in',
-    password: 'password123',
-    name: 'Dr. Lakshmi Prasad (FSO)',
-    ward: 'District Food Safety & Inspection Cell',
-    role: 'food_officer',
-    roleTitle: 'Designated Food Safety Officer (FSO)',
-    officialId: 'Food Safety Officer',
-    avatar: 'LP',
-    walletBalance: 0,
-    rewardPoints: 0
-  }
+  citizen: { department: 'citizen', deptTitle: 'Citizen Portal', role: 'citizen' },
+  municipal: { department: 'municipal', deptTitle: 'Municipal & Electricity Command', role: 'government_admin' },
+  food: { department: 'food', deptTitle: 'Food Safety & Standards Authority', role: 'food_officer' }
 };
 
 class AuthManager {
@@ -110,47 +56,25 @@ class AuthManager {
     return this.session ? this.session.department : null;
   }
 
-  // Attempt Login
-  login(department, email, password) {
-    const targetAccount = SYSTEM_ACCOUNTS[department];
-    if (!targetAccount) {
-      throw new Error("Invalid department selected.");
+  // Attempt Login via authoritative server API only
+  async login(department, email, password) {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ department, email: email.trim().toLowerCase(), password: password.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.token) {
+      throw new Error(data.error || "Invalid email or password for this department portal.");
     }
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    // Check credentials
-    if (cleanEmail === targetAccount.email.toLowerCase() && cleanPass === targetAccount.password) {
-      const sessionData = {
-        token: `CIVIC_JWT_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        department: department,
-        user: { ...targetAccount },
-        loginTime: new Date().toISOString()
-      };
-      this.saveSession(sessionData);
-      return sessionData;
-    }
-
-    // Allow user to register/login with custom credentials if in citizen mode
-    if (department === 'citizen' && cleanEmail.length > 3 && cleanPass.length >= 6) {
-      const citizenUser = {
-        ...SYSTEM_ACCOUNTS.citizen,
-        email: cleanEmail,
-        name: cleanEmail.split('@')[0].toUpperCase(),
-        officialId: `CIT-IND-${Math.floor(1000 + Math.random() * 9000)}`
-      };
-      const sessionData = {
-        token: `CIVIC_JWT_${Date.now()}`,
-        department: 'citizen',
-        user: citizenUser,
-        loginTime: new Date().toISOString()
-      };
-      this.saveSession(sessionData);
-      return sessionData;
-    }
-
-    throw new Error("Invalid email or password for this department portal.");
+    const sessionData = {
+      token: data.token,
+      department: data.department || department,
+      user: data.user,
+      loginTime: new Date().toISOString()
+    };
+    this.saveSession(sessionData);
+    return sessionData;
   }
 
   // Logout

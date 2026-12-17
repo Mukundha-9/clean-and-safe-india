@@ -17,7 +17,9 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import smtplib
+import threading
 import time
 from datetime import datetime, timedelta
 from email.mime.application import MIMEApplication
@@ -41,6 +43,12 @@ ALLOWED_ADMIN_ROLES = ('MUNICIPAL_OFFICER', 'CORPORATOR', 'MAYOR')
 # Configurable daily schedule (IST) & SMTP settings from environment variables
 DAILY_REPORT_HOUR_IST = int(os.environ.get('DAILY_REPORT_HOUR_IST', 8))
 DAILY_REPORT_MINUTE_IST = int(os.environ.get('DAILY_REPORT_MINUTE_IST', 0))
+SMTP_MAX_RETRY_ATTEMPTS = int(os.environ.get('SMTP_MAX_RETRY_ATTEMPTS', 3))
+WEAK_PASSWORDS = {
+    'password', 'password123', '123456', '12345678', '123456789',
+    'admin', 'admin123', 'qwerty', 'letmein', 'scada123', 'kakinada', 'welcome'
+}
+_SCHEDULER_WAKE_EVENT = threading.Event()
 
 
 # ------------------------------------------------------------------------------
@@ -111,7 +119,7 @@ def is_kmc_issue(issue: dict) -> bool:
 # ------------------------------------------------------------------------------
 # 2. DATABASE SCHEMA & SAFE MIGRATIONS
 # ------------------------------------------------------------------------------
-def init_representative_tables(conn, hash_password_fn):
+def _init_rep_tables_impl(conn, hash_password_fn, verify_password_fn=None):
     """Creates Corporator & Mayor tables/columns safely without modifying existing complaints."""
     cur = conn.cursor()
 
@@ -223,32 +231,103 @@ def init_representative_tables(conn, hash_password_fn):
     cur.execute('CREATE INDEX IF NOT EXISTS idx_notif_role_ward ON notifications(recipientRole, wardNumber, isRead, createdAt)')
 
     # Table: report_delivery_logs (Audit Ledger & Retry State for In-App / Email Deliveries)
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS report_delivery_logs (
-            id TEXT PRIMARY KEY,
-            reportId TEXT NOT NULL,
-            notificationId TEXT,
-            recipientEmail TEXT,
-            channel TEXT NOT NULL CHECK(channel IN ('IN_APP', 'EMAIL')),
-            deliveryStatus TEXT NOT NULL CHECK(deliveryStatus IN ('SENT', 'SKIPPED_NOT_CONFIGURED', 'FAILED', 'RETRYING')),
-            attemptCount INTEGER NOT NULL DEFAULT 1,
-            failureReason TEXT,
-            deliveredAt INTEGER,
-            nextRetryAt INTEGER,
-            createdAt INTEGER NOT NULL
-        )
-    ''')
+    cur.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='report_delivery_logs'")
+    existing_del_schema = cur.fetchone()
+    if existing_del_schema and 'RETRY_PENDING' not in str(existing_del_schema[0] or ''):
+        # Safe non-destructive migration to allow RETRY_PENDING alongside existing rows
+        cur.execute('''
+            CREATE TABLE IF NOT EXISTS report_delivery_logs_new (
+                id TEXT PRIMARY KEY,
+                reportId TEXT NOT NULL,
+                notificationId TEXT,
+                recipientEmail TEXT,
+                channel TEXT NOT NULL CHECK(channel IN ('IN_APP', 'EMAIL')),
+                deliveryStatus TEXT NOT NULL CHECK(deliveryStatus IN ('SENT', 'SKIPPED_NOT_CONFIGURED', 'FAILED', 'RETRY_PENDING', 'RETRYING')),
+                attemptCount INTEGER NOT NULL DEFAULT 1,
+                failureReason TEXT,
+                deliveredAt INTEGER,
+                nextRetryAt INTEGER,
+                createdAt INTEGER NOT NULL
+            )
+        ''')
+        cur.execute('''
+            INSERT OR IGNORE INTO report_delivery_logs_new
+            SELECT id, reportId, notificationId, recipientEmail, channel,
+                   CASE WHEN deliveryStatus = 'RETRYING' THEN 'RETRY_PENDING' ELSE deliveryStatus END,
+                   attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt
+            FROM report_delivery_logs
+        ''')
+        cur.execute('DROP TABLE report_delivery_logs')
+        cur.execute('ALTER TABLE report_delivery_logs_new RENAME TO report_delivery_logs')
+    else:
+        cur.execute('''
+            CREATE TABLE IF NOT EXISTS report_delivery_logs (
+                id TEXT PRIMARY KEY,
+                reportId TEXT NOT NULL,
+                notificationId TEXT,
+                recipientEmail TEXT,
+                channel TEXT NOT NULL CHECK(channel IN ('IN_APP', 'EMAIL')),
+                deliveryStatus TEXT NOT NULL CHECK(deliveryStatus IN ('SENT', 'SKIPPED_NOT_CONFIGURED', 'FAILED', 'RETRY_PENDING', 'RETRYING')),
+                attemptCount INTEGER NOT NULL DEFAULT 1,
+                failureReason TEXT,
+                deliveredAt INTEGER,
+                nextRetryAt INTEGER,
+                createdAt INTEGER NOT NULL
+            )
+        ''')
     cur.execute('CREATE INDEX IF NOT EXISTS idx_rep_del_status ON report_delivery_logs(deliveryStatus, nextRetryAt)')
 
+    # Safe security columns on users & sessions tables
+    cur.execute("PRAGMA table_info(users)")
+    user_cols = [r[1] if not isinstance(r, dict) else r['name'] for r in cur.fetchall()]
+    for col_name, col_def in (
+        ('mustResetPassword', 'INTEGER NOT NULL DEFAULT 0'),
+        ('passwordSetupTokenHash', 'TEXT'),
+        ('passwordSetupExpires', 'INTEGER'),
+        ('provisionedBy', 'TEXT'),
+    ):
+        if col_name not in user_cols:
+            cur.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
+
+    cur.execute("PRAGMA table_info(sessions)")
+    sess_cols_sec = [r[1] if not isinstance(r, dict) else r['name'] for r in cur.fetchall()]
+    if 'revokedAt' not in sess_cols_sec:
+        cur.execute("ALTER TABLE sessions ADD COLUMN revokedAt INTEGER")
+    # Invalidate any legacy static predictable DEMO_TOKEN_* sessions
+    cur.execute("DELETE FROM sessions WHERE token LIKE 'DEMO_TOKEN_%'")
+
     conn.commit()
-    seed_representative_accounts(conn, hash_password_fn)
+    seed_representative_accounts(conn, hash_password_fn, verify_password_fn)
 
 
-def seed_representative_accounts(conn, hash_password_fn):
-    """Seeds authorized Municipal Officer, Mayor, Dual-Role, and 66 Ward Corporator accounts idempotently."""
+def init_representative_tables(conn, hash_password_fn, verify_password_fn=None):
+    """Compatibility wrapper ensuring existing password migration runs safely when verifier is supplied."""
+    return _init_rep_tables_impl(conn, hash_password_fn, verify_password_fn)
+
+
+def validate_strong_password(password: str):
+    """Enforces unique strong passwords and blocks known default/weak strings."""
+    pw = str(password or '').strip()
+    if len(pw) < 8:
+        return False, 'Password must be at least 8 characters long.'
+    if pw.lower() in WEAK_PASSWORDS or 'password123' in pw.lower():
+        return False, 'Password is too weak or matches a banned default password.'
+    if not any(ch.isalpha() for ch in pw) or not any(ch.isdigit() for ch in pw):
+        return False, 'Password must contain both letters and numbers.'
+    return True, None
+
+
+def _new_unusable_provision_hash(hash_password_fn) -> str:
+    return hash_password_fn(secrets.token_urlsafe(24))
+
+
+def seed_representative_accounts(conn, hash_password_fn, verify_password_fn=None):
+    """
+    Seeds authorized Municipal Officer, Mayor, Dual-Role, and 66 Ward Corporator accounts idempotently
+    WITHOUT default static passwords. Accounts require admin provisioning or first-login setup.
+    """
     cur = conn.cursor()
     ts = now_ms()
-    default_pw = hash_password_fn('password123')
 
     # Ensure existing municipal officer accounts hold MUNICIPAL_OFFICER strictly
     for off_email in ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in', 'delhi.officer@mcd.gov.in'):
@@ -256,16 +335,16 @@ def seed_representative_accounts(conn, hash_password_fn):
             INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
             VALUES (?, 'MUNICIPAL_OFFICER', NULL, 1, 'SYSTEM_SEED', ?)
         ''', (off_email, ts))
-    cur.execute("UPDATE sessions SET activeRole = 'MUNICIPAL_OFFICER' WHERE token IN ('DEMO_TOKEN_MUNICIPAL_OFFICER', 'DEMO_TOKEN_DELHI_OFFICER') AND (activeRole IS NULL OR activeRole = '')")
 
     # 1. Dedicated Single-Role Mayor Account (Akula Bhavani)
     mayor_email = 'mayor@kakinadamc.gov.in'
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
-            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted
-        ) VALUES (?, 'user-kmc-mayor', ?, ?, 'municipal', ?, 'KMC-MAYOR-01', 'AB', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1)
-    ''', (mayor_email, kakinada_gis.KAKINADA_MAYOR, default_pw, "Hon'ble Mayor — Kakinada Municipal Corporation", ts))
+            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
+            mustResetPassword, provisionedBy
+        ) VALUES (?, 'user-kmc-mayor', ?, ?, 'municipal', ?, 'KMC-MAYOR-01', 'AB', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (mayor_email, kakinada_gis.KAKINADA_MAYOR, _new_unusable_provision_hash(hash_password_fn), "Hon'ble Mayor — Kakinada Municipal Corporation", ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
         VALUES (?, 'MAYOR', NULL, 1, 'SYSTEM_SEED', ?)
@@ -277,9 +356,10 @@ def seed_representative_accounts(conn, hash_password_fn):
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
-            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted
-        ) VALUES (?, 'user-kmc-dual', ?, ?, 'municipal', 'Mayor & Ward 27 Representative (Dual Role)', 'KMC-REP-DUAL', 'AK', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'Ward 27', 1)
-    ''', (dual_email, f"{kakinada_gis.KAKINADA_MAYOR} / Ward 27 Desk", default_pw, ts))
+            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
+            mustResetPassword, provisionedBy
+        ) VALUES (?, 'user-kmc-dual', ?, ?, 'municipal', 'Mayor & Ward 27 Representative (Dual Role)', 'KMC-REP-DUAL', 'AK', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'Ward 27', 1, 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (dual_email, f"{kakinada_gis.KAKINADA_MAYOR} / Ward 27 Desk", _new_unusable_provision_hash(hash_password_fn), ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
         VALUES (?, 'CORPORATOR', 27, 1, 'SYSTEM_SEED', ?)
@@ -294,9 +374,10 @@ def seed_representative_accounts(conn, hash_password_fn):
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
-            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted
-        ) VALUES (?, 'user-kmc-exec', 'KMC Executive Directorate', ?, 'municipal', 'Commissioner & City Directorate (All Municipal Roles)', 'KMC-EXEC-01', 'KD', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1)
-    ''', (exec_email, default_pw, ts))
+            civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
+            mustResetPassword, provisionedBy
+        ) VALUES (?, 'user-kmc-exec', 'KMC Executive Directorate', ?, 'municipal', 'Commissioner & City Directorate (All Municipal Roles)', 'KMC-EXEC-01', 'KD', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (exec_email, _new_unusable_provision_hash(hash_password_fn), ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
         VALUES (?, 'MUNICIPAL_OFFICER', NULL, 1, 'SYSTEM_SEED', ?)
@@ -317,13 +398,14 @@ def seed_representative_accounts(conn, hash_password_fn):
         cur.execute('''
             INSERT OR IGNORE INTO users (
                 email, id, name, password, department, roleTitle, officialId, avatar,
-                civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted
-            ) VALUES (?, ?, ?, ?, 'municipal', ?, ?, ?, 0, 0, ?, 'Andhra Pradesh', 'Kakinada', ?, 1)
+                civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
+                mustResetPassword, provisionedBy
+            ) VALUES (?, ?, ?, ?, 'municipal', ?, ?, ?, 0, 0, ?, 'Andhra Pradesh', 'Kakinada', ?, 1, 1, 'SYSTEM_PROVISION_PENDING')
         ''', (
             c_email,
             f"user-kmc-w{w_no}",
             corp_name,
-            default_pw,
+            _new_unusable_provision_hash(hash_password_fn),
             f"Ward {w_no} Corporator — Kakinada MC",
             f"KMC-WARD-{w_no:02d}",
             initials[:2],
@@ -339,7 +421,135 @@ def seed_representative_accounts(conn, hash_password_fn):
             WHERE city = 'Kakinada' AND role = 'Corporator' AND ward_number = ?
         ''', (c_email, w_no))
 
+    # Safe migration: replace any remaining legacy default 'password123' passwords with unique unguessable hashes + flag mustResetPassword = 1
+    if callable(verify_password_fn):
+        cur.execute('SELECT email, password FROM users')
+        for u_row in cur.fetchall():
+            u_email = u_row[0]
+            u_pw = str(u_row[1] or '').strip()
+            is_default_pw = False
+            try:
+                is_default_pw = bool(u_pw) and bool(verify_password_fn('password123', u_pw) or verify_password_fn('scada123', u_pw))
+            except Exception:
+                is_default_pw = False
+            if is_default_pw:
+                cur.execute('''
+                    UPDATE users
+                    SET password = ?, mustResetPassword = 1, provisionedBy = COALESCE(provisionedBy, 'DEFAULT_PW_MIGRATED')
+                    WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+                ''', (_new_unusable_provision_hash(hash_password_fn), u_email))
+                cur.execute('DELETE FROM sessions WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (u_email,))
+
     conn.commit()
+
+
+def provision_user_account_admin(
+    conn,
+    actor_user: dict,
+    target_email: str,
+    hash_password_fn,
+    temp_password: str = None,
+    issue_setup_token: bool = True,
+    role: str = None,
+    ward_number=None,
+):
+    """Allows only MUNICIPAL_OFFICER to provision credentials / one-time password setup tokens."""
+    if not actor_user or actor_user.get('department') != 'municipal' or actor_user.get('activeRole') != 'MUNICIPAL_OFFICER':
+        return False, 'Forbidden: Only authorized Municipal Officers may provision official accounts.', {}
+
+    clean_email = (target_email or '').strip().lower()
+    if not clean_email or '@' not in clean_email:
+        return False, 'Valid target email is required.', {}
+
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (clean_email,))
+    u_row = cur.fetchone()
+    if not u_row:
+        return False, f"Account '{clean_email}' does not exist.", {}
+
+    ts = now_ms()
+    result = {'email': clean_email}
+    actor_email = actor_user.get('email') or 'municipal-admin'
+
+    if temp_password:
+        ok_pw, pw_err = validate_strong_password(temp_password)
+        if not ok_pw:
+            return False, pw_err, {}
+        cur.execute('''
+            UPDATE users
+            SET password = ?, mustResetPassword = 0, passwordSetupTokenHash = NULL, passwordSetupExpires = NULL, provisionedBy = ?
+            WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+        ''', (hash_password_fn(temp_password), actor_email, clean_email))
+        cur.execute('DELETE FROM sessions WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (clean_email,))
+        result['passwordSet'] = True
+
+    if issue_setup_token and not temp_password:
+        raw_token = secrets.token_urlsafe(18)
+        tok_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+        expires = ts + (24 * HOUR_MS)
+        cur.execute('''
+            UPDATE users
+            SET mustResetPassword = 1, passwordSetupTokenHash = ?, passwordSetupExpires = ?, provisionedBy = ?
+            WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+        ''', (tok_hash, expires, actor_email, clean_email))
+        cur.execute('DELETE FROM sessions WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (clean_email,))
+        result['setupToken'] = raw_token
+        result['setupExpiresAt'] = expires
+
+    if role:
+        ok_r, msg_r = assign_role_admin(conn, actor_user, clean_email, role, ward_number, 1)
+        if not ok_r:
+            return False, msg_r, {}
+        result['assignedRole'] = role.upper()
+
+    conn.commit()
+    return True, f"Account '{clean_email}' provisioned securely.", result
+
+
+def complete_password_setup(conn, email: str, setup_token_or_otp: str, new_password: str, active_otps: dict, hash_password_fn):
+    """Validates one-time setup token or active email OTP and activates a unique strong password."""
+    clean_email = (email or '').strip().lower()
+    token_val = (setup_token_or_otp or '').strip()
+    if not clean_email or not token_val:
+        return False, 'Email and one-time verification/setup token are required.'
+
+    ok_pw, pw_err = validate_strong_password(new_password)
+    if not ok_pw:
+        return False, pw_err
+
+    cur = conn.cursor()
+    cur.execute('SELECT passwordSetupTokenHash, passwordSetupExpires FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (clean_email,))
+    row = cur.fetchone()
+    if not row:
+        return False, 'Account not found.'
+
+    stored_hash = row[0]
+    expires = int(row[1] or 0)
+    now_t = now_ms()
+    tok_digest = hashlib.sha256(token_val.encode('utf-8')).hexdigest()
+
+    token_valid = bool(stored_hash and hmac_equals(stored_hash, tok_digest) and expires > now_t)
+    otp_entry = (active_otps or {}).get(clean_email)
+    otp_valid = bool(otp_entry and str(otp_entry.get('otp')) == token_val and float(otp_entry.get('expires_at', 0)) >= time.time())
+
+    if not token_valid and not otp_valid:
+        return False, 'Invalid or expired password setup token / OTP.'
+
+    cur.execute('''
+        UPDATE users
+        SET password = ?, mustResetPassword = 0, passwordSetupTokenHash = NULL, passwordSetupExpires = NULL
+        WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))
+    ''', (hash_password_fn(new_password), clean_email))
+    cur.execute('DELETE FROM sessions WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (clean_email,))
+    conn.commit()
+    if otp_valid and clean_email in active_otps:
+        active_otps.pop(clean_email, None)
+    return True, 'Password configured securely. You may now sign in with your new password.'
+
+
+def hmac_equals(a: str, b: str) -> bool:
+    import hmac as _hmac
+    return _hmac.compare_digest(str(a or ''), str(b or ''))
 
 
 # ------------------------------------------------------------------------------
@@ -704,6 +914,21 @@ def get_corporator_complaint_detail(conn, auth_user: dict, issue_id: str):
         assigned_ward = auth_user.get('assignedWardNumber')
         if wn != assigned_ward:
             return None, 403, f"Forbidden: Complaint #{issue_id} is outside your assigned Ward {assigned_ward}."
+    elif active_role == 'MAYOR':
+        if not is_kmc_issue(iss):
+            return None, 403, f"Forbidden: Complaint #{issue_id} is outside Kakinada Municipal Corporation jurisdiction."
+    elif active_role == 'MUNICIPAL_OFFICER':
+        if str(iss.get('department') or '').lower() == 'food_safety':
+            return None, 403, "Forbidden: Food safety records cannot be accessed by Municipal Officers."
+        u_state = auth_user.get('jurisdictionState')
+        u_city = auth_user.get('jurisdictionCity')
+        u_ward = auth_user.get('jurisdictionWard')
+        if u_state and iss.get('state') != u_state:
+            return None, 403, f"Forbidden: Complaint #{issue_id} is outside officer jurisdiction state."
+        if u_city and iss.get('city') != u_city:
+            return None, 403, f"Forbidden: Complaint #{issue_id} is outside officer jurisdiction city."
+        if u_ward and u_ward != 'ALL' and iss.get('ward') != u_ward:
+            return None, 403, f"Forbidden: Complaint #{issue_id} is outside officer jurisdiction ward."
 
     cur.execute('SELECT * FROM operational_audit_logs WHERE issueId = ? ORDER BY timestamp ASC', (issue_id,))
     audits = [dict(r) for r in cur.fetchall()]
@@ -1159,6 +1384,18 @@ def generate_daily_report_pdf_bytes(report_row: dict) -> bytes:
 # ------------------------------------------------------------------------------
 # 7. DAILY REPORT GENERATOR, DELIVERY LEDGER & EMAIL ENGINE
 # ------------------------------------------------------------------------------
+def is_smtp_configured() -> bool:
+    return bool(
+        os.environ.get('SMTP_HOST', '').strip()
+        and os.environ.get('SMTP_USER', '').strip()
+        and os.environ.get('SMTP_PASS', '').strip()
+    )
+
+
+def wake_email_queue():
+    _SCHEDULER_WAKE_EVENT.set()
+
+
 def dispatch_report_email(recipient_email: str, subject: str, body_text: str, pdf_bytes: bytes = None, pdf_filename: str = 'report.pdf'):
     """Dispatches report via configured SMTP env vars. Never claims success if unconfigured or failed."""
     smtp_host = os.environ.get('SMTP_HOST', '').strip()
@@ -1195,6 +1432,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
     """
     Generates and stores deduplicated Corporator (Ward 1-66) and Mayor consolidated daily reports
     covering report_date_str 00:00:00 to 23:59:59 IST + live outstanding/escalation summary.
+    Enqueues SMTP deliveries asynchronously so HTTP requests never block on 67 SMTP connections.
     """
     cur_ms = ref_now_ms or now_ms()
     if not report_date_str:
@@ -1202,6 +1440,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
         report_date_str = yest.isoformat()
 
     day_start_ms, day_end_ms, period_start_ist, period_end_ist = ist_day_bounds_ms(report_date_str)
+    smtp_ready = is_smtp_configured()
 
     cur = conn.cursor()
     cur.execute('SELECT * FROM issues ORDER BY timestamp DESC')
@@ -1285,29 +1524,20 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
                 dedup_key=f"NOTIF-REP-{rep_id}",
             )
             cur.execute('''
-                INSERT INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, deliveredAt, createdAt)
+                INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, deliveredAt, createdAt)
                 VALUES (?, ?, ?, 'IN_APP', 'SENT', 1, ?, ?)
             ''', (f"DEL-APP-{rep_id}", rep_id, corp_email, cur_ms, cur_ms))
 
-            # Attempt configurable email only for wards with activity or escalations if SMTP enabled, always log honest status
-            email_status, email_err = dispatch_report_email(
-                corp_email,
-                f"Smart Civic Connect - Ward {w_no} Daily Report ({report_date_str})",
-                f"Ward {w_no} ({corp_name}) Daily Report for {report_date_str}. Received: {m['receivedToday']}, Pending: {m['pendingComplaints']}, Resolved: {m['resolvedOnReportDay']}, Overdue: {m['overdueComplaints']}.",
-            )
-            cur.execute('''
-                INSERT INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
-                VALUES (?, ?, ?, 'EMAIL', ?, 1, ?, ?, ?, ?)
-            ''', (
-                f"DEL-MAIL-{rep_id}",
-                rep_id,
-                corp_email,
-                email_status,
-                email_err,
-                cur_ms if email_status == 'SENT' else None,
-                cur_ms + 300000 if email_status == 'FAILED' else None,
-                cur_ms,
-            ))
+            if smtp_ready:
+                cur.execute('''
+                    INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
+                    VALUES (?, ?, ?, 'EMAIL', 'RETRY_PENDING', 0, NULL, NULL, ?, ?)
+                ''', (f"DEL-MAIL-{rep_id}", rep_id, corp_email, cur_ms, cur_ms))
+            else:
+                cur.execute('''
+                    INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
+                    VALUES (?, ?, ?, 'EMAIL', 'SKIPPED_NOT_CONFIGURED', 0, 'Email delivery requires SMTP_HOST, SMTP_USER, and SMTP_PASS configuration.', NULL, NULL, ?)
+                ''', (f"DEL-MAIL-{rep_id}", rep_id, corp_email, cur_ms))
         else:
             skipped_count += 1
 
@@ -1382,44 +1612,26 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
             dedup_key=f"NOTIF-REP-{mayor_rep_id}",
         )
         cur.execute('''
-            INSERT INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, deliveredAt, createdAt)
+            INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, deliveredAt, createdAt)
             VALUES (?, ?, ?, 'IN_APP', 'SENT', 1, ?, ?)
         ''', (f"DEL-APP-{mayor_rep_id}", mayor_rep_id, mayor_email, cur_ms, cur_ms))
 
-        pdf_bytes = generate_daily_report_pdf_bytes({
-            'id': mayor_rep_id,
-            'reportType': 'MAYOR_CITY',
-            'reportDate': report_date_str,
-            'periodStartIst': period_start_ist,
-            'periodEndIst': period_end_ist,
-            'wardNumber': 0,
-            'summaryJson': json.dumps(mayor_summary),
-            'generatedAt': cur_ms,
-        })
-        email_status, email_err = dispatch_report_email(
-            mayor_email,
-            f"Smart Civic Connect - Kakinada City Consolidated Daily Report ({report_date_str})",
-            f"Consolidated 66-Ward Daily Report for {report_date_str}. Total KMC: {city_m['totalComplaints']}, Received on day: {city_m['receivedToday']}, Pending: {city_m['pendingComplaints']}, Overdue: {city_m['overdueComplaints']}.",
-            pdf_bytes=pdf_bytes,
-            pdf_filename=f"KMC-Mayor-Daily-Report-{report_date_str}.pdf",
-        )
-        cur.execute('''
-            INSERT INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
-            VALUES (?, ?, ?, 'EMAIL', ?, 1, ?, ?, ?, ?)
-        ''', (
-            f"DEL-MAIL-{mayor_rep_id}",
-            mayor_rep_id,
-            mayor_email,
-            email_status,
-            email_err,
-            cur_ms if email_status == 'SENT' else None,
-            cur_ms + 300000 if email_status == 'FAILED' else None,
-            cur_ms,
-        ))
+        if smtp_ready:
+            cur.execute('''
+                INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
+                VALUES (?, ?, ?, 'EMAIL', 'RETRY_PENDING', 0, NULL, NULL, ?, ?)
+            ''', (f"DEL-MAIL-{mayor_rep_id}", mayor_rep_id, mayor_email, cur_ms, cur_ms))
+        else:
+            cur.execute('''
+                INSERT OR IGNORE INTO report_delivery_logs (id, reportId, recipientEmail, channel, deliveryStatus, attemptCount, failureReason, deliveredAt, nextRetryAt, createdAt)
+                VALUES (?, ?, ?, 'EMAIL', 'SKIPPED_NOT_CONFIGURED', 0, 'Email delivery requires SMTP_HOST, SMTP_USER, and SMTP_PASS configuration.', NULL, NULL, ?)
+            ''', (f"DEL-MAIL-{mayor_rep_id}", mayor_rep_id, mayor_email, cur_ms))
     else:
         skipped_count += 1
 
     conn.commit()
+    if smtp_ready and created_count > 0:
+        wake_email_queue()
     return {
         'reportDate': report_date_str,
         'periodStartIst': period_start_ist,
@@ -1427,6 +1639,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
         'createdCount': created_count,
         'skippedDuplicateCount': skipped_count,
         'generatedReportIds': generated_ids,
+        'emailQueueState': 'QUEUED_BACKGROUND' if smtp_ready else 'SKIPPED_NOT_CONFIGURED',
     }
 
 
@@ -1447,48 +1660,122 @@ def check_and_run_scheduled_daily_reports(conn, reference_dt_ist: datetime = Non
     return {'triggered': True, **res}
 
 
-def retry_failed_email_deliveries(conn):
-    """Safely retries failed SMTP email deliveries up to 3 attempts."""
-    cur_ms = now_ms()
+def _build_report_email_content(row: dict) -> tuple:
+    rep_type = row.get('reportType', 'CORPORATOR_WARD')
+    rep_date = row.get('reportDate', '')
+    wn = row.get('wardNumber') or 0
+    try:
+        summary = json.loads(row.get('summaryJson') or '{}')
+    except Exception:
+        summary = {}
+    metrics = summary.get('metrics') or {}
+    if rep_type == 'MAYOR_CITY':
+        subj = f"Smart Civic Connect - Kakinada City Consolidated Daily Report ({rep_date})"
+        body = (
+            f"Consolidated 66-Ward Daily Report for {rep_date}.\n"
+            f"Total KMC: {metrics.get('totalComplaints', 0)}, Received on day: {metrics.get('receivedToday', 0)}, "
+            f"Resolved on day: {metrics.get('resolvedOnReportDay', 0)}, Pending: {metrics.get('pendingComplaints', 0)}, "
+            f"Overdue: {metrics.get('overdueComplaints', 0)}."
+        )
+        filename = f"KMC-Mayor-Daily-Report-{rep_date}.pdf"
+    else:
+        corp_name = summary.get('corporatorName') or row.get('recipientName') or f"Ward {wn} Corporator"
+        subj = f"Smart Civic Connect - Ward {wn} Daily Report ({rep_date})"
+        body = (
+            f"Ward {wn} ({corp_name}) Daily Report for {rep_date}.\n"
+            f"Received on day: {metrics.get('receivedToday', 0)}, Resolved on day: {metrics.get('resolvedOnReportDay', 0)}, "
+            f"Pending: {metrics.get('pendingComplaints', 0)}, Overdue: {metrics.get('overdueComplaints', 0)}."
+        )
+        filename = f"KMC-Ward-{int(wn):02d}-Daily-Report-{rep_date}.pdf"
+    return subj, body, filename
+
+
+def retry_failed_email_deliveries(conn, batch_size: int = 100, ref_now_ms: int = None, max_attempts: int = None):
+    """
+    Fairly processes pending and retry-eligible SMTP deliveries in deterministic FIFO order
+    (nextRetryAt, attemptCount, createdAt), attaches Ward/Mayor PDF, uses exponential backoff,
+    stops after max_attempts (3) transitioning to terminal FAILED, and never resends SENT rows.
+    """
+    cur_ms = ref_now_ms if ref_now_ms is not None else now_ms()
+    cap_attempts = int(max_attempts if max_attempts is not None else SMTP_MAX_RETRY_ATTEMPTS)
     cur = conn.cursor()
     cur.execute('''
-        SELECT d.*, r.reportType, r.reportDate, r.periodStartIst, r.periodEndIst, r.wardNumber, r.summaryJson, r.generatedAt
+        SELECT d.*, r.reportType, r.reportDate, r.periodStartIst, r.periodEndIst, r.wardNumber, r.recipientName, r.summaryJson, r.generatedAt
         FROM report_delivery_logs d
         JOIN daily_reports r ON r.id = d.reportId
-        WHERE d.channel = 'EMAIL' AND d.deliveryStatus IN ('FAILED', 'RETRYING')
-          AND d.attemptCount < 3 AND (d.nextRetryAt IS NULL OR d.nextRetryAt <= ?)
-        LIMIT 10
-    ''', (cur_ms,))
+        WHERE d.channel = 'EMAIL'
+          AND d.deliveryStatus IN ('RETRY_PENDING', 'RETRYING', 'FAILED')
+          AND d.attemptCount < ?
+          AND (d.nextRetryAt IS NULL OR d.nextRetryAt <= ?)
+        ORDER BY COALESCE(d.nextRetryAt, 0) ASC,
+                 d.attemptCount ASC,
+                 d.createdAt ASC,
+                 CASE WHEN r.reportType = 'MAYOR_CITY' THEN 0 ELSE 1 END ASC,
+                 d.id ASC
+        LIMIT ?
+    ''', (cap_attempts, cur_ms, int(batch_size)))
     rows = [dict(r) for r in cur.fetchall()]
+    processed = 0
     for row in rows:
         pdf_bytes = generate_daily_report_pdf_bytes(row)
+        subj, body_txt, pdf_filename = _build_report_email_content(row)
         status, err = dispatch_report_email(
             row['recipientEmail'],
-            f"Smart Civic Connect Daily Report ({row['reportDate']})",
-            f"Retry delivery for Daily Report {row['reportId']} ({row['reportDate']}).",
+            subj,
+            body_txt,
             pdf_bytes=pdf_bytes,
-            pdf_filename=f"{row['reportId']}.pdf",
+            pdf_filename=pdf_filename,
         )
-        attempts = int(row['attemptCount']) + 1
-        next_retry = cur_ms + (attempts * 300000) if status != 'SENT' and attempts < 3 else None
+        if status == 'SKIPPED_NOT_CONFIGURED':
+            cur.execute('''
+                UPDATE report_delivery_logs
+                SET deliveryStatus = 'SKIPPED_NOT_CONFIGURED', failureReason = ?, nextRetryAt = NULL
+                WHERE id = ? AND deliveryStatus != 'SENT'
+            ''', (err, row['id']))
+            processed += 1
+            continue
+
+        attempts = int(row.get('attemptCount') or 0) + 1
+        if status == 'SENT':
+            next_status = 'SENT'
+            next_retry = None
+            delivered_at = cur_ms
+            fail_reason = None
+        else:
+            delivered_at = row.get('deliveredAt')
+            fail_reason = err
+            if attempts >= cap_attempts:
+                next_status = 'FAILED'
+                next_retry = None
+            else:
+                next_status = 'RETRY_PENDING'
+                backoff_ms = 60000 * (2 ** (attempts - 1))  # 1m, 2m, 4m...
+                next_retry = cur_ms + backoff_ms
+
         cur.execute('''
             UPDATE report_delivery_logs
-            SET deliveryStatus = ?, attemptCount = ?, failureReason = ?,
-                deliveredAt = CASE WHEN ? = 'SENT' THEN ? ELSE deliveredAt END,
+            SET deliveryStatus = ?,
+                attemptCount = ?,
+                failureReason = ?,
+                deliveredAt = ?,
                 nextRetryAt = ?
-            WHERE id = ?
-        ''', (status, attempts, err, status, cur_ms, next_retry, row['id']))
-    if rows:
+            WHERE id = ? AND deliveryStatus != 'SENT'
+        ''', (next_status, attempts, fail_reason, delivered_at, next_retry, row['id']))
+        processed += 1
+    if processed:
         conn.commit()
-    return len(rows)
+    return processed
+
+
+process_email_delivery_queue = retry_failed_email_deliveries
 
 
 def start_accountability_scheduler(get_db_conn_fn, interval_seconds: int = 30):
     """Starts resilient background scheduler surviving restarts cleanly in Asia/Kolkata."""
-    import threading
 
     def _loop():
         while True:
+            _SCHEDULER_WAKE_EVENT.clear()
             try:
                 conn = get_db_conn_fn()
                 try:
@@ -1498,12 +1785,12 @@ def start_accountability_scheduler(get_db_conn_fn, interval_seconds: int = 30):
                     rep_res = check_and_run_scheduled_daily_reports(conn)
                     if rep_res.get('triggered'):
                         print(f"[Daily Report Scheduler] Generated {rep_res.get('createdCount')} reports for {rep_res.get('reportDate')}")
-                    retry_failed_email_deliveries(conn)
+                    process_email_delivery_queue(conn)
                 finally:
                     conn.close()
             except Exception as exc:
                 print(f"[Accountability Scheduler Error]: {exc}")
-            time.sleep(interval_seconds)
+            _SCHEDULER_WAKE_EVENT.wait(timeout=interval_seconds)
 
     t = threading.Thread(target=_loop, daemon=True, name='KmcAccountabilityScheduler')
     t.start()

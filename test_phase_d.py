@@ -7,6 +7,7 @@ import os
 import sys
 import time
 import json
+import secrets
 import sqlite3
 import urllib.request
 import urllib.error
@@ -54,13 +55,43 @@ def run_tests():
         print("Server failed to start on port", PORT)
         sys.exit(1)
 
+    conn_tok = sqlite3.connect("civic_database.db")
+    cur_tok = conn_tok.cursor()
+    now_t = int(time.time() * 1000)
+    exp_t = now_t + 3600000
     tokens = {
-        "municipal_officer": "DEMO_TOKEN_MUNICIPAL_OFFICER",  # AP, Surampalem, Ward 12
-        "delhi_officer": "DEMO_TOKEN_DELHI_OFFICER",          # Delhi, New Delhi, Ward 5
-        "food_officer": "DEMO_TOKEN_FOOD_OFFICER",            # AP, Surampalem, ALL
-        "worker_4": "DEMO_TOKEN_WORKER_4",                    # Ramesh Squad 4 Lead
-        "citizen": "DEMO_TOKEN_CITIZEN"                       # KRISH
+        "municipal_officer": f"tpd_mun_{secrets.token_hex(12)}",
+        "delhi_officer": f"tpd_del_{secrets.token_hex(12)}",
+        "food_officer": f"tpd_food_{secrets.token_hex(12)}",
+        "worker_4": f"tpd_wrk4_{secrets.token_hex(12)}",
+        "citizen": f"tpd_cit_{secrets.token_hex(12)}",
+        "unauth_worker": f"tpd_wrk99_{secrets.token_hex(12)}",
     }
+    ephemeral_rows = [
+        (tokens["municipal_officer"], "user-102", "admin@municipality.gov.in", "municipal", "Designated Municipal & Electricity Administrator", "K. Mukundha (Zonal Administrator)", "Zonal Administrator", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, "MUNICIPAL_OFFICER"),
+        (tokens["delhi_officer"], "user-delhi-01", "delhi.officer@mcd.gov.in", "municipal", "Zonal Officer (Delhi MCD)", "Rajesh Sharma (MCD Zonal Head)", "GOV-MCD-DEL-01", "Delhi NCR", "New Delhi", "Ward 5 (Central)", now_t, exp_t, "MUNICIPAL_OFFICER"),
+        (tokens["food_officer"], "user-103", "fso.officer@foodsafety.gov.in", "food", "Designated Food Safety Officer (FSO)", "Dr. Lakshmi Prasad (FSO)", "Food Safety Officer", "Andhra Pradesh", "Surampalem", "ALL", now_t, exp_t, None),
+        (tokens["worker_4"], "user-104", "worker4@municipality.gov.in", "worker", "Field Response Squad Lead", "Ramesh (Squad 4 Leader)", "Squad 4 Lead", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, None),
+        (tokens["citizen"], "user-101", "citizen@civictech.in", "citizen", "Verified Citizen Reporter", "KRISH", "CIT-IND-2026-8941", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, None),
+        (tokens["unauth_worker"], "user-999", "worker99@munc.in", "worker", "Outpost Lead", "Squad 99 Worker", "WRK-SAN-99", "Andhra Pradesh", "Surampalem", "Ward 99", now_t, exp_t, None),
+    ]
+    cur_tok.executemany(
+        "INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt, activeRole) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ephemeral_rows,
+    )
+    conn_tok.commit()
+    conn_tok.close()
+
+    def _cleanup_tokens():
+        try:
+            c = sqlite3.connect("civic_database.db")
+            c.execute("DELETE FROM sessions WHERE token IN ({})".format(",".join("?" * len(tokens))), list(tokens.values()))
+            c.commit()
+            c.close()
+        except Exception:
+            pass
+    import atexit
+    atexit.register(_cleanup_tokens)
 
     test_passed = 0
     test_total = 14
@@ -128,14 +159,7 @@ def run_tests():
 
     # TEST 3: Worker cannot complete another worker's issue
     print("\n--- [Test 3/14] Worker Authorization Check (Cannot transition unassigned issue) ---")
-    conn = sqlite3.connect("civic_database.db")
-    cur = conn.cursor()
-    unauth_token = "DEMO_TOKEN_UNAUTH_WORKER"
-    now_ms = int(time.time() * 1000)
-    cur.execute("INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (unauth_token, "user-999", "worker99@munc.in", "worker", "Outpost Lead", "Squad 99 Worker", "WRK-SAN-99", "Andhra Pradesh", "Surampalem", "Ward 99", now_ms, now_ms + 86400000))
-    conn.commit()
-    conn.close()
+    unauth_token = tokens["unauth_worker"]
 
     status_unauth, res_unauth = http_request("POST", "/api/issues/transition", {
         "issueId": issue_id,

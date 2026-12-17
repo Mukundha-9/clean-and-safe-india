@@ -194,23 +194,6 @@ window.switchAuthDeptTab = function(dept) {
     if (registerHint) registerHint.style.display = 'none';
     window.switchMunicipalAuthSubMode('worker');
   }
-
-  if (dept !== 'worker' && dept !== 'municipal') {
-    if (demoEmailEl) demoEmailEl.textContent = deptAcc.email;
-    if (demoPassEl) demoPassEl.textContent = deptAcc.password;
-  }
-};
-
-// 1-Click Helper to fill demo credentials
-window.fillDemoCredentials = function() {
-  const deptAcc = SYSTEM_ACCOUNTS[activeAuthDept];
-  const emailInput = document.getElementById('authEmailInput');
-  const passInput = document.getElementById('authPasswordInput');
-  if (emailInput && passInput) {
-    emailInput.value = deptAcc.email;
-    passInput.value = deptAcc.password;
-    ui.showToast(`Loaded official credentials for ${deptAcc.deptTitle}`, "info", "🔑");
-  }
 };
 
 // =========================================================================

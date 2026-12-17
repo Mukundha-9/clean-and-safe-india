@@ -137,6 +137,15 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             VALUES ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'available', 17.0030, 81.8010, 31, NULL, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)"]')
         ''')
         conn.commit()
+
+        # Mint ephemeral cryptographically random sessions in isolated temp DB (zero static DEMO_TOKEN_* usage)
+        def _mint(email):
+            u = dict(conn.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))", (email,)).fetchone())
+            return server.create_session(u, conn)
+
+        cls.tok_citizen = _mint('citizen@civictech.in')
+        cls.tok_officer = _mint('admin@municipality.gov.in')
+        cls.tok_worker4 = _mint('worker4@municipality.gov.in')
         conn.close()
 
         cls.httpd = server.ThreadingHTTPServer(('127.0.0.1', server.PORT), server.CivicAppRequestHandler)
@@ -311,7 +320,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'lat': 17.0010,
             'lng': 81.8045,
             'gpsAccuracy': 8
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_out, 200)
         iss_out = r_out['issue']
         self.assertEqual(iss_out['inKakinadaLimits'], 0)
@@ -326,7 +335,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'city': 'Kakinada',
             'wardNumber': 67,
             'gpsDenied': True
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_bad, 400)
 
         # 7b-2. Submitting inside KMC limits (16.9600, 82.2400) without 66-ward GeoJSON dataset
@@ -342,7 +351,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'lat': 16.9600,
             'lng': 82.2400,
             'gpsAccuracy': 9
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_kkd_no_w, 200)
         iss_no_w = r_kkd_no_w['issue']
         self.assertEqual(iss_no_w['inKakinadaLimits'], 1)
@@ -364,7 +373,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'lat': 16.9600,
             'lng': 82.2400,
             'gpsAccuracy': 9
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_kkd, 200)
         iss_kkd = r_kkd['issue']
         self.assertEqual(iss_kkd['inKakinadaLimits'], 1)
@@ -390,7 +399,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'department': 'sanitation',
             'lat': 17.0010,
             'lng': 81.8045
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_sur, 200)
         sur_id = r_sur['issue']['id']
         self.assertEqual(r_sur['issue']['slaHoursLeft'], 48.0)
@@ -400,7 +409,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'issueId': sur_id,
             'workerId': 'WRK-SAN-04',
             'supervisorNotes': 'Dispatched to Ward 12 Market site'
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_MUNICIPAL_OFFICER'})
+        }, headers={'Authorization': f'Bearer {self.tok_officer}'})
         self.assertEqual(c_asg, 200, f"Assign failed: {r_asg}")
         self.assertTrue(r_asg['success'])
 
@@ -410,22 +419,22 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
             'workerStatus': 'Work Completed - Awaiting Verification',
             'imageAfter': 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
             'resolutionNotes': 'Cleared waste and sanitized.'
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_WORKER_4'})
+        }, headers={'Authorization': f'Bearer {self.tok_worker4}'})
         self.assertEqual(c_tr, 200, f"Transition failed: {r_tr}")
 
         c_res, r_res = self._post(f'/api/issues/{sur_id}/resolve', {
             'notes': 'Verified clean.'
-        }, headers={'Authorization': 'Bearer DEMO_TOKEN_MUNICIPAL_OFFICER'})
+        }, headers={'Authorization': f'Bearer {self.tok_officer}'})
         self.assertEqual(c_res, 200, f"Resolve failed: {r_res}")
         self.assertTrue(r_res['success'])
 
     def test_08_upload_ward_geojson_authorization_and_validation(self):
         # Citizen must be forbidden (HTTP 403)
-        c_cit, _ = self._post('/api/kakinada/upload-ward-geojson', {'geojson': {'type': 'FeatureCollection', 'features': []}}, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+        c_cit, _ = self._post('/api/kakinada/upload-ward-geojson', {'geojson': {'type': 'FeatureCollection', 'features': []}}, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_cit, 403)
 
         # Municipal officer uploading incomplete/legacy dataset must be rejected (HTTP 400)
-        c_bad, r_bad = self._post('/api/kakinada/upload-ward-geojson', {'geojson': {'type': 'FeatureCollection', 'features': []}}, headers={'Authorization': 'Bearer DEMO_TOKEN_MUNICIPAL_OFFICER'})
+        c_bad, r_bad = self._post('/api/kakinada/upload-ward-geojson', {'geojson': {'type': 'FeatureCollection', 'features': []}}, headers={'Authorization': f'Bearer {self.tok_officer}'})
         self.assertEqual(c_bad, 400)
         self.assertIn('66', r_bad['error'])
 
@@ -493,7 +502,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
                 'lat': w27_lat,
                 'lng': w27_lng,
                 'gpsAccuracy': 7.0
-            }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+            }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
             self.assertEqual(c_sub, 200)
             iss = r_sub['issue']
             self.assertEqual(iss['wardNumber'], 27)
@@ -513,7 +522,7 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
                 'lat': w12_edge_lat,
                 'lng': w12_lng,
                 'gpsAccuracy': 15.0
-            }, headers={'Authorization': 'Bearer DEMO_TOKEN_CITIZEN'})
+            }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
             self.assertEqual(c_near, 200)
             self.assertIsNone(r_near['issue']['wardNumber'])
             self.assertIsNone(r_near['issue']['corporatorName'])

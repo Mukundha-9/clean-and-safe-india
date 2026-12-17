@@ -282,7 +282,7 @@ def get_authenticated_user(handler, conn=None):
     if token.lower().startswith('bearer '):
         token = token[7:].strip()
 
-    if not token:
+    if not token or token.startswith('DEMO_TOKEN_'):
         return None
 
     close_conn = False
@@ -303,10 +303,11 @@ def get_authenticated_user(handler, conn=None):
                    u.civicCredits as u_credits,
                    u.jurisdictionState as u_state, 
                    u.jurisdictionCity as u_city, 
-                   u.jurisdictionWard as u_ward
+                   u.jurisdictionWard as u_ward,
+                   u.mustResetPassword as u_must_reset
             FROM sessions s
             LEFT JOIN users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(s.email))
-            WHERE s.token = ? AND s.expiresAt > ?
+            WHERE s.token = ? AND s.expiresAt > ? AND s.revokedAt IS NULL
         ''', (token, now_ms))
         row = cursor.fetchone()
         if row:
@@ -965,25 +966,55 @@ def init_database():
             except Exception as e:
                 print(f"[Database] Worker column {col_name} migration note: {e}")
 
+    # Security columns for sessions & users prior to representative migration
+    cursor.execute("PRAGMA table_info(sessions)")
+    existing_sess_cols = [row['name'] if isinstance(row, dict) or hasattr(row, 'keys') else row[1] for row in cursor.fetchall()]
+    for col_name, col_type in (('activeRole', 'TEXT'), ('activeWardNumber', 'INTEGER'), ('revokedAt', 'INTEGER')):
+        if col_name not in existing_sess_cols:
+            try:
+                cursor.execute(f"ALTER TABLE sessions ADD COLUMN {col_name} {col_type}")
+            except Exception as e:
+                print(f"[Database] Session column {col_name} migration note: {e}")
+
+    cursor.execute("PRAGMA table_info(users)")
+    existing_user_cols_sec = [row['name'] if isinstance(row, dict) or hasattr(row, 'keys') else row[1] for row in cursor.fetchall()]
+    for col_name, col_type in (
+        ('mustResetPassword', 'INTEGER NOT NULL DEFAULT 0'),
+        ('passwordSetupTokenHash', 'TEXT'),
+        ('passwordSetupExpires', 'INTEGER'),
+        ('provisionedBy', 'TEXT')
+    ):
+        if col_name not in existing_user_cols_sec:
+            try:
+                cursor.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
+            except Exception as e:
+                print(f"[Database] User security column {col_name} migration note: {e}")
+
+    # Invalidate and purge any predictable legacy DEMO_TOKEN_* sessions
+    cursor.execute("DELETE FROM sessions WHERE token LIKE 'DEMO_TOKEN_%'")
+
     conn.commit()
 
-    # Seed default system accounts if not present
+    # Seed core baseline accounts WITHOUT static default 'password123' (must be provisioned or reset securely)
+    def _rand_seed_hash():
+        return hash_password(secrets.token_urlsafe(24))
+
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', 'password123', 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', ?, 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', 'password123', 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', 'password123', 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'ALL')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'ALL', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', 'password123', 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
     cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Gandhi Nagar Main Road, Ward 12, Surampalem, Andhra Pradesh - 533437', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
@@ -1005,35 +1036,22 @@ def init_database():
         VALUES ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 17.0018, 81.8032, 18, NULL, 'Andhra Pradesh', 'Surampalem', '[\"Ward 12 (Market Zone)\", \"Ward 11 (Lake View Zone)\", \"Ward 3 (Residential Colony)\"]')
     ''')
 
-    # Seed Out-of-Jurisdiction Test Accounts for Automated Security Verification
+    # Seed Out-of-Jurisdiction Account Shells WITHOUT predictable default passwords
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('delhi.officer@mcd.gov.in', 'user-delhi-01', 'Rajesh Sharma (MCD Zonal Head)', 'password123', 'municipal', 'Zonal Officer (Delhi MCD)', 'GOV-MCD-DEL-01', 'RS', 0, 0, strftime('%s', 'now'), 'Delhi NCR', 'New Delhi', 'Ward 5 (Central)')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('delhi.officer@mcd.gov.in', 'user-delhi-01', 'Rajesh Sharma (MCD Zonal Head)', ?, 'municipal', 'Zonal Officer (Delhi MCD)', 'GOV-MCD-DEL-01', 'RS', 0, 0, strftime('%s', 'now'), 'Delhi NCR', 'New Delhi', 'Ward 5 (Central)', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
     cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard)
-        VALUES ('hyd.fso@foodsafety.gov.in', 'user-fso-hyd', 'Dr. Aruna Reddy (GHMC FSO)', 'password123', 'food', 'Food Safety Officer (GHMC)', 'FSSAI-HYD-2026-99', 'AR', 0, 0, strftime('%s', 'now'), 'Telangana', 'Hyderabad', 'ALL')
-    ''')
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('hyd.fso@foodsafety.gov.in', 'user-fso-hyd', 'Dr. Aruna Reddy (GHMC FSO)', ?, 'food', 'Food Safety Officer (GHMC)', 'FSSAI-HYD-2026-99', 'AR', 0, 0, strftime('%s', 'now'), 'Telangana', 'Hyderabad', 'ALL', 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (_rand_seed_hash(),))
     cursor.execute('''
         INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
         VALUES ('WRK-SAN-99', 'Squad 99 (Lead: Gopal)', '+91 99001 12233', 'sanitation', 'Remote Outpost Collection', 'available', 17.0200, 81.8200, 5, NULL, 'Andhra Pradesh', 'Surampalem', '[\"Ward 99 (Remote Zone)\"]')
     ''')
 
-    # Seed default active sessions for quick testing & immediate authentication
+    # Note: Do NOT seed predictable static DEMO_TOKEN_* sessions in sessions table.
     now_ms = int(time.time() * 1000)
-    exp_ms = now_ms + (30 * 86400 * 1000)
-    demo_sessions = [
-        ('DEMO_TOKEN_MUNICIPAL_OFFICER', 'user-102', 'admin@municipality.gov.in', 'municipal', 'Designated Municipal & Electricity Administrator', 'K. Mukundha (Zonal Administrator)', 'Zonal Administrator', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', now_ms, exp_ms),
-        ('DEMO_TOKEN_FOOD_OFFICER', 'user-103', 'fso.officer@foodsafety.gov.in', 'food', 'Designated Food Safety Officer (FSO)', 'Dr. Lakshmi Prasad (FSO)', 'Food Safety Officer', 'Andhra Pradesh', 'Surampalem', 'ALL', now_ms, exp_ms),
-        ('DEMO_TOKEN_WORKER_4', 'user-104', 'worker4@municipality.gov.in', 'worker', 'Field Response Squad Lead', 'Ramesh (Squad 4 Leader)', 'Squad 4 Lead', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', now_ms, exp_ms),
-        ('DEMO_TOKEN_CITIZEN', 'user-101', 'citizen@civictech.in', 'citizen', 'Verified Citizen Reporter', 'KRISH', 'CIT-IND-2026-8941', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', now_ms, exp_ms),
-        ('DEMO_TOKEN_DELHI_OFFICER', 'user-delhi-01', 'delhi.officer@mcd.gov.in', 'municipal', 'Zonal Officer (Delhi MCD)', 'Rajesh Sharma (MCD Zonal Head)', 'GOV-MCD-DEL-01', 'Delhi NCR', 'New Delhi', 'Ward 5 (Central)', now_ms, exp_ms),
-        ('DEMO_TOKEN_HYD_FSO', 'user-fso-hyd', 'hyd.fso@foodsafety.gov.in', 'food', 'Food Safety Officer (GHMC)', 'Dr. Aruna Reddy (GHMC FSO)', 'FSSAI-HYD-2026-99', 'Telangana', 'Hyderabad', 'ALL', now_ms, exp_ms),
-    ]
-    cursor.executemany('''
-        INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', demo_sessions)
 
     # Table: Municipal Representatives Directory (Kakinada Municipal Corporation: Mayor + 66 Ward Corporators)
     cursor.execute('''
@@ -1117,7 +1135,7 @@ def init_database():
     predictive_engine.seed_predictive_intelligence_data(conn)
     ai_engine.init_ai_settings(conn)
     migrate_demo_images_to_real_world(conn)
-    representative_module.init_representative_tables(conn, hash_password)
+    representative_module.init_representative_tables(conn, hash_password, verify_password)
     conn.commit()
 
     conn.close()
@@ -1528,18 +1546,23 @@ class SSEBroadcastHub:
 
 sse_hub = SSEBroadcastHub()
 
-# Background telemetry ticker (Moving Fleet GPS & IoT Gas updates)
+# Background telemetry ticker (SIMULATED / DEMO fleet GPS for visualization only)
 def background_telemetry_loop():
     step = 0
     while True:
         time.sleep(3.5)
         step = (step + 1) % 360
         fleet_packet = [
-            {'name': 'Collection Truck AP-05-TX', 'type': '🚛', 'lat': 17.0035 + (0.0008 * (step % 20 - 10) / 10), 'lng': 81.8025, 'status': 'Live GPS Tracking (24 km/h)'},
-            {'name': 'Lineman Van AP-05-EB', 'type': '⚡', 'lat': 17.0018, 'lng': 81.8080 + (0.0008 * (step % 20 - 10) / 10), 'status': 'En Route to Feeder 4'},
-            {'name': 'Compactor Tractor AP-05-CT', 'type': '🚜', 'lat': 16.9990 + (0.0005 * (step % 15 - 7) / 7), 'lng': 81.8050, 'status': 'Compacting at Waste Facility'}
+            {'name': 'Collection Truck AP-05-TX (Demo)', 'type': '🚛', 'lat': 17.0035 + (0.0008 * (step % 20 - 10) / 10), 'lng': 81.8025, 'status': 'Simulated Demo GPS (24 km/h)', 'isSimulated': True},
+            {'name': 'Lineman Van AP-05-EB (Demo)', 'type': '⚡', 'lat': 17.0018, 'lng': 81.8080 + (0.0008 * (step % 20 - 10) / 10), 'status': 'Simulated Demo Route (Feeder 4)', 'isSimulated': True},
+            {'name': 'Compactor Tractor AP-05-CT (Demo)', 'type': '🚜', 'lat': 16.9990 + (0.0005 * (step % 15 - 7) / 7), 'lng': 81.8050, 'status': 'Simulated Demo Active', 'isSimulated': True}
         ]
-        sse_hub.broadcast('FLEET_GPS_STREAM', fleet_packet)
+        sse_hub.broadcast('FLEET_GPS_STREAM', {
+            'isSimulated': True,
+            'dataType': 'SIMULATED_FLEET_GPS_DEMO',
+            'disclaimer': 'SIMULATED / DEMONSTRATION TELEMETRY — Not live municipal vehicle trackers.',
+            'fleet': fleet_packet,
+        })
 
 # ------------------------------------------------------------------------------
 # 3. HTTP REST API & STATIC FILE REQUEST HANDLER
@@ -1604,23 +1627,58 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             where_clauses = []
             params = []
 
-            # 1. Municipal Officer: scoped strictly to assigned official jurisdiction & municipal departments
+            # 1. Municipal Roles: strictly scoped by active session role & assignedWardNumber (never static users.jurisdictionWard alone)
             if user_dept == 'municipal':
-                state = auth_user.get('jurisdictionState')
-                city = auth_user.get('jurisdictionCity')
-                ward = auth_user.get('jurisdictionWard')
+                active_role = auth_user.get('activeRole') or 'MUNICIPAL_OFFICER'
+                if active_role == 'CORPORATOR':
+                    assigned_ward = auth_user.get('assignedWardNumber')
+                    if not assigned_ward:
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Forbidden: No ward assigned to corporator session.'}, status=403)
+                        return
+                    req_ward = query.get('ward', [None])[0]
+                    if req_ward and str(req_ward).strip() not in ('', 'all', str(assigned_ward), f'Ward {assigned_ward}'):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': f'Forbidden: Ward {assigned_ward} corporator cannot access Ward {req_ward} issues.'}, status=403)
+                        return
+                    where_clauses.append("(wardNumber = ? OR (LOWER(TRIM(city)) = 'kakinada' AND LOWER(ward) LIKE ?))")
+                    params.extend([int(assigned_ward), f'ward {int(assigned_ward)}%'])
+                elif active_role == 'MAYOR':
+                    req_city = (query.get('city', [None])[0] or '').strip().lower()
+                    req_state = (query.get('state', [None])[0] or '').strip().lower()
+                    if req_city and req_city not in ('all', 'kakinada'):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Kakinada Municipal Corporation.'}, status=403)
+                        return
+                    if req_state and req_state not in ('all', 'andhra pradesh'):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Kakinada Municipal Corporation.'}, status=403)
+                        return
+                    where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada')")
+                    req_ward = query.get('ward', [None])[0]
+                    if req_ward and str(req_ward).strip() not in ('', 'all'):
+                        try:
+                            wn_q = int(req_ward)
+                            where_clauses.append("wardNumber = ?")
+                            params.append(wn_q)
+                        except ValueError:
+                            where_clauses.append("LOWER(ward) = LOWER(?)")
+                            params.append(req_ward)
+                else:
+                    state = auth_user.get('jurisdictionState')
+                    city = auth_user.get('jurisdictionCity')
+                    ward = auth_user.get('jurisdictionWard')
+                    if state:
+                        where_clauses.append("state = ?")
+                        params.append(state)
+                    if city:
+                        where_clauses.append("city = ?")
+                        params.append(city)
+                    if ward and ward != 'ALL':
+                        where_clauses.append("ward = ?")
+                        params.append(ward)
 
-                if state:
-                    where_clauses.append("state = ?")
-                    params.append(state)
-                if city:
-                    where_clauses.append("city = ?")
-                    params.append(city)
-                if ward and ward != 'ALL':
-                    where_clauses.append("ward = ?")
-                    params.append(ward)
-
-                # Municipal officers manage civic infra, sanitation, electricity, etc., not food safety
+                # Municipal personnel manage civic infra, sanitation, electricity, water — not food safety
                 where_clauses.append("department != 'food_safety'")
 
             # 2. Food Safety Officer: scoped strictly to food_safety violations within city
@@ -1867,26 +1925,74 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response({'success': True, 'workers': rows, 'total': len(rows)})
             return
 
-        # REST API: GET /api/audit-logs
+        # REST API: GET /api/audit-logs (Strictly Authenticated & Role/Jurisdiction Scoped)
         if path == '/api/audit-logs':
             conn = get_db_connection()
-            cursor = conn.cursor()
             auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to view operational audit logs.'}, status=401)
+                return
 
-            cursor.execute('''
+            u_dept = (auth_user.get('department') or '').lower()
+            active_role = auth_user.get('activeRole') or ''
+            if u_dept not in ('municipal', 'food', 'food_safety'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only authorized administrative officials may view audit logs.'}, status=403)
+                return
+
+            cursor = conn.cursor()
+            where_parts = []
+            params = []
+
+            if u_dept in ('food', 'food_safety'):
+                where_parts.append("i.department = 'food_safety'")
+                if auth_user.get('jurisdictionState'):
+                    where_parts.append("i.state = ?")
+                    params.append(auth_user.get('jurisdictionState'))
+                if auth_user.get('jurisdictionCity'):
+                    where_parts.append("i.city = ?")
+                    params.append(auth_user.get('jurisdictionCity'))
+            elif active_role == 'CORPORATOR':
+                wn = auth_user.get('assignedWardNumber')
+                if not wn:
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Assigned ward required.'}, status=403)
+                    return
+                where_parts.append("i.id IS NOT NULL")
+                where_parts.append("(i.wardNumber = ? OR (LOWER(TRIM(i.city)) = 'kakinada' AND LOWER(i.ward) LIKE ?))")
+                params.extend([int(wn), f'ward {int(wn)}%'])
+            elif active_role == 'MAYOR':
+                where_parts.append("i.id IS NOT NULL")
+                where_parts.append("((i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada')")
+            else:
+                where_parts.append("(i.department IS NULL OR i.department != 'food_safety')")
+                if auth_user.get('jurisdictionState'):
+                    where_parts.append("(i.state IS NULL OR i.state = ?)")
+                    params.append(auth_user.get('jurisdictionState'))
+                if auth_user.get('jurisdictionCity'):
+                    where_parts.append("(i.city IS NULL OR i.city = ?)")
+                    params.append(auth_user.get('jurisdictionCity'))
+                if auth_user.get('jurisdictionWard') and auth_user.get('jurisdictionWard') != 'ALL':
+                    where_parts.append("(i.ward IS NULL OR i.ward = ?)")
+                    params.append(auth_user.get('jurisdictionWard'))
+
+            where_sql = (' WHERE ' + ' AND '.join(where_parts)) if where_parts else ''
+            cursor.execute(f'''
                 SELECT l.id, l.issueId, l.officer, l.actionType, l.assignedWorker, l.supervisorNotes, l.timestamp,
-                       i.title as issueTitle, i.department as issueDept, i.ward as issueWard, i.state as issueState, i.city as issueCity
+                       i.title as issueTitle, i.department as issueDept, i.ward as issueWard, i.state as issueState, i.city as issueCity, i.wardNumber as issueWardNumber
                 FROM operational_audit_logs l
                 LEFT JOIN issues i ON l.issueId = i.id
+                {where_sql}
                 ORDER BY l.timestamp DESC
                 LIMIT 100
-            ''')
+            ''', params)
             rows = [dict(r) for r in cursor.fetchall()]
             conn.close()
             self.send_json_response({'success': True, 'auditLogs': rows, 'total': len(rows)})
             return
 
-        # REST API: GET /api/grid/status
+        # REST API: GET /api/grid/status (SIMULATED DEMONSTRATION TELEMETRY — NOT LIVE SCADA)
         if path == '/api/grid/status':
             conn = get_db_connection()
             cursor = conn.cursor()
@@ -1897,56 +2003,63 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             feeders = [
                 {
                     'id': 'FEEDER-01',
-                    'name': 'Feeder #1 (Market Commercial & Cold Storage)',
+                    'name': 'Feeder #1 (Demo: Market Commercial & Cold Storage)',
                     'voltage': 11.2,
                     'current': 142.5,
                     'load': 1.6,
                     'frequency': 50.02,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central'
+                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'isSimulated': True
                 },
                 {
                     'id': 'FEEDER-02',
-                    'name': 'Feeder #2 (University & Campus Hostels)',
+                    'name': 'Feeder #2 (Demo: University & Campus Hostels)',
                     'voltage': 11.1,
                     'current': 98.4,
                     'load': 1.1,
                     'frequency': 50.01,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central'
+                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'isSimulated': True
                 },
                 {
                     'id': 'FEEDER-03',
-                    'name': 'Feeder #3 (Industrial Agro Estate & Water Works)',
+                    'name': 'Feeder #3 (Demo: Industrial Agro Estate & Water Works)',
                     'voltage': 11.3,
                     'current': 210.0,
                     'load': 2.4,
                     'frequency': 49.98,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central'
+                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'isSimulated': True
                 },
                 {
                     'id': 'FEEDER-04',
-                    'name': 'Feeder #4 (Ward 12 Residential Gandhi Road)',
+                    'name': 'Feeder #4 (Demo: Ward 12 Residential Gandhi Road)',
                     'voltage': 10.7,
                     'current': 0.0,
                     'load': 0.0,
                     'frequency': 0.0,
                     'status': 'OUTAGE',
                     'breaker': 'TRIPPED',
-                    'substation': 'Surampalem 33/11 KV Central',
-                    'cause': 'Sparking & Low Hanging Cable (ISS-2026-00124)',
+                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'cause': 'Simulated Feeder Outage Demo Scenario',
                     'assignedLineman': 'Lineman Squad B (Suresh Kumar)',
-                    'etaMinutes': 35
+                    'etaMinutes': 35,
+                    'isSimulated': True
                 }
             ]
             self.send_json_response({
                 'success': True,
-                'substation': 'Surampalem Central 33/11 KV Substation',
-                'overallStatus': 'WARNING_ACTIVE_OUTAGE',
+                'isSimulated': True,
+                'dataType': 'SIMULATED_SCADA_DEMO',
+                'disclaimer': 'SIMULATED / DEMONSTRATION DATA ONLY — Representative feeder values; not connected to live utility SCADA meters.',
+                'substation': 'Surampalem Central 33/11 KV Substation (Simulated Demo)',
+                'overallStatus': 'DEMO_SIMULATED_TELEMETRY',
                 'activeFeedersOnline': 3,
                 'totalFeeders': 4,
                 'feeders': feeders,
@@ -1968,27 +2081,33 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             })
             return
 
-        # 5. REST API: GET /api/stats
+        # 5. REST API: GET /api/stats (Real Database Aggregates Only — Zero Hardcoded Fallbacks)
         if path == '/api/stats':
             conn = get_db_connection()
             cursor = conn.cursor()
-            cursor.execute('SELECT COUNT(*) as total, SUM(CASE WHEN status="resolved" THEN 1 ELSE 0 END) as resolved, SUM(fineLevied) as fines FROM issues')
+            cursor.execute('SELECT COUNT(*) as total, SUM(CASE WHEN status="resolved" THEN 1 ELSE 0 END) as resolved, COALESCE(SUM(fineLevied), 0) as fines FROM issues')
             stat_row = cursor.fetchone()
+            cursor.execute('SELECT COALESCE(SUM(civicCredits), 0) as totalCredits FROM users WHERE department = "citizen"')
+            cred_row = cursor.fetchone()
             conn.close()
 
-            total = stat_row['total'] or 0
-            resolved = stat_row['resolved'] or 0
-            fines = stat_row['fines'] or 2500
-            res_rate = int((resolved / total * 100)) if total > 0 else 0
+            total = int(stat_row['total'] or 0)
+            resolved = int(stat_row['resolved'] or 0)
+            fines = float(stat_row['fines'] or 0)
+            total_credits = int(cred_row['totalCredits'] or 0) if cred_row else 0
+            res_rate = round((resolved / total) * 100) if total > 0 else 0
 
             self.send_json_response({
                 'success': True,
+                'isSimulated': False,
+                'dataType': 'REAL_DATABASE_METRICS',
                 'totalReports': total,
                 'resolvedReports': resolved,
                 'resolutionRate': f'{res_rate}%',
-                'civicCreditsPaid': '150 Pts',
+                'civicCreditsPaid': f'{total_credits} Pts',
                 'finesCollected': f'₹{int(fines):,}'
             })
+            return
         # REST API: GET /api/citizen/profile (Authoritative Server-Side Identity Resolution)
         if path == '/api/citizen/profile':
             conn = get_db_connection()
@@ -2512,15 +2631,18 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response(res)
             return
 
-        # 0c. REST API: POST /api/kakinada/upload-ward-geojson (Municipal Admin: Upload Validated 66-Ward GeoJSON)
+        # 0c. REST API: POST /api/kakinada/upload-ward-geojson (Municipal Officer Only: Upload Validated 66-Ward GeoJSON)
         if path == '/api/kakinada/upload-ward-geojson':
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
             conn.close()
-            if not auth_user or auth_user.get('department') != 'municipal':
+            if not auth_user:
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') != 'MUNICIPAL_OFFICER':
                 self.send_json_response({
                     'success': False,
-                    'error': 'Unauthorized. Only authenticated Municipal Officers may install ward boundary GIS datasets.'
+                    'error': 'Unauthorized. Only authenticated Municipal Officers (MUNICIPAL_OFFICER) may install ward boundary GIS datasets.'
                 }, status=403)
                 return
 
@@ -4295,13 +4417,23 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == '/api/workers/update-status':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') not in ('municipal', 'worker') or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only Municipal Officers or Field Workers may update squad status.'}, status=403)
+                return
             worker_id = body.get('workerId')
             new_status = body.get('status')
             task_id = body.get('taskId')
             if not worker_id or not new_status:
+                conn.close()
                 self.send_json_response({'success': False, 'error': 'workerId and status are required.'}, status=400)
                 return
-            conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute('UPDATE workers SET currentStatus = ?, currentTaskId = ? WHERE id = ?', (new_status, task_id, worker_id))
             conn.commit()
@@ -4346,8 +4478,17 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == '/api/settings/ai-key':
-            new_key = (body.get('apiKey') or '').strip()
             conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') != 'MUNICIPAL_OFFICER':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officer authorization required.'}, status=403)
+                return
+            new_key = (body.get('apiKey') or '').strip()
             ai_engine.set_gemini_api_key(conn, new_key)
             conn.close()
             self.send_json_response({'success': True, 'message': 'Gemini API Key updated successfully.'})
@@ -5005,17 +5146,31 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == '/api/issues/verify-evidence':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            u_dept = (auth_user.get('department') or '').lower()
+            if u_dept not in ('municipal', 'food', 'food_safety') or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Officer authorization required to verify evidence.'}, status=403)
+                return
+
             # Human-in-the-Loop Officer Verification / Override
             issue_id = body.get('issueId')
             verified = bool(body.get('verified'))
             override_reason = (body.get('overrideReason') or '').strip()
-            officer_name = (body.get('officerName') or 'K. Mukundha (Zonal Administrator)').strip()
+            officer_name = auth_user.get('name') or 'Municipal Officer'
 
             if not issue_id:
+                conn.close()
                 self.send_json_response({'success': False, 'error': 'Issue ID is required.'}, status=400)
                 return
 
             if not verified and not override_reason:
+                conn.close()
                 self.send_json_response({
                     'success': False,
                     'error': 'A non-empty justification is mandatory when overriding AI visual evidence assessment.'
@@ -5025,7 +5180,6 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             now_ms = int(time.time() * 1000)
             officer_verified_val = 1 if verified else -1
 
-            conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute('SELECT id, status, imageAiHazard FROM issues WHERE id = ?', (issue_id,))
             issue_row = cursor.fetchone()
@@ -5175,11 +5329,34 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             stored_password = str(user_dict.get('password') or '').strip()
             provided_password = str(password).strip()
 
-            # Verify with scrypt or legacy plain-text
+            # Normalize and enforce exact account department vs requested portal department
+            def _norm_dept(d):
+                dv = str(d or '').strip().lower()
+                return 'food' if dv in ('food', 'food_safety') else dv
+
+            req_dept_norm = _norm_dept(department)
+            acct_dept_norm = _norm_dept(user_dict.get('department'))
+            if req_dept_norm and acct_dept_norm and req_dept_norm != acct_dept_norm:
+                self.send_json_response({
+                    'success': False,
+                    'error': 'Authentication failed for the selected portal. Please sign in through your assigned department portal.'
+                }, status=401)
+                return
+
+            # Reject accounts requiring first-login strong password provisioning/reset
+            if int(user_dict.get('mustResetPassword') or 0) == 1:
+                self.send_json_response({
+                    'success': False,
+                    'requiresPasswordSetup': True,
+                    'error': 'Password setup required before login. Complete first-login password setup using your administrator setup token or email OTP.'
+                }, status=403)
+                return
+
+            # Verify with scrypt
             if not verify_password(provided_password, stored_password):
                 self.send_json_response({
                     'success': False,
-                    'error': 'Incorrect password! Please enter the exact password you created during registration.'
+                    'error': 'Invalid credentials! Please check your email and password.'
                 }, status=401)
                 return
 
@@ -5197,7 +5374,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             # Generate real cryptographic session token persisted in SQLite
             sess_conn = get_db_connection()
             token = create_session(user_dict, sess_conn)
-            safe_user = {k: v for k, v in user_dict.items() if k != 'password'}
+            safe_user = {
+                k: v for k, v in user_dict.items()
+                if k not in ('password', 'passwordSetupTokenHash', 'passwordSetupExpires')
+            }
             safe_user['profileCompleted'] = 1 if safe_user.get('profileCompleted') == 1 else 0
             safe_user['token'] = token
             representative_module.enrich_auth_context(sess_conn, safe_user)
@@ -5215,6 +5395,84 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'user': safe_user
             }
             self.send_json_response(session_payload)
+            return
+
+        if path == '/api/auth/logout':
+            auth_header = (self.headers.get('Authorization') or '').strip()
+            tok = auth_header[7:].strip() if auth_header.lower().startswith('bearer ') else auth_header
+            if tok:
+                conn = get_db_connection()
+                cur = conn.cursor()
+                cur.execute('UPDATE sessions SET revokedAt = ? WHERE token = ?', (int(time.time() * 1000), tok))
+                conn.commit()
+                conn.close()
+            self.send_json_response({'success': True, 'message': 'Session revoked.'})
+            return
+
+        if path == '/api/auth/request-password-setup':
+            req_email = (body.get('email') or '').strip().lower()
+            if not req_email or '@' not in req_email:
+                self.send_json_response({'success': False, 'error': 'Valid email is required.'}, status=400)
+                return
+            conn = get_db_connection()
+            cur = conn.cursor()
+            cur.execute('SELECT email, name FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (req_email,))
+            u_row = cur.fetchone()
+            conn.close()
+            if u_row and representative_module.is_smtp_configured():
+                otp_code = f"{secrets.randbelow(900000) + 100000}"
+                ACTIVE_OTPS[req_email] = {'otp': otp_code, 'expires_at': time.time() + 600}
+                representative_module.dispatch_report_email(
+                    req_email,
+                    'Smart Civic Connect - One-Time Password Setup Code',
+                    f"Use this one-time verification code to set your strong account password: {otp_code} (valid for 10 minutes).",
+                )
+                self.send_json_response({'success': True, 'emailDelivered': True, 'message': 'If the account exists, a one-time verification code has been emailed.'})
+            else:
+                self.send_json_response({
+                    'success': True,
+                    'emailDelivered': False,
+                    'message': 'SMTP email is not configured. Contact an authorized Municipal Administrator to issue a one-time password setup token.'
+                })
+            return
+
+        if path == '/api/auth/complete-password-setup':
+            conn = get_db_connection()
+            ok, msg = representative_module.complete_password_setup(
+                conn,
+                body.get('email'),
+                body.get('setupToken') or body.get('otp'),
+                body.get('newPassword') or body.get('password'),
+                ACTIVE_OTPS,
+                hash_password,
+            )
+            conn.close()
+            self.send_json_response({'success': ok, 'message': msg if ok else None, 'error': None if ok else msg}, status=200 if ok else 400)
+            return
+
+        if path == '/api/admin/users/provision':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            ok, msg, details = representative_module.provision_user_account_admin(
+                conn,
+                auth_user,
+                body.get('email'),
+                hash_password,
+                temp_password=body.get('password'),
+                issue_setup_token=bool(body.get('issueSetupToken', not body.get('password'))),
+                role=body.get('role'),
+                ward_number=body.get('wardNumber'),
+            )
+            conn.close()
+            if not ok:
+                status_c = 403 if 'Forbidden' in msg else 400
+                self.send_json_response({'success': False, 'error': msg}, status=status_c)
+                return
+            self.send_json_response({'success': True, 'message': msg, **details})
             return
 
         # 8. Corporator & Mayor Management Module Endpoints (POST)
@@ -5266,9 +5524,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         if path == '/api/escalations/run-check':
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
-            if not auth_user or auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR', 'CORPORATOR'):
+            if not auth_user:
                 conn.close()
-                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized municipal role required.'}, status=403)
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: City-wide SLA audit execution requires Mayor or Municipal Officer role.'}, status=403)
                 return
             res = representative_module.process_48h_sla_escalations(conn)
             conn.close()
@@ -5278,9 +5540,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         if path == '/api/reports/daily/generate':
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
-            if not auth_user or auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR', 'CORPORATOR'):
+            if not auth_user:
                 conn.close()
-                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized municipal role required.'}, status=403)
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'municipal' or auth_user.get('activeRole') not in ('MUNICIPAL_OFFICER', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: City-wide 66-ward daily report generation is restricted to Mayor or Municipal Officer.'}, status=403)
                 return
             res = representative_module.generate_daily_reports_for_date(conn, report_date_str=body.get('date'), trigger='MANUAL')
             conn.close()

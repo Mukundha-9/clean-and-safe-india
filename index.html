@@ -259,7 +259,7 @@
           <label class="auth-label">Secure Access Password:</label>
           <div class="auth-input-wrapper">
             <span class="auth-input-icon">🔒</span>
-            <input type="password" id="authPasswordInput" class="auth-input" placeholder="Enter password (e.g. password123)" required>
+            <input type="password" id="authPasswordInput" class="auth-input" placeholder="Enter your secure password" required>
           </div>
         </div>
 
@@ -340,26 +340,22 @@
         </div>
       </form>
 
-      <!-- Sleek Evaluator Test Account Quick-Fill Helper -->
-      <div class="demo-autofill-helper">
-        <div style="display: flex; align-items: center; gap: 0.4rem;">
-          <span>⚡</span>
-          <span>Test Account: <strong id="demoCredsEmail" style="color: #cbd5e1;">citizen@civictech.in</strong></span>
-        </div>
-        <button type="button" class="demo-autofill-btn" onclick="window.fillDemoCredentials()">
-          Auto-Fill
-        </button>
+      <!-- Authorized First-Login / Password Setup Helper (Zero Default Passwords) -->
+      <div style="margin-top: 0.75rem; text-align: center; font-size: 0.78rem;">
+        <a href="javascript:void(0)" onclick="window.togglePasswordSetupPanel()" style="color: var(--accent-info); font-weight: 600; text-decoration: none;">
+          First-time official setup or forgot password? Complete secure password setup
+        </a>
       </div>
-
-      <!-- Municipal Role Quick-Fill Bar (Visible in Municipal Admin Login Mode) -->
-      <div id="municipalRoleQuickSelect" class="mun-role-quick-bar" style="display: none;">
-        <div class="mun-rq-label">Authorized KMC Role Accounts (Single Municipal Login):</div>
-        <div class="mun-rq-pills">
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ Municipal Officer</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ Corporator (W27)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 Mayor (KMC)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 Dual Role (W27+Mayor)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ All 3 Roles</button>
+      <div id="passwordSetupPanel" style="display: none; margin-top: 0.75rem; padding: 0.9rem; background: var(--bg-page); border: 1px solid var(--border); border-radius: 10px;">
+        <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.45rem;">Secure Account Password Setup</div>
+        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+          <input type="email" id="pwSetupEmail" class="form-input" placeholder="Registered official or citizen email">
+          <div style="display: flex; gap: 0.45rem;">
+            <input type="text" id="pwSetupToken" class="form-input" placeholder="Admin setup token or email OTP" style="flex: 1;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.requestPasswordSetupOtp()">Send OTP</button>
+          </div>
+          <input type="password" id="pwSetupNewPass" class="form-input" placeholder="New strong password (min 8 chars, letters + numbers)">
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.submitPasswordSetup()">Activate Secure Password</button>
         </div>
       </div>
 
@@ -1253,26 +1249,26 @@
             </div>
           </div>
 
-          <!-- 4 KPI Cards -->
+          <!-- 4 KPI Cards (Populated dynamically from real backend API; no hardcoded fake totals) -->
           <div class="grid-4" style="margin-bottom: 1.5rem;">
             <div class="cmd-metric-card" style="border-left: 3px solid #38bdf8;">
               <span class="stat-label">Active High Priority Zones</span>
-              <div class="cmd-metric-num" id="kpiActivePredictiveHotspots">6</div>
-              <span class="cmd-metric-sub">Across 5 Monitored Wards</span>
+              <div class="cmd-metric-num" id="kpiActivePredictiveHotspots">—</div>
+              <span class="cmd-metric-sub">Rule-Based Forecast Zones</span>
             </div>
             <div class="cmd-metric-card" style="border-left: 3px solid #ef4444;">
               <span class="stat-label">Critical Forecasts</span>
-              <div class="cmd-metric-num" id="kpiCriticalForecasts" style="color: #ef4444;">1</div>
+              <div class="cmd-metric-num" id="kpiCriticalForecasts" style="color: #ef4444;">—</div>
               <span class="cmd-metric-sub">Risk Score ≥ 80 / 100</span>
             </div>
             <div class="cmd-metric-card" style="border-left: 3px solid #f59e0b;">
               <span class="stat-label">High-Risk Areas</span>
-              <div class="cmd-metric-num" id="kpiHighRiskAreas" style="color: #f59e0b;">1</div>
+              <div class="cmd-metric-num" id="kpiHighRiskAreas" style="color: #f59e0b;">—</div>
               <span class="cmd-metric-sub">Risk Score 60–79 / 100</span>
             </div>
             <div class="cmd-metric-card" style="border-left: 3px solid #10b981;">
               <span class="stat-label">Preventive Actions</span>
-              <div class="cmd-metric-num" id="kpiPreventiveActionsCount" style="color: #10b981;">6</div>
+              <div class="cmd-metric-num" id="kpiPreventiveActionsCount" style="color: #10b981;">—</div>
               <span class="cmd-metric-sub">Advisory Recommendations</span>
             </div>
           </div>
@@ -1327,13 +1323,13 @@
         <div class="power-grid-banner">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
             <div>
-              <span class="power-status-pill power-status-online" id="scadaFeederStatusPill">⚡ SCADA FEEDERS ONLINE (3/4 Active)</span>
-              <h2 style="color: white; font-size: 1.35rem; margin-top: 0.5rem;" id="scadaSubstationTitle">Surampalem Central 33/11 KV Substation</h2>
-              <p style="color: #c7d2fe; font-size: 0.82rem;">Authoritative SCADA Feeder Telemetry, Lineman Dispatch &amp; High-Voltage Grid Monitoring</p>
+              <span class="power-status-pill power-status-online" id="scadaFeederStatusPill">⚠️ SIMULATED / DEMO TELEMETRY — NOT LIVE SCADA</span>
+              <h2 style="color: white; font-size: 1.35rem; margin-top: 0.5rem;" id="scadaSubstationTitle">Substation 33/11 KV Concept View (Simulated Demo Data)</h2>
+              <p style="color: #c7d2fe; font-size: 0.82rem;">Demonstration-only simulated feeder metrics alongside real database electrical grievance tickets.</p>
             </div>
             <div style="text-align: right;">
-              <div style="font-size: 1.6rem; font-weight: 900; font-family: var(--font-mono); color: #facc15;" id="scadaOutageCount">1 Active Outage</div>
-              <div style="font-size: 0.78rem; color: #c7d2fe;">Restoration Crew En Route (ETA: 35m)</div>
+              <div style="font-size: 1.35rem; font-weight: 900; font-family: var(--font-mono); color: #facc15;" id="scadaOutageCount">SIMULATED DEMO FEED</div>
+              <div style="font-size: 0.78rem; color: #c7d2fe;">No live utility DISCOM / SCADA feed connected</div>
             </div>
           </div>
         </div>
@@ -1363,7 +1359,7 @@
               </p>
             </div>
             <div style="display: flex; align-items: center; gap: 0.6rem;">
-              <span class="badge badge-assigned" id="munAuditLogCountBadge" style="font-family: var(--font-mono); font-weight: 700;">7 AUDIT EVENTS</span>
+              <span class="badge badge-assigned" id="munAuditLogCountBadge" style="font-family: var(--font-mono); font-weight: 700;">0 AUDIT EVENTS</span>
               <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshAuditLedger()" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; border-color: #38bdf8; color: #38bdf8;">
                 🔄 Refresh Ledger
               </button>
@@ -1438,21 +1434,15 @@
       <div id="munTab_heatmap" class="municipal-subview" style="display: none;">
         <div class="section-header">
           <div>
-            <h3 style="color: white; font-size: 1.3rem;">Geospatial GIS Red-Zone Heatmap & Live Fleet GPS</h3>
-            <p style="color: var(--text-muted); font-size: 0.85rem;">Clustering ward-level complaints and tracking real-time sanitation vehicles.</p>
+            <h3 style="color: white; font-size: 1.3rem;">Geospatial GIS Priority Zones &amp; Simulated Fleet Demo</h3>
+            <p style="color: var(--text-muted); font-size: 0.85rem;">Real SQLite complaint locations paired with clearly marked simulated demonstration vehicle paths (not live GPS trackers).</p>
           </div>
         </div>
 
-        <!-- Live Fleet Pill Strip -->
+        <!-- Simulated Demo Fleet Pill Strip -->
         <div class="fleet-badge-strip">
           <div class="fleet-pill">
-            <span>🚛</span> <strong>Truck AP-05-TX:</strong> <span style="color: #10b981;">Moving (24 km/h) • Ward 12</span>
-          </div>
-          <div class="fleet-pill">
-            <span>⚡</span> <strong>Lineman Van AP-05-EB:</strong> <span style="color: #38bdf8;">En Route • Feeder 4</span>
-          </div>
-          <div class="fleet-pill">
-            <span>🚜</span> <strong>Compactor AP-05-CT:</strong> <span style="color: #facc15;">Active • Market Dump</span>
+            <span>🧪</span> <strong>SIMULATED / DEMONSTRATION DATA:</strong> <span style="color: var(--text-secondary);">Sample fleet movement is for concept demonstration only — not live vehicle tracking.</span>
           </div>
         </div>
 
@@ -1595,12 +1585,9 @@
             <div class="rep-panel-header">
               <div>
                 <h3>Automated Daily Ward Reports &amp; PDF Archive</h3>
-                <p>Scheduled daily at 08:00 AM IST covering the prior 00:00:00–23:59:59 IST day plus current backlog. You can also trigger report generation for a selected IST date.</p>
+                <p>Generated automatically at 08:00 AM IST covering the prior 00:00:00–23:59:59 IST day plus current backlog for your assigned ward.</p>
               </div>
-              <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                <input type="date" id="corpGenReportDate" class="form-input" style="max-width: 155px;">
-                <button type="button" class="btn btn-sm btn-primary" onclick="window.triggerRepDailyReport('corp')">Generate &amp; Archive</button>
-              </div>
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.loadRepDailyReports('corp')">↻ Refresh Reports</button>
             </div>
             <div id="corpReportsList" class="rep-card-list"></div>
           </div>
@@ -3635,7 +3622,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v47.0.0') {
+            if (name !== 'clean-safe-india-v48.0.0') {
               caches.delete(name);
             }
           });
@@ -3645,7 +3632,7 @@
   </script>
 
   <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=47.0.0"></script>
-  <script src="js/representative.js?v=47.0.0"></script>
+  <script src="js/bundle.js?v=48.0.0"></script>
+  <script src="js/representative.js?v=48.0.0"></script>
 </body>
 </html>

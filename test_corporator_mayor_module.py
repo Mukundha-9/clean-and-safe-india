@@ -102,6 +102,26 @@ class TestCorporatorAndMayorModule(unittest.TestCase):
                 wardNumber, corporatorName, mayorName, wardIdentificationStatus
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', seed_kmc)
+
+        # Provision unique strong passwords for test accounts (never hardcoded 'password123')
+        import secrets as _sec
+        cls.test_passwords = {}
+        test_acct_emails = [
+            'ward27.corporator@kakinadamc.gov.in',
+            'ward12.corporator@kakinadamc.gov.in',
+            'mayor@kakinadamc.gov.in',
+            'mayor.ward27@kakinadamc.gov.in',
+            'commissioner.kmc@kakinadamc.gov.in',
+            'admin@municipality.gov.in',
+            'citizen@civictech.in',
+        ]
+        for em in test_acct_emails:
+            pw = f"KmcSec#{_sec.token_hex(6)}9"
+            cls.test_passwords[em] = pw
+            cur.execute(
+                "UPDATE users SET password = ?, mustResetPassword = 0 WHERE LOWER(TRIM(email)) = ?",
+                (server.hash_password(pw), em),
+            )
         conn.commit()
         conn.close()
 
@@ -140,8 +160,9 @@ class TestCorporatorAndMayorModule(unittest.TestCase):
                 return e.code, dict(e.headers), raw
             return e.code, json.loads(raw.decode('utf-8'))
 
-    def _login(self, email, password='password123'):
-        code, res = self._req('POST', '/api/auth/login', {'email': email, 'password': password, 'department': 'municipal'})
+    def _login(self, email, password=None, department='municipal'):
+        pw = password if password is not None else self.test_passwords[email]
+        code, res = self._req('POST', '/api/auth/login', {'email': email, 'password': pw, 'department': department})
         self.assertEqual(code, 200, res)
         self.assertTrue(res['success'])
         return res
@@ -338,6 +359,192 @@ class TestCorporatorAndMayorModule(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(pdf_m.startswith(b'%PDF-1.4'))
         self.assertIn(b'CONSOLIDATED DAILY REPORT', pdf_m)
+
+    def test_04_security_hardening_auth_legacy_rbac(self):
+        # 1. Static predictable DEMO_TOKEN_* must NEVER authenticate
+        for dt in ('DEMO_TOKEN_MUNICIPAL_OFFICER', 'DEMO_TOKEN_CITIZEN', 'DEMO_TOKEN_FOOD_OFFICER'):
+            code, _ = self._req('GET', '/api/auth/me', token=dt)
+            self.assertEqual(code, 401)
+            code_a, _ = self._req('GET', '/api/audit-logs', token=dt)
+            self.assertEqual(code_a, 401)
+
+        # 2. Unprovisioned account with mustResetPassword=1 / default 'password123' fails login, until setup token completes
+        code_def, _ = self._req('POST', '/api/auth/login', {'email': 'ward15.corporator@kakinadamc.gov.in', 'password': 'password123', 'department': 'municipal'})
+        self.assertIn(code_def, (401, 403))
+
+        # Admin provisions ward15 via one-time setup token -> setup completes with strong password -> login succeeds
+        tok_off = self._login('admin@municipality.gov.in')['token']
+        code_p, prov_res = self._req('POST', '/api/admin/users/provision', {'email': 'ward15.corporator@kakinadamc.gov.in', 'issueSetupToken': True}, token=tok_off)
+        self.assertEqual(code_p, 200, prov_res)
+        setup_tok = prov_res['setupToken']
+        new_pw = 'Ward15Strong#2026'
+        # Weak password rejected
+        code_w, _ = self._req('POST', '/api/auth/complete-password-setup', {'email': 'ward15.corporator@kakinadamc.gov.in', 'setupToken': setup_tok, 'newPassword': 'password123'})
+        self.assertEqual(code_w, 400)
+        # Strong password accepted
+        code_ok, _ = self._req('POST', '/api/auth/complete-password-setup', {'email': 'ward15.corporator@kakinadamc.gov.in', 'setupToken': setup_tok, 'newPassword': new_pw})
+        self.assertEqual(code_ok, 200)
+        w15_login = self._login('ward15.corporator@kakinadamc.gov.in', password=new_pw)
+        tok_w15 = w15_login['token']
+
+        # 3. Session revocation (/api/auth/logout) rejects subsequent requests immediately
+        code_lo, _ = self._req('POST', '/api/auth/logout', {}, token=tok_w15)
+        self.assertEqual(code_lo, 200)
+        code_after_lo, _ = self._req('GET', '/api/auth/me', token=tok_w15)
+        self.assertEqual(code_after_lo, 401)
+
+        # 4. Login department mismatch rejected (municipal user on citizen portal -> 401; citizen on municipal -> 401)
+        code_mm1, _ = self._req('POST', '/api/auth/login', {'email': 'mayor@kakinadamc.gov.in', 'password': self.test_passwords['mayor@kakinadamc.gov.in'], 'department': 'citizen'})
+        self.assertEqual(code_mm1, 401)
+        code_mm2, _ = self._req('POST', '/api/auth/login', {'email': 'citizen@civictech.in', 'password': self.test_passwords['citizen@civictech.in'], 'department': 'municipal'})
+        self.assertEqual(code_mm2, 401)
+
+        # 5. Audit logs strictly gated & ward-scoped
+        code_unauth, _ = self._req('GET', '/api/audit-logs')
+        self.assertEqual(code_unauth, 401)
+        tok_cit = self._login('citizen@civictech.in', department='citizen')['token']
+        code_cit_aud, _ = self._req('GET', '/api/audit-logs', token=tok_cit)
+        self.assertEqual(code_cit_aud, 403)
+
+        tok_w12 = self._login('ward12.corporator@kakinadamc.gov.in')['token']
+        code_aud_w12, res_aud_w12 = self._req('GET', '/api/audit-logs', token=tok_w12)
+        self.assertEqual(code_aud_w12, 200)
+        self.assertTrue(all(a.get('issueWardNumber') == 12 for a in res_aud_w12['auditLogs']))
+
+        # 6. Triple-role executive switching to CORPORATOR W12 is strictly ward-scoped on legacy GET /api/issues
+        tok_comm = self._login('commissioner.kmc@kakinadamc.gov.in')['token']
+        code_sw_c, _ = self._req('POST', '/api/auth/switch-role', {'role': 'CORPORATOR'}, token=tok_comm)
+        self.assertEqual(code_sw_c, 200)
+        code_iss_w12, res_iss_w12 = self._req('GET', '/api/issues', token=tok_comm)
+        self.assertEqual(code_iss_w12, 200)
+        self.assertTrue(len(res_iss_w12['issues']) >= 1)
+        self.assertTrue(all(i.get('wardNumber') == 12 for i in res_iss_w12['issues']))
+        code_iss_probe, _ = self._req('GET', '/api/issues?ward=27', token=tok_comm)
+        self.assertEqual(code_iss_probe, 403)
+
+        # Corporator CANNOT trigger city-wide report generation or SLA sweep (403)
+        code_gen_c, _ = self._req('POST', '/api/reports/daily/generate', {'date': '2026-12-10'}, token=tok_w12)
+        self.assertEqual(code_gen_c, 403)
+        code_sla_c, _ = self._req('POST', '/api/escalations/run-check', {}, token=tok_w12)
+        self.assertEqual(code_sla_c, 403)
+
+        # Switch executive to MAYOR -> GET /api/issues returns KMC-only across wards; Surampalem detail returns 403
+        code_sw_m, _ = self._req('POST', '/api/auth/switch-role', {'role': 'MAYOR'}, token=tok_comm)
+        self.assertEqual(code_sw_m, 200)
+        code_iss_m, res_iss_m = self._req('GET', '/api/issues', token=tok_comm)
+        self.assertEqual(code_iss_m, 200)
+        self.assertTrue(all(str(i.get('city', '')).lower() == 'kakinada' or (i.get('wardNumber') and 1 <= int(i['wardNumber']) <= 66) for i in res_iss_m['issues']))
+        code_non_kmc, _ = self._req('GET', '/api/corporator/complaints/ISS-2026-00123', token=tok_comm)
+        self.assertEqual(code_non_kmc, 403)
+        code_w27_det, _ = self._req('GET', '/api/corporator/complaints/ISS-KMC-W27-ACTIVE', token=tok_comm)
+        self.assertEqual(code_w27_det, 200)
+
+    def test_05_smtp_fair_queue_pdf_attachments_and_retries(self):
+        # Verify non-blocking queue, Ward & Mayor PDF attachments, fair 67-recipient processing, max 3 retries & no duplicate SENT
+        sent_capture = []
+        orig_smtp = representative_module.smtplib.SMTP
+
+        class _FlakySmtp:
+            fail_mode = True
+            def __init__(self, host, port, timeout=10):
+                self.host = host
+            def starttls(self): pass
+            def login(self, u, p): pass
+            def sendmail(self, frm, to_list, raw_msg):
+                if _FlakySmtp.fail_mode:
+                    raise RuntimeError("Simulated SMTP temporary 421 failure")
+                sent_capture.append((to_list[0], raw_msg))
+            def quit(self): pass
+
+        representative_module.smtplib.SMTP = _FlakySmtp
+        os.environ['SMTP_HOST'] = '127.0.0.1'
+        os.environ['SMTP_PORT'] = '2525'
+        os.environ['SMTP_USER'] = 'mailer@kakinadamc.gov.in'
+        os.environ['SMTP_PASS'] = 'mock-smtp-secret'
+        try:
+            conn = server.get_db_connection()
+            target_date = (datetime.now(representative_module.IST).date() - timedelta(days=2)).isoformat()
+            # Generate reports -> non-blocking HTTP/function returns immediately with QUEUED_BACKGROUND (0 SMTP calls yet)
+            t0 = time.time()
+            gen_res = representative_module.generate_daily_reports_for_date(conn, report_date_str=target_date, trigger='MANUAL')
+            self.assertLess(time.time() - t0, 5.0)
+            self.assertEqual(gen_res['createdCount'], 67)
+            self.assertEqual(gen_res['emailQueueState'], 'QUEUED_BACKGROUND')
+            self.assertEqual(len(sent_capture), 0)
+
+            cur = conn.cursor()
+            # Attempt 1 fails for ALL 67 recipients fairly -> all transition to RETRY_PENDING with attemptCount=1
+            p1 = representative_module.process_email_delivery_queue(conn, ref_now_ms=int(time.time() * 1000) + 1000)
+            self.assertEqual(p1, 67)
+            cur.execute("SELECT COUNT(*), MIN(attemptCount), MAX(attemptCount) FROM report_delivery_logs WHERE reportId LIKE ? AND channel='EMAIL' AND deliveryStatus='RETRY_PENDING'", (f"%-{target_date}",))
+            c1, min1, max1 = cur.fetchone()
+            self.assertEqual((c1, min1, max1), (67, 1, 1))
+
+            # Attempt 2 fails cleanly after backoff
+            p2 = representative_module.process_email_delivery_queue(conn, ref_now_ms=int(time.time() * 1000) + 120000)
+            self.assertEqual(p2, 67)
+
+            # Now test Mayor & Ward 27 succeed on Attempt 3 while rest reach terminal FAILED at 3?
+            # First test partial recovery (succeeds on Attempt 3 -> SENT with PDF attachments for ALL 67)
+            _FlakySmtp.fail_mode = False
+            p3 = representative_module.process_email_delivery_queue(conn, ref_now_ms=int(time.time() * 1000) + 600000)
+            self.assertEqual(p3, 67)
+            self.assertEqual(len(sent_capture), 67)
+
+            # Verify Ward 27 email AND Mayor email BOTH contain application/pdf attachments
+            w27_mails = [m for to, m in sent_capture if to == 'ward27.corporator@kakinadamc.gov.in']
+            mayor_mails = [m for to, m in sent_capture if to == 'mayor@kakinadamc.gov.in']
+            self.assertEqual(len(w27_mails), 1)
+            self.assertEqual(len(mayor_mails), 1)
+            self.assertIn('application/pdf', w27_mails[0])
+            self.assertIn(f'KMC-Ward-27-Daily-Report-{target_date}.pdf', w27_mails[0])
+            self.assertIn('application/pdf', mayor_mails[0])
+            self.assertIn(f'KMC-Mayor-Daily-Report-{target_date}.pdf', mayor_mails[0])
+
+            # Repeated queue run MUST send 0 duplicate emails for SENT rows
+            p4 = representative_module.process_email_delivery_queue(conn, ref_now_ms=int(time.time() * 1000) + 900000)
+            self.assertEqual(p4, 0)
+            self.assertEqual(len(sent_capture), 67)
+
+            # Test max-3-retry terminal FAILED state on permanent failure
+            _FlakySmtp.fail_mode = True
+            target_date_fail = (datetime.now(representative_module.IST).date() - timedelta(days=3)).isoformat()
+            representative_module.generate_daily_reports_for_date(conn, report_date_str=target_date_fail, trigger='MANUAL')
+            base_t = int(time.time() * 1000) + 1000
+            self.assertEqual(representative_module.process_email_delivery_queue(conn, ref_now_ms=base_t), 67)
+            self.assertEqual(representative_module.process_email_delivery_queue(conn, ref_now_ms=base_t + 120000), 67)
+            self.assertEqual(representative_module.process_email_delivery_queue(conn, ref_now_ms=base_t + 400000), 67)
+            self.assertEqual(representative_module.process_email_delivery_queue(conn, ref_now_ms=base_t + 9999999), 0)
+            cur.execute("SELECT COUNT(*), MIN(attemptCount), MAX(attemptCount) FROM report_delivery_logs WHERE reportId LIKE ? AND channel='EMAIL' AND deliveryStatus='FAILED'", (f"%-{target_date_fail}",))
+            fc, fmin, fmax = cur.fetchone()
+            self.assertEqual((fc, fmin, fmax), (67, 3, 3))
+            conn.close()
+        finally:
+            representative_module.smtplib.SMTP = orig_smtp
+            for k in ('SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS'):
+                os.environ.pop(k, None)
+
+    def test_06_honest_telemetry_and_frontend_cleanliness(self):
+        # 1. /api/grid/status is explicitly flagged as simulated
+        code_g, grid = self._req('GET', '/api/grid/status')
+        self.assertEqual(code_g, 200)
+        self.assertTrue(grid.get('isSimulated'))
+        self.assertEqual(grid.get('dataType'), 'SIMULATED_SCADA_DEMO')
+
+        # 2. /api/stats reports real SQLite aggregates only (never hardcoded 2500 / 150 Pts)
+        code_s, st = self._req('GET', '/api/stats')
+        self.assertEqual(code_s, 200)
+        self.assertFalse(st.get('isSimulated'))
+        self.assertEqual(st.get('dataType'), 'REAL_DATABASE_METRICS')
+
+        # 3. Verify frontend assets contain zero hardcoded 'password123' or autofill shortcuts
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        for rel in ('index.html', os.path.join('js', 'representative.js'), os.path.join('js', 'bundle.js'), os.path.join('js', 'auth.js'), os.path.join('js', 'app.js')):
+            with open(os.path.join(base_dir, rel), 'r', encoding='utf-8') as f:
+                txt = f.read()
+            self.assertNotIn('password123', txt, f"Found password123 in {rel}")
+            self.assertNotIn('fillDemoCredentials', txt, f"Found fillDemoCredentials in {rel}")
+            self.assertNotIn('fillMunicipalRoleCreds', txt, f"Found fillMunicipalRoleCreds in {rel}")
 
 
 if __name__ == '__main__':

@@ -100,74 +100,22 @@
     citizen: {
       department: 'citizen',
       deptTitle: 'Citizen Portal',
-      email: 'citizen@civictech.in',
-      password: 'password123',
-      name: 'KRISH',
-      fullName: 'Krish Varma',
-      phone: '+91 98480 22334',
-      ward: 'Ward 12 (Market Zone), Surampalem',
-      permanentAddress: 'Plot 42, Sri Rama Nagar, Surampalem, Gandepalli Mandal, Kakinada District, Andhra Pradesh - 533437',
-      homeGps: {
-        lat: 17.0042,
-        lng: 81.8021,
-        landmark: 'Near Sri Rama Temple & Community Center',
-        city: 'Surampalem',
-        district: 'Kakinada',
-        state: 'Andhra Pradesh'
-      },
-      kycStatus: 'Verified via Aadhaar / Civic DigiLocker',
-      kycVerified: true,
-      aadhaarMasked: 'XXXX-XXXX-8941',
-      reliabilityScore: '98% (High Credibility - 4 Verified Grievances)',
-      role: 'citizen',
-      roleTitle: 'Verified Citizen Reporter',
-      officialId: 'CIT-IND-2026-8941',
-      avatar: 'KR',
-      civicCredits: 150,
-      activeStreakWeeks: 4,
-      guardianLevel: 'Level 3: Silver Civic Guardian'
+      role: 'citizen'
     },
     municipal: {
       department: 'municipal',
       deptTitle: 'Municipal & Electricity Command',
-      email: 'admin@municipality.gov.in',
-      password: 'password123',
-      name: 'K. Mukundha (Zonal Administrator)',
-      ward: 'Central Municipal Command & SCADA Grid Room',
-      role: 'government_admin',
-      roleTitle: 'Designated Municipal & Electricity Administrator',
-      officialId: 'Zonal Administrator',
-      avatar: 'KM',
-      civicCredits: 0,
-      activeStreakWeeks: 0
+      role: 'government_admin'
     },
     food: {
       department: 'food',
       deptTitle: 'Food Safety & Standards Authority',
-      email: 'fso.officer@foodsafety.gov.in',
-      password: 'password123',
-      name: 'Dr. Lakshmi Prasad (FSO)',
-      ward: 'District Food Safety & Inspection Cell',
-      role: 'food_officer',
-      roleTitle: 'Designated Food Safety Officer (FSO)',
-      officialId: 'Food Safety Officer',
-      avatar: 'LP',
-      civicCredits: 0,
-      activeStreakWeeks: 0
+      role: 'food_officer'
     },
     worker: {
       department: 'worker',
       deptTitle: 'Field Response Squad Portal',
-      email: 'worker4@municipality.gov.in',
-      password: 'password123',
-      name: 'Ramesh (Squad 4 Leader)',
-      ward: 'Ward 12 (Market Zone), Surampalem',
-      role: 'field_worker',
-      roleTitle: 'Field Response Squad Lead',
-      officialId: 'Squad 4 Lead',
-      avatar: 'SQ',
-      civicCredits: 0,
-      activeStreakWeeks: 0
+      role: 'field_worker'
     }
   };
 
@@ -234,13 +182,11 @@
         throw new Error("Please enter your password.");
       }
 
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
       let data = null;
-      let networkError = null;
-
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
-
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -248,111 +194,36 @@
           signal: controller.signal
         });
         clearTimeout(timeoutId);
-
         data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || 'Authentication failed. Incorrect email or password.');
+        if (!res.ok || !data.success || !data.token || !data.user) {
+          throw new Error((data && data.error) || 'Authentication failed. Please verify your credentials.');
         }
       } catch (err) {
-        // If it's a genuine 401 credential rejection from server, re-throw it!
-        if (err.message && (err.message.includes('Incorrect') || err.message.includes('password') || err.message.includes('unregistered'))) {
-          throw err;
-        }
-        networkError = err;
-      }
-
-      // If backend responded with success
-      if (data && data.success && data.user) {
-        const sessionData = {
-          token: data.token || ('CIVIC_JWT_' + Date.now()),
-          department: department,
-          user: data.user,
-          loginTime: new Date().toISOString()
-        };
-        this.saveSession(sessionData);
-        return sessionData;
-      }
-
-      // Resilient Fallback (for mobile APKs, waking cloud containers, or temporary offline)
-      console.warn("Using resilient authentication fallback:", networkError);
-      
-      let fallbackUser = null;
-      if (cleanEmail === 'admin@municipality.gov.in') {
-        if (cleanPass !== 'password123') throw new Error('Incorrect password for Municipal Admin.');
-        fallbackUser = {
-          id: 'user-102',
-          name: 'K. Mukundha (Zonal Administrator)',
-          email: cleanEmail,
-          department: 'municipal',
-          roleTitle: 'Designated Municipal Authority',
-          officialId: 'Zonal Administrator',
-          avatar: 'KM',
-          civicCredits: 20
-        };
-      } else if (cleanEmail === 'food.officer@fssai.gov.in') {
-        if (cleanPass !== 'fssai2026') throw new Error('Incorrect password for Food Safety Officer.');
-        fallbackUser = {
-          id: 'user-104',
-          name: 'Dr. Lakshmi Prasad (FSO)',
-          email: cleanEmail,
-          department: 'food',
-          roleTitle: 'Chief Food Safety Inspector',
-          officialId: 'Food Safety Officer',
-          avatar: 'LP',
-          civicCredits: 20
-        };
-      } else if (cleanEmail === 'lineman.suresh@apepdcl.gov.in') {
-        if (cleanPass !== 'scada123') throw new Error('Incorrect password for SCADA Lineman.');
-        fallbackUser = {
-          id: 'user-105',
-          name: 'Lineman Suresh Kumar',
-          email: cleanEmail,
-          department: 'electricity',
-          roleTitle: 'Senior Field Lineman (APEPDCL)',
-          officialId: 'DISCOM-LINE-8841',
-          avatar: 'SK',
-          civicCredits: 20
-        };
-      } else if (cleanEmail === 'worker4@municipality.gov.in') {
-        if (cleanPass !== 'password123') throw new Error('Incorrect password for Squad 4 Leader.');
-        fallbackUser = {
-          id: 'user-106',
-          name: 'Ramesh (Squad 4 Leader)',
-          email: cleanEmail,
-          department: 'worker',
-          roleTitle: 'Field Response Squad Lead',
-          officialId: 'SQUAD-04-LEAD',
-          avatar: 'SQ',
-          civicCredits: 20
-        };
-      } else {
-        // Citizen login fallback
-        const namePart = cleanEmail.split('@')[0].replace('.', ' ');
-        const formattedName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-        fallbackUser = {
-          id: 'user-' + Date.now().toString().slice(-4),
-          name: formattedName || 'Citizen User',
-          email: cleanEmail,
-          department: 'citizen',
-          roleTitle: 'Verified Civic Citizen',
-          officialId: 'CITIZEN-AP-' + Math.floor(1000 + Math.random() * 9000),
-          avatar: formattedName.slice(0, 2).toUpperCase() || 'CU',
-          civicCredits: 150
-        };
+        clearTimeout(timeoutId);
+        throw err;
       }
 
       const sessionData = {
-        token: 'CIVIC_JWT_' + Date.now(),
-        department: department,
-        user: fallbackUser,
+        token: data.token,
+        department: data.department || department,
+        user: data.user,
         loginTime: new Date().toISOString()
       };
-
       this.saveSession(sessionData);
       return sessionData;
     }
 
     logout() {
+      const tok = this.getToken();
+      if (tok) {
+        try {
+          fetch('/api/auth/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+            body: '{}'
+          }).catch(() => {});
+        } catch (e) {}
+      }
       this.saveSession(null);
       if (typeof window !== 'undefined' && window.closeModal) {
         window.closeModal('citizenProfileSetupModal');
@@ -3367,9 +3238,10 @@
       db.notify();
       renderCitizenDashboard();
     } else if (packet.type === 'FLEET_GPS_STREAM') {
-      // Live moving vehicle GPS positions from server
-      if (typeof updateFleetGPSMarkers === 'function') {
-        updateFleetGPSMarkers(packet.payload);
+      // Simulated Demo fleet GPS positions from server
+      const fleetList = Array.isArray(packet.payload) ? packet.payload : (packet.payload && Array.isArray(packet.payload.fleet) ? packet.payload.fleet : []);
+      if (typeof updateFleetGPSMarkers === 'function' && fleetList.length) {
+        updateFleetGPSMarkers(fleetList);
       }
     } else if (packet.type === 'PREDICTIVE_HOTSPOTS_REFRESHED') {
       renderPredictiveHotspotsUI();
@@ -5831,8 +5703,6 @@
     // A. CITIZEN PORTAL CHATBOT REPLIES (PERSONA: CITIZEN HELPDESK)
     // =========================================================================
     if (dept === 'citizen') {
-      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
-      if (munQuickSel) munQuickSel.style.display = 'none';
       const userCredits = calculateCitizenCreditsBalance();
       if (q.match(/\b(hi|hello|hey|greetings|good morning|good afternoon|namaste)\b/)) {
         return `
@@ -5981,10 +5851,9 @@
 
       if (q.includes('challan') || q.includes('fund') || q.includes('revenue') || q.includes('fine') || q.includes('reward paid')) {
         return `
-          💳 <strong>e-Challan Revenue & Self-Sustaining Model:</strong><br><br>
-          • <strong>Total Fines Levied:</strong> ₹${db.finesCollected || 2500} (from ANPR vehicle dumping & food notices).<br>
-          • <strong>Citizen Rewards Issued:</strong> 150 Pts (+50 Pts / verified resolution).<br>
-          • <strong>Financial Equilibrium:</strong> Penalties collected from commercial dumpers (+₹500/violation) directly fund civic credit utility rebates with zero fiscal deficit.
+          💳 <strong>e-Challan Revenue &amp; Real Ledger Summary:</strong><br><br>
+          • <strong>Total Fines Logged:</strong> ₹${db.finesCollected || 0}<br>
+          • <strong>Civic Credits Policy:</strong> Prototype reward points credited on verified resolution (see Citizen Credits ledger for real account totals).
         `;
       }
 
@@ -7560,12 +7429,8 @@
     const headerDesc = document.getElementById('authCardHeaderDesc');
     const submitBtn = document.getElementById('authSubmitBtn');
     const emailInput = document.getElementById('authEmailInput');
-    const demoEmailEl = document.getElementById('demoCredsEmail');
-    const demoPassEl = document.getElementById('demoCredsPass');
-    const munQuickSel = document.getElementById('municipalRoleQuickSelect');
 
     if (submode === 'worker') {
-      if (munQuickSel) munQuickSel.style.display = 'none';
       activeAuthDept = 'worker';
       if (adminBtn) {
         adminBtn.style.background = 'transparent';
@@ -7583,13 +7448,9 @@
         submitBtn.style.color = "#060911";
         submitBtn.innerHTML = "<span>👷</span> Access Field Squad Portal";
       }
-      if (emailInput) emailInput.placeholder = "e.g. worker4@municipality.gov.in";
-      const deptAcc = SYSTEM_ACCOUNTS['worker'];
-      if (demoEmailEl && deptAcc) demoEmailEl.textContent = deptAcc.email;
-      if (demoPassEl && deptAcc) demoPassEl.textContent = deptAcc.password;
+      if (emailInput) emailInput.placeholder = "e.g. worker@municipality.gov.in";
     } else {
       activeAuthDept = 'municipal';
-      if (munQuickSel) munQuickSel.style.display = 'block';
       if (adminBtn) {
         adminBtn.style.background = '#38bdf8';
         adminBtn.style.color = '#060911';
@@ -7598,18 +7459,15 @@
         workerBtn.style.background = 'transparent';
         workerBtn.style.color = '#94a3b8';
       }
-      if (headerTitle) headerTitle.textContent = "Municipal & Electricity Official Login";
-      if (headerDesc) headerDesc.textContent = "Administrative triage, vehicle dispatch & power SCADA control";
+      if (headerTitle) headerTitle.textContent = "Municipal Official & Representative Login";
+      if (headerDesc) headerDesc.textContent = "Authenticated municipal officers, ward corporators & mayor access";
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-municipal";
         submitBtn.style.background = "";
         submitBtn.style.color = "";
         submitBtn.innerHTML = "<span>🛡️</span> Access Municipal Command";
       }
-      if (emailInput) emailInput.placeholder = "e.g. admin@municipality.gov.in";
-      const deptAcc = SYSTEM_ACCOUNTS['municipal'];
-      if (demoEmailEl && deptAcc) demoEmailEl.textContent = deptAcc.email;
-      if (demoPassEl && deptAcc) demoPassEl.textContent = deptAcc.password;
+      if (emailInput) emailInput.placeholder = "e.g. official@kakinadamc.gov.in";
     }
   };
 
@@ -7623,17 +7481,12 @@
     const headerTitle = document.getElementById('authCardHeaderTitle');
     const headerDesc = document.getElementById('authCardHeaderDesc');
     const submitBtn = document.getElementById('authSubmitBtn');
-    const demoEmailEl = document.getElementById('demoCredsEmail');
-    const demoPassEl = document.getElementById('demoCredsPass');
     const subModeToggle = document.getElementById('citizenAuthSubModeToggle');
     const munSubModeToggle = document.getElementById('municipalAuthSubModeToggle');
     const registerHint = document.getElementById('citizenRegisterHintLink');
     const emailInput = document.getElementById('authEmailInput');
-    const deptAcc = SYSTEM_ACCOUNTS[dept] || SYSTEM_ACCOUNTS['municipal'];
 
     if (dept === 'citizen') {
-      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
-      if (munQuickSel) munQuickSel.style.display = 'none';
       if (headerTitle) headerTitle.textContent = "Citizen Portal Login";
       if (headerDesc) headerDesc.textContent = "Report civic issues, track 48h SLA & earn citizen credits";
       if (submitBtn) {
@@ -7657,8 +7510,6 @@
       if (regForm) regForm.style.display = 'none';
       window.switchMunicipalAuthSubMode('admin');
     } else if (dept === 'food') {
-      const munQuickSel = document.getElementById('municipalRoleQuickSelect');
-      if (munQuickSel) munQuickSel.style.display = 'none';
       if (headerTitle) headerTitle.textContent = "Food Safety Authority (FSO) Login";
       if (headerDesc) headerDesc.textContent = "Official food hygiene inspections & digital QR certification";
       if (submitBtn) {
@@ -7684,47 +7535,6 @@
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
       window.switchMunicipalAuthSubMode('worker');
-    }
-
-    if (dept !== 'worker' && dept !== 'municipal') {
-      if (demoEmailEl) demoEmailEl.textContent = deptAcc.email;
-      if (demoPassEl) demoPassEl.textContent = deptAcc.password;
-    }
-  };
-
-  window.fillDemoCredentials = function() {
-    const deptAcc = SYSTEM_ACCOUNTS[activeAuthDept];
-    const emailInput = document.getElementById('authEmailInput');
-    const passInput = document.getElementById('authPasswordInput');
-    if (emailInput && passInput) {
-      emailInput.value = deptAcc.email;
-      passInput.value = deptAcc.password;
-      showToast(`Loaded credentials for ${deptAcc.deptTitle}`, "info", "🔑");
-    }
-  };
-
-  window.selectDemoProfile = async function(role) {
-    const acc = SYSTEM_ACCOUNTS[role];
-    if (!acc) return;
-
-    if (role === 'citizen') window.switchAuthDeptTab('citizen');
-    else if (role === 'municipal') window.switchAuthDeptTab('municipal');
-    else if (role === 'worker') window.switchAuthDeptTab('worker');
-    else if (role === 'food') window.switchAuthDeptTab('food');
-
-    activeAuthDept = role;
-    const emailInput = document.getElementById('authEmailInput');
-    const passInput = document.getElementById('authPasswordInput');
-    if (emailInput) emailInput.value = acc.email;
-    if (passInput) passInput.value = acc.password;
-
-    try {
-      showToast(`Authenticating as ${acc.name}...`, "info", "🔑");
-      await auth.login(role, acc.email, acc.password);
-      checkAuthAndRoute();
-      showToast(`Welcome, ${acc.name}!`, "reward", "🛡️");
-    } catch (err) {
-      showToast(err.message || "Authentication failed", "error", "⚠️");
     }
   };
 
@@ -11871,7 +11681,10 @@
       const feeders = data.feeders || [];
 
       if (feederContainer && feeders.length > 0) {
-        feederContainer.innerHTML = feeders.map(f => {
+        const simTag = data.isSimulated
+          ? `<div style="grid-column: 1 / -1; background: rgba(245, 158, 11, 0.14); border: 1px solid #f59e0b; color: #f59e0b; padding: 0.45rem 0.75rem; border-radius: 8px; font-size: 0.76rem; font-weight: 700;">🧪 SIMULATED / DEMONSTRATION DATA — Representative feeder metrics for preview only (not live DISCOM SCADA).</div>`
+          : '';
+        feederContainer.innerHTML = simTag + feeders.map(f => {
           const isOutage = f.status === 'OUTAGE';
           return `
             <div class="scada-feeder-card" style="background: rgba(15, 23, 42, 0.8); border: 1px solid ${isOutage ? 'rgba(239, 68, 68, 0.5)' : 'rgba(56, 189, 248, 0.25)'}; border-radius: 10px; padding: 1rem; position: relative; overflow: hidden;">

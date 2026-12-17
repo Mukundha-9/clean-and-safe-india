@@ -51,14 +51,49 @@
     }
   }
 
-  window.fillMunicipalRoleCreds = function(email) {
-    const emailInput = document.getElementById('authEmailInput');
-    const passInput = document.getElementById('authPasswordInput');
-    if (emailInput) emailInput.value = email;
-    if (passInput) passInput.value = 'password123';
-    if (typeof window.showToast === 'function') {
-      window.showToast(`Loaded Municipal credentials for ${email}`, 'info', '🔑');
+  window.togglePasswordSetupPanel = function() {
+    const panel = document.getElementById('passwordSetupPanel');
+    if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  };
+
+  window.requestPasswordSetupOtp = async function() {
+    const email = (document.getElementById('pwSetupEmail')?.value || '').trim();
+    if (!email) {
+      if (typeof window.showToast === 'function') window.showToast('Enter your registered email first.', 'warning', '✉️');
+      return;
     }
+    try {
+      const resp = await fetch('/api/auth/request-password-setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await resp.json();
+      if (typeof window.showToast === 'function') {
+        window.showToast(data.message || data.error || 'Setup request processed.', data.success ? 'info' : 'error', '🔐');
+      }
+    } catch (e) {}
+  };
+
+  window.submitPasswordSetup = async function() {
+    const email = (document.getElementById('pwSetupEmail')?.value || '').trim();
+    const setupToken = (document.getElementById('pwSetupToken')?.value || '').trim();
+    const newPassword = (document.getElementById('pwSetupNewPass')?.value || '').trim();
+    try {
+      const resp = await fetch('/api/auth/complete-password-setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, setupToken, newPassword })
+      });
+      const data = await resp.json();
+      if (typeof window.showToast === 'function') {
+        window.showToast(data.message || data.error || 'Unable to set password.', data.success ? 'reward' : 'error', data.success ? '✅' : '⚠️');
+      }
+      if (data.success) {
+        const panel = document.getElementById('passwordSetupPanel');
+        if (panel) panel.style.display = 'none';
+      }
+    } catch (e) {}
   };
 
   function renderRoleSwitcher(activeRole, authorizedRoles, assignedWard) {
@@ -624,7 +659,13 @@
         const m = (r.summary && r.summary.metrics) || {};
         const mailDel = (r.deliveries || []).find(d => d.channel === 'EMAIL');
         const mailTxt = mailDel
-          ? (mailDel.deliveryStatus === 'SENT' ? '✅ Email Sent' : (mailDel.deliveryStatus === 'SKIPPED_NOT_CONFIGURED' ? '⚙️ Email Requires SMTP Config' : `⚠️ Email ${mailDel.deliveryStatus}: ${mailDel.failureReason || ''}`))
+          ? (mailDel.deliveryStatus === 'SENT'
+              ? '✅ Email Sent'
+              : (mailDel.deliveryStatus === 'SKIPPED_NOT_CONFIGURED'
+                  ? '⚙️ Email Requires SMTP Config'
+                  : (mailDel.deliveryStatus === 'RETRY_PENDING'
+                      ? '⏳ Queued / Retry Pending'
+                      : `⚠️ Email ${mailDel.deliveryStatus}: ${mailDel.failureReason || ''}`)))
           : 'In-App Archived';
         return `
           <div class="rep-item-card">
