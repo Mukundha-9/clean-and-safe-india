@@ -68,12 +68,12 @@ def run_tests():
         "unauth_worker": f"tpd_wrk99_{secrets.token_hex(12)}",
     }
     ephemeral_rows = [
-        (tokens["municipal_officer"], "user-102", "admin@municipality.gov.in", "municipal", "Designated Municipal & Electricity Administrator", "K. Mukundha (Zonal Administrator)", "Zonal Administrator", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, "MUNICIPAL_OFFICER"),
+        (tokens["municipal_officer"], "user-102", "admin@municipality.gov.in", "municipal", "Designated Municipal & Electricity Administrator", "K. Mukundha (Zonal Administrator)", "Zonal Administrator", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_t, exp_t, "MUNICIPAL_OFFICER"),
         (tokens["delhi_officer"], "user-delhi-01", "delhi.officer@mcd.gov.in", "municipal", "Zonal Officer (Delhi MCD)", "Rajesh Sharma (MCD Zonal Head)", "GOV-MCD-DEL-01", "Delhi NCR", "New Delhi", "Ward 5 (Central)", now_t, exp_t, "MUNICIPAL_OFFICER"),
-        (tokens["food_officer"], "user-103", "fso.officer@foodsafety.gov.in", "food", "Designated Food Safety Officer (FSO)", "Dr. Lakshmi Prasad (FSO)", "Food Safety Officer", "Andhra Pradesh", "Surampalem", "ALL", now_t, exp_t, None),
-        (tokens["worker_4"], "user-104", "worker4@municipality.gov.in", "worker", "Field Response Squad Lead", "Ramesh (Squad 4 Leader)", "Squad 4 Lead", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, None),
-        (tokens["citizen"], "user-101", "citizen@civictech.in", "citizen", "Verified Citizen Reporter", "KRISH", "CIT-IND-2026-8941", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_t, exp_t, None),
-        (tokens["unauth_worker"], "user-999", "worker99@munc.in", "worker", "Outpost Lead", "Squad 99 Worker", "WRK-SAN-99", "Andhra Pradesh", "Surampalem", "Ward 99", now_t, exp_t, None),
+        (tokens["food_officer"], "user-103", "fso.officer@foodsafety.gov.in", "food", "Designated Food Safety Officer (FSO)", "Dr. Lakshmi Prasad (FSO)", "Food Safety Officer", "Andhra Pradesh", "Kakinada", "ALL", now_t, exp_t, None),
+        (tokens["worker_4"], "user-104", "worker4@municipality.gov.in", "worker", "Field Response Squad Lead", "Ramesh (Squad 4 Leader)", "Squad 4 Lead", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_t, exp_t, None),
+        (tokens["citizen"], "user-101", "citizen@civictech.in", "citizen", "Verified Citizen Reporter", "KRISH", "CIT-IND-2026-8941", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_t, exp_t, None),
+        (tokens["unauth_worker"], "user-999", "worker99@munc.in", "worker", "Outpost Lead", "Squad 99 Worker", "WRK-SAN-99", "Andhra Pradesh", "Kakinada", "Ward 99", now_t, exp_t, None),
     ]
     cur_tok.executemany(
         "INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt, activeRole) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -103,14 +103,14 @@ def run_tests():
         "description": "Commercial waste container overflowing near vegetable stalls.",
         "department": "sanitation",
         "category": "garbage",
-        "location": "Market Junction Main Road, Surampalem",
+        "location": "Market Junction Main Road, Kakinada",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "severity": "high",
         "imageBefore": "assets/civic/garbage_overflow.jpg",
-        "lat": 17.0010,
-        "lng": 81.8045,
+        "lat": 16.9600,
+        "lng": 82.2400,
         "reportedBy": "KRISH",
         "reportedById": f"test-user-{test_ts}",
         "reportedPhone": "+91 98480 12345"
@@ -129,7 +129,7 @@ def run_tests():
         "workerId": "WRK-SAN-04",
         "supervisorNotes": "Deploy heavy truck and sanitize surrounding perimeter.",
         "operationalState": "Andhra Pradesh",
-        "operationalCity": "Surampalem",
+        "operationalCity": "Kakinada",
         "operationalWard": "Ward 12 (Market Zone)"
     }
     status, res = http_request("POST", "/api/issues/assign", assign_payload, token=tokens["municipal_officer"])
@@ -221,7 +221,7 @@ def run_tests():
     # TEST 7: Cross-jurisdiction officer verification returns HTTP 403
     print("\n--- [Test 7/14] Cross-Jurisdiction Verification Blocked ---")
     status_delhi_res, res_delhi_res = http_request("POST", f"/api/issues/{issue_id}/resolve", {
-        "notes": "Delhi MCD Officer attempting to verify Surampalem AP grievance."
+        "notes": "Delhi MCD Officer attempting to verify Kakinada AP grievance."
     }, token=tokens["delhi_officer"])
 
     if status_delhi_res == 403:

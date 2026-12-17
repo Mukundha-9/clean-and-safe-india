@@ -133,8 +133,8 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
         conn = server.get_db_connection()
         conn.execute("DELETE FROM citizen_quotas")
         conn.execute('''
-            INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
-            VALUES ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'available', 17.0030, 81.8010, 31, NULL, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)"]')
+            INSERT OR REPLACE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
+            VALUES ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'available', 16.9630, 82.2380, 31, NULL, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Sarpavaram Junction)"]')
         ''')
         conn.commit()
 
@@ -388,17 +388,18 @@ class TestKakinadaWardsAndGIS(unittest.TestCase):
         qconn.commit()
         qconn.close()
 
-        # 7c. Existing Surampalem workflow preserved end-to-end (Submit -> Assign -> Resolve -> Verify)
+        # 7c. Existing Kakinada complaint lifecycle workflow preserved end-to-end (Submit -> Assign -> Resolve -> Verify)
         c_sur, r_sur = self._post('/api/issues', {
             'title': 'Garbage pile at Ward 12 Market',
             'description': 'Overflowing bins near Market Gate',
             'state': 'Andhra Pradesh',
-            'city': 'Surampalem',
+            'city': 'Kakinada',
             'ward': 'Ward 12 (Market Zone)',
-            'street': 'Gandhi Statue Main Road',
+            'wardNumber': 12,
+            'street': 'Main Road Junction',
             'department': 'sanitation',
-            'lat': 17.0010,
-            'lng': 81.8045
+            'lat': 16.9600,
+            'lng': 82.2400
         }, headers={'Authorization': f'Bearer {self.tok_citizen}'})
         self.assertEqual(c_sur, 200)
         sur_id = r_sur['issue']['id']

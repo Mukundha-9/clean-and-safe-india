@@ -431,19 +431,22 @@ class TestLiveServerIntegration(unittest.TestCase):
             'category': 'garbage_overflow',
             'severity': 'bulk',
             'state': 'Andhra Pradesh',
-            'city': 'Surampalem',
+            'city': 'Kakinada',
             'ward': 'Ward 12 (Market Zone)',
             'reportedBy': 'KRISH',
             'reportedById': f'user-test-{ts}'
         })
         self.assertEqual(code, 200)
         self.assertTrue(res['success'])
+        created_id = (res.get('issue') or {}).get('id')
+        self.assertIsNotNone(created_id)
+        self.assertNotEqual(created_id, issue_id)
 
-        # Verify database record
+        # Verify database record using server-generated ID
         import server
         conn = server.get_db_connection()
         cur = conn.cursor()
-        cur.execute("SELECT id, department, category, slaDeadline, evidenceHash FROM issues WHERE id = ?", (issue_id,))
+        cur.execute("SELECT id, department, category, slaDeadline, evidenceHash FROM issues WHERE id = ?", (created_id,))
         row = cur.fetchone()
         conn.close()
 
@@ -462,7 +465,7 @@ class TestLiveServerIntegration(unittest.TestCase):
 
         cur.execute("""
             INSERT OR REPLACE INTO sessions (token, userId, email, department, roleTitle, name, officialId, jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt)
-            VALUES (?, 'user-104', 'worker4@municipality.gov.in', 'worker', 'Field Response Squad Lead', 'Ramesh', 'Squad 4 Lead', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', ?, ?)
+            VALUES (?, 'user-104', 'worker4@municipality.gov.in', 'worker', 'Field Response Squad Lead', 'Ramesh', 'Squad 4 Lead', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', ?, ?)
         """, (token, int(time.time()*1000), int(time.time()*1000) + 3600000))
         conn.commit()
         conn.close()

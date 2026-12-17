@@ -8,25 +8,74 @@
 (function() {
   'use strict';
 
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/`/g, '&#96;');
+  }
+
+  function safeImgUrl(u, fallback = 'assets/civic/garbage_pile.jpg') {
+    const s = String(u == null ? '' : u).trim();
+    if (!s) return fallback;
+    if (/^(https?:\/\/[A-Za-z0-9._:/?#@!$&'()*+,;=%-]+|\/?assets\/[A-Za-z0-9._/-]+|data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(s)) {
+      return s;
+    }
+    return fallback;
+  }
+
+  document.addEventListener('click', function(ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-issue-action]') : null;
+    if (!btn) return;
+    if (btn.getAttribute('data-stop-prop') === '1') {
+      ev.stopPropagation();
+    }
+    const action = btn.getAttribute('data-issue-action');
+    const issueId = btn.getAttribute('data-issue-id') || '';
+    if (!issueId) return;
+    if (action === 'view' && window.viewIssueDetail) window.viewIssueDetail(issueId);
+    else if (action === 'profile' && window.openReporterProfile) window.openReporterProfile(issueId);
+    else if (action === 'upvote' && window.toggleUpvote) window.toggleUpvote(issueId);
+    else if (action === 'comments' && window.openCommentsModal) window.openCommentsModal(issueId);
+    else if (action === 'assign' && window.openAssignSquadModal) window.openAssignSquadModal(issueId);
+    else if (action === 'resolve' && window.openResolveModal) window.openResolveModal(issueId);
+    else if (action === 'rectify' && window.openFoodRectifyModal) window.openFoodRectifyModal(issueId);
+    else if (action === 'workerComplete' && window.openWorkerCompleteModal) window.openWorkerCompleteModal(issueId);
+    else if (action === 'workerArrived' && window.markWorkerTaskArrived) window.markWorkerTaskArrived(issueId);
+    else if (action === 'workerEnRoute' && window.startWorkerTaskEnRoute) window.startWorkerTaskEnRoute(issueId);
+    else if (action === 'overrideEvidence' && window.officerOverrideEvidence) window.officerOverrideEvidence(issueId);
+    else if (action === 'verifyEvidence' && window.officerVerifyEvidence) window.officerVerifyEvidence(issueId);
+    else if (action === 'submitComment' && window.submitComment) window.submitComment(issueId);
+    else if (action === 'submitAssign' && window.submitSquadAssignment) window.submitSquadAssignment(issueId);
+    else if (action === 'reviewIdentity' && window.reviewIncidentIdentity) window.reviewIncidentIdentity(issueId, btn.getAttribute('data-decision') || 'CONFIRMED');
+  });
+
+  document.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Enter' && ev.target && ev.target.id === 'issueCommentInput') {
+      const btn = ev.target.parentElement && ev.target.parentElement.querySelector('[data-issue-action="submitComment"]');
+      const issueId = btn && btn.getAttribute('data-issue-id');
+      if (issueId && window.submitComment) window.submitComment(issueId);
+    }
+  });
+
   // =========================================================================
   // 1. NATIONAL 4-TIER GEOSPATIAL JURISDICTION HIERARCHY (6 KEY STATES)
   // =========================================================================
   const GEOSPATIAL_DIRECTORY = {
     "Andhra Pradesh": {
-      "Surampalem": {
-        coords: [17.0010, 81.8045],
-        wards: {
-          "Ward 12 (Market Zone)": ["Gandhi Statue Main Road", "Market Gate Cross", "Commercial Complex Lane"],
-          "Ward 11 (Lake View Zone)": ["Lake View Road", "North Bund Promenade", "Fishermen Colony Road"],
-          "Ward 14 (Campus Zone)": ["College Road Food Court", "University Gate 2 Road", "Aditya Tech Park Lane"]
-        }
-      },
       "Kakinada": {
         coords: [16.9600, 82.2400],
         wards: (() => {
           const w = {};
+          const kakinadaStreets = [
+            "Main Road", "Bhanugudi Junction", "Sarpavaram Junction",
+            "Gandhi Nagar", "Surya Rao Pet", "Jagannaickpur Main Road"
+          ];
           for (let i = 1; i <= 66; i++) {
-            w[`Ward ${i}`] = ["Main Road", "Ward Secretariat Road", "Market Junction"];
+            w[`Ward ${i}`] = kakinadaStreets;
           }
           return w;
         })()
@@ -100,21 +149,29 @@
     citizen: {
       department: 'citizen',
       deptTitle: 'Citizen Portal',
+      email: 'citizen@civictech.in',
+      password: 'KmcDemo@2026',
       role: 'citizen'
     },
     municipal: {
       department: 'municipal',
       deptTitle: 'Municipal & Electricity Command',
+      email: 'admin@municipality.gov.in',
+      password: 'KmcDemo@2026',
       role: 'government_admin'
     },
     food: {
       department: 'food',
       deptTitle: 'Food Safety & Standards Authority',
+      email: 'fso.officer@foodsafety.gov.in',
+      password: 'KmcDemo@2026',
       role: 'food_officer'
     },
     worker: {
       department: 'worker',
       deptTitle: 'Field Response Squad Portal',
+      email: 'worker4@municipality.gov.in',
+      password: 'KmcDemo@2026',
       role: 'field_worker'
     }
   };
@@ -145,8 +202,15 @@
           if (sessionData.user && sessionData.user.email) {
             localStorage.setItem('CIVIC_LAST_EMAIL', sessionData.user.email);
           }
+          if (sessionData.token) {
+            setTimeout(() => initRealtimeSSE(), 50);
+          }
         } else {
           sessionStorage.removeItem(STORAGE_SESSION_KEY);
+          if (typeof activeEventSource !== 'undefined' && activeEventSource) {
+            try { activeEventSource.close(); } catch (e) {}
+            activeEventSource = null;
+          }
         }
         localStorage.removeItem(STORAGE_SESSION_KEY);
       } catch (e) {
@@ -1388,7 +1452,7 @@
       isDemo: true,
       id: 'ISS-2026-00121',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Canteen Gate Cross',
       department: 'sanitation',
@@ -1396,7 +1460,7 @@
       deptIcon: '🏢',
       title: 'Overflowing Waste Bins Near Canteen Gate',
       description: 'Commercial waste bins overflowing near the canteen entrance causing pedestrian obstruction and hygiene concerns. Bins cleared, sanitized and relocated to designated waste bay.',
-      location: 'Ward 12 (Market Zone), Canteen Gate Cross, Surampalem',
+      location: 'Ward 12 (Market Zone), Canteen Gate Cross, Kakinada',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1413,8 +1477,8 @@
       assignedTimestamp: Date.now() - 3600000 * 26,
       workerStatus: 'Completed & Verified On-Site',
       isSlaBreached: false,
-      lat: 17.0015,
-      lng: 81.8042,
+      lat: 16.9615,
+      lng: 82.2412,
       reportedBy: 'KRISH',
       userId: 'user-101',
       upvotes: 14,
@@ -1425,7 +1489,7 @@
       rewardIssued: true,
       fineLevied: 0,
       comments: [
-        { author: 'System Watchdog', role: 'system', text: 'Live GPS Geotag logged: 17.0015° N, 81.8042° E. 48h SLA timer active.', time: '30h ago' },
+        { author: 'System Watchdog', role: 'system', text: 'Live GPS Geotag logged: 16.9615° N, 82.2412° E. 48h SLA timer active.', time: '30h ago' },
         { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Grievance verified. Heavy hydraulic tipper assigned.', time: '28h ago' },
         { author: 'Sanitation Rapid Fleet 1', role: 'worker', text: 'Site cleared and sanitized with lime powder.', time: '4h ago' }
       ]
@@ -1436,7 +1500,7 @@
       isDemo: true,
       id: 'ISS-2026-00128',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Road Corner',
       department: 'sanitation',
@@ -1444,7 +1508,7 @@
       deptIcon: '🏢',
       title: 'Open Garbage Dumping Near Market Road',
       description: 'Illegal dumping of commercial cartons and household solid waste along Market Road corner. Entire stretch cleared, disinfected, and anti-dumping signage erected.',
-      location: 'Ward 12 (Market Zone), Market Road Corner, Surampalem',
+      location: 'Ward 12 (Market Zone), Market Road Corner, Kakinada',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1461,8 +1525,8 @@
       assignedTimestamp: Date.now() - 3600000 * 20,
       workerStatus: 'Completed & Verified On-Site',
       isSlaBreached: false,
-      lat: 17.0018,
-      lng: 81.8038,
+      lat: 16.9628,
+      lng: 82.2398,
       reportedBy: 'KRISH',
       userId: 'user-101',
       upvotes: 18,
@@ -1483,7 +1547,7 @@
       isDemo: true,
       id: 'ISS-2026-00123',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Gandhi Statue Main Road',
       department: 'sanitation',
@@ -1491,7 +1555,7 @@
       deptIcon: '🏢',
       title: 'Severe Commercial Waste Overflow at Market Gate',
       description: 'Over 3 tons of rotten municipal and commercial garbage overflowing onto main pedestrian road. Exceeded mandatory 48-Hour SLA period without field clearance. Automatically escalated to Municipal Commissioner Dr. Mahesh Babu & Zonal Health Directorate.',
-      location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Surampalem',
+      location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Kakinada',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1509,8 +1573,8 @@
       assignedWorker: 'Sanitation Rapid Fleet 3 (Lead: P. Ramesh)',
       assignedTimestamp: Date.now() - 3600000 * 54,
       workerStatus: 'Delayed (>48h) — Auto-Forwarded to Municipal Commissioner Red Desk for Urgent Action',
-      lat: 17.0012,
-      lng: 81.8048,
+      lat: 16.9608,
+      lng: 82.2428,
       reportedBy: 'KRISH',
       userId: 'user-101',
       upvotes: 84,
@@ -1532,7 +1596,7 @@
       isDemo: true,
       id: 'ISS-2026-00130',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Gandhi Statue Junction',
       department: 'electricity',
@@ -1540,7 +1604,7 @@
       deptIcon: '⚡',
       title: 'Streetlight Failure Near Ward 12',
       description: 'Twin-arm LED streetlights completely non-operational near Gandhi Statue junction, leading to low visibility at night. Replaced faulty ballast and LED driver unit. Full illumination restored.',
-      location: 'Ward 12 (Market Zone), Gandhi Statue Junction, Surampalem',
+      location: 'Ward 12 (Market Zone), Gandhi Statue Junction, Kakinada',
       category: 'electricity',
       categoryName: 'Smart Electricity Department',
       categoryIcon: '💡',
@@ -1557,8 +1621,8 @@
       assignedTimestamp: Date.now() - 3600000 * 32,
       workerStatus: 'Completed & Verified On-Site',
       isSlaBreached: false,
-      lat: 17.0022,
-      lng: 81.8035,
+      lat: 16.9642,
+      lng: 82.2385,
       reportedBy: 'KRISH',
       userId: 'user-101',
       upvotes: 22,
@@ -1579,7 +1643,7 @@
       isDemo: true,
       id: 'ISS-2026-00131',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Road Pavement',
       department: 'water_supply',
@@ -1587,7 +1651,7 @@
       deptIcon: '💧',
       title: 'Water Pipeline Leakage Near Ward 12',
       description: 'Pressurized municipal water distribution main leaking clean drinking water onto Market Road pavement. Isolation valve inspection underway.',
-      location: 'Ward 12 (Market Zone), Market Road Pavement, Surampalem',
+      location: 'Ward 12 (Market Zone), Market Road Pavement, Kakinada',
       category: 'water_leakage',
       categoryName: 'Water Leakage / Water Supply',
       categoryIcon: '🚰',
@@ -1604,8 +1668,8 @@
       assignedTimestamp: Date.now() - 3600000 * 6,
       workerStatus: 'On Site - Conducting Work',
       isSlaBreached: false,
-      lat: 17.0016,
-      lng: 81.8040,
+      lat: 16.9616,
+      lng: 82.2405,
       reportedBy: 'KRISH',
       userId: 'user-101',
       upvotes: 9,
@@ -1625,7 +1689,7 @@
       isDemo: true,
       id: 'ISS-2026-00124',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Commercial Complex Lane',
       department: 'electricity',
@@ -1633,7 +1697,7 @@
       deptIcon: '⚡',
       title: 'Sparks from 11KV Distribution Transformer',
       description: 'Frequent flashover sparks during peak evening load. Fire hazard to adjacent retail shops.',
-      location: 'Ward 12 (Market Zone), Commercial Complex Lane, Surampalem',
+      location: 'Ward 12 (Market Zone), Commercial Complex Lane, Kakinada',
       category: 'transformer_damage',
       categoryName: 'Damaged Transformer / Sparking',
       categoryIcon: '⚡',
@@ -1650,8 +1714,8 @@
       assignedTimestamp: Date.now() - 3600000 * 16,
       workerStatus: 'Feeder Isolated & Jumper Splicing In Progress',
       isSlaBreached: false,
-      lat: 17.0022,
-      lng: 81.8065,
+      lat: 16.9642,
+      lng: 82.2445,
       reportedBy: 'K. Mukundha',
       userId: 'user-102',
       upvotes: 42,
@@ -1670,7 +1734,7 @@
       isDemo: true,
       id: 'ISS-2026-00125',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 14 (Campus Zone)',
       street: 'College Road Food Court',
       department: 'food_safety',
@@ -1678,7 +1742,7 @@
       deptIcon: '🍲',
       title: 'Uncovered Stale Food & Open Drain Violation',
       description: 'Campus Night Shawarma & Grills: Preparing food next to open drain channel without hairnets or sneeze covers.',
-      location: 'Ward 14 (Campus Zone), College Road Food Court, Surampalem',
+      location: 'Ward 14 (Campus Zone), College Road Food Court, Kakinada',
       category: 'food_hygiene',
       categoryName: 'Unhygienic Food Stall / Prep',
       categoryIcon: '🍲',
@@ -1696,7 +1760,7 @@
       workerStatus: 'Improvement Notice Issued — 7-Day Rectification Window',
       isSlaBreached: false,
       lat: 16.9980,
-      lng: 81.8020,
+      lng: 82.2370,
       reportedBy: 'Dr. Lakshmi Prasad (FSO)',
       userId: 'food-01',
       vendorId: 'FSSAI-AP-2026-V02',
@@ -1718,7 +1782,7 @@
       isDemo: true,
       id: 'ISS-2026-00128',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Gate Cross',
       department: 'food_safety',
@@ -1726,7 +1790,7 @@
       deptIcon: '🍲',
       title: 'Stale Burnt Cooking Oil & Toxic Fumes Violation',
       description: 'Sri Krishna Seafood Point: Reusing black rancid cooking oil across multiple frying cycles (TPM 34%).',
-      location: 'Ward 12 (Market Zone), Market Gate Cross, Surampalem',
+      location: 'Ward 12 (Market Zone), Market Gate Cross, Kakinada',
       category: 'food_hygiene',
       categoryName: 'Toxic Oil Reuse Violation',
       categoryIcon: '🍳',
@@ -1743,8 +1807,8 @@
       assignedTimestamp: Date.now() - 3600000 * 9,
       workerStatus: 'Adulteration Sampling & Notice Levied',
       isSlaBreached: false,
-      lat: 17.0012,
-      lng: 81.8038,
+      lat: 16.9608,
+      lng: 82.2398,
       reportedBy: 'Dr. Lakshmi Prasad (FSO)',
       userId: 'food-01',
       vendorId: 'FSSAI-AP-2026-V01',
@@ -2216,11 +2280,11 @@
     {
       id: 'FSSAI-AP-2026-089',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       name: 'Annapurna Pure Veg Tiffins',
       owner: 'Venkata Rao',
-      location: 'Main Road, Surampalem',
+      location: 'Main Road, Kakinada',
       hygieneGrade: 'A+',
       score: '96/100',
       validTill: '31 Dec 2026',
@@ -2231,11 +2295,11 @@
     {
       id: 'FSSAI-AP-2026-112',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 14 (Campus Zone)',
       name: 'Sai Balaji Fast Food & Juices',
       owner: 'M. Srinivas',
-      location: 'College Campus Gate 2, Surampalem',
+      location: 'College Campus Gate 2, Kakinada',
       hygieneGrade: 'A',
       score: '88/100',
       validTill: '15 Nov 2026',
@@ -2247,11 +2311,11 @@
     {
       id: 'FSSAI-AP-2026-V01',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       name: 'Sri Krishna Seafood & Fast Food Point',
       owner: 'K. Durga Prasad',
-      location: 'Market Gate Cross, Surampalem',
+      location: 'Market Gate Cross, Kakinada',
       hygieneGrade: 'C',
       score: '42/100',
       validTill: 'Action Required (48h SLA)',
@@ -2267,11 +2331,11 @@
     {
       id: 'FSSAI-AP-2026-V02',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 14 (Campus Zone)',
       name: 'Campus Night Shawarma & Grills',
       owner: 'M. Farooq',
-      location: 'College Road Food Court, Surampalem',
+      location: 'College Road Food Court, Kakinada',
       hygieneGrade: 'C',
       score: '51/100',
       validTill: 'Action Required (7-Day Notice)',
@@ -2307,11 +2371,11 @@
     {
       id: 'FSSAI-AP-2026-V04',
       state: 'Andhra Pradesh',
-      city: 'Surampalem',
+      city: 'Kakinada',
       ward: 'Ward 12 (Market Zone)',
       name: 'Aditya Highway Dhaba & Fast Food',
       owner: 'R. Koteswara Rao',
-      location: 'Gandhi Statue Main Road, Surampalem',
+      location: 'Gandhi Statue Main Road, Kakinada',
       hygieneGrade: 'F',
       score: '24/100',
       validTill: 'SEIZED & SUSPENDED',
@@ -2359,7 +2423,10 @@
       }
 
       try {
-        const vRes = await fetch('/api/vendors');
+        const vHeaders = {};
+        const vToken = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+        if (vToken) vHeaders['Authorization'] = `Bearer ${vToken}`;
+        const vRes = await fetch('/api/vendors', { headers: vHeaders });
         if (vRes.ok) {
           const vData = await vRes.json();
           if (vData.vendors && vData.vendors.length > 0) {
@@ -2502,7 +2569,7 @@
           {
             author: `${reporterProfile.fullName} (Reporter)`,
             role: 'citizen',
-            text: `Incident reported from ground site (${issueData.lat || 17.0010}° N, ${issueData.lng || 81.8045}° E). Permanent resident: Surampalem (Ward 12).`,
+            text: `Incident reported from ground site (${issueData.lat || 16.9600}° N, ${issueData.lng || 82.2400}° E). Permanent resident: Kakinada (Ward 12).`,
             time: 'Just now'
           }
         ],
@@ -2808,7 +2875,7 @@
       return;
     }
 
-    const center = targetCoords || [17.0010, 81.8045];
+    const center = targetCoords || [16.9600, 82.2400];
     const zoom = zoomLevel || 14;
 
     try {
@@ -2846,7 +2913,7 @@
       });
 
       // Red-Zone Hazard Perimeter
-      const redZone = L.circle([17.0005, 81.8040], {
+      const redZone = L.circle([16.9595, 82.2405], {
         radius: 350,
         color: '#f43f5e',
         fillColor: '#f43f5e',
@@ -2900,9 +2967,9 @@
 
       // Plot Live Moving Fleet with Real-Time Animation
       const fleetData = [
-        { name: 'Collection Truck AP-05-TX', type: '🚛', lat: 17.0035, lng: 81.8025, status: 'Moving (24 km/h)' },
-        { name: 'Lineman Van AP-05-EB', type: '⚡', lat: 17.0018, lng: 81.8080, status: 'En Route to Feeder 4' },
-        { name: 'Compactor Tractor AP-05-CT', type: '🚜', lat: 16.9990, lng: 81.8050, status: 'Compacting at Dump Site' }
+        { name: 'Collection Truck AP-05-TX', type: '🚛', lat: 16.9655, lng: 82.2365, status: 'Moving (24 km/h)' },
+        { name: 'Lineman Van AP-05-EB', type: '⚡', lat: 16.9628, lng: 82.2460, status: 'En Route to Feeder 4' },
+        { name: 'Compactor Tractor AP-05-CT', type: '🚜', lat: 16.9550, lng: 82.2415, status: 'Compacting at Dump Site' }
       ];
 
       activeFleetMarkers = [];
@@ -2963,16 +3030,16 @@
         circle.bindPopup(`
           <div style="color: #0f172a; font-family: sans-serif; min-width: 200px; padding: 2px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 4px;">
-              <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: ${markerColor};">${issue.id}</span>
-              <span style="background: ${markerColor}; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 800;">${(issue.deptName || issue.department).toUpperCase()}</span>
+              <span style="font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; color: ${markerColor};">${escHtml(issue.id)}</span>
+              <span style="background: ${markerColor}; color: white; padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 800;">${escHtml((issue.deptName || issue.department).toUpperCase())}</span>
             </div>
-            <div style="font-weight: 800; font-size: 0.92rem; margin-bottom: 3px; line-height: 1.3;">${issue.title}</div>
-            <div style="font-size: 0.76rem; color: #64748b; margin-bottom: 6px;">📍 ${issue.location}</div>
+            <div style="font-weight: 800; font-size: 0.92rem; margin-bottom: 3px; line-height: 1.3;">${escHtml(issue.title)}</div>
+            <div style="font-size: 0.76rem; color: #64748b; margin-bottom: 6px;">📍 ${escHtml(issue.location)}</div>
             <div style="background: #f8fafc; padding: 4px 6px; border-radius: 4px; font-size: 0.72rem; color: #475569; border: 1px solid #e2e8f0; margin-bottom: 6px;">
-              <div>Status: <strong>${issue.status.replace('_', ' ').toUpperCase()}</strong></div>
-              <div>Squad: <strong>${issue.assignedWorker || 'Unassigned'}</strong></div>
+              <div>Status: <strong>${escHtml(String(issue.status || '').replace('_', ' ').toUpperCase())}</strong></div>
+              <div>Squad: <strong>${escHtml(issue.assignedWorker || 'Unassigned')}</strong></div>
             </div>
-            <button style="background: #0284c7; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 0.72rem; font-weight: 700; width: 100%; cursor: pointer;" onclick="window.viewIssueDetail('${issue.id}')">Track Incident Detail</button>
+            <button type="button" data-issue-action="view" data-issue-id="${escHtml(issue.id)}" style="background: #0284c7; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 0.72rem; font-weight: 700; width: 100%; cursor: pointer;">Track Incident Detail</button>
           </div>
         `);
       }
@@ -3041,7 +3108,7 @@
   // 5. GEOSPATIAL 4-TIER CASCADING FILTERS & STATE ENGINE
   // =========================================================================
   let selectedState = 'Andhra Pradesh';
-  let selectedCity = 'Surampalem';
+  let selectedCity = 'Kakinada';
   let selectedWard = 'all';
   let selectedStreet = 'all';
   let citizenCategoryFilter = 'all';
@@ -3251,11 +3318,18 @@
     }
   }
 
-  // Real-Time Server-Sent Events (SSE) Live Connection to Python Backend
+  // Real-Time Server-Sent Events (SSE) Live Connection to Python Backend (Authenticated)
+  let activeEventSource = null;
   function initRealtimeSSE() {
     if (!window.EventSource) return;
+    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+    if (!token) return;
     try {
-      const eventSource = new EventSource('/api/stream');
+      if (activeEventSource) {
+        try { activeEventSource.close(); } catch (e) {}
+      }
+      const eventSource = new EventSource(`/api/stream?token=${encodeURIComponent(token)}`);
+      activeEventSource = eventSource;
       eventSource.onopen = function() {
         console.log('⚡ [Real-Time SSE Hub] Connected to live backend stream!');
       };
@@ -3611,7 +3685,7 @@
     wardSelect.innerHTML = wardNames.map(w => `<option value="${w}">${w}</option>`).join('');
   };
 
-  function initSetupGeoDropdowns(defaultState = 'Andhra Pradesh', defaultCity = 'Surampalem', defaultWard = 'Ward 12 (Market Zone)') {
+  function initSetupGeoDropdowns(defaultState = 'Andhra Pradesh', defaultCity = 'Kakinada', defaultWard = 'Ward 12 (Market Zone)') {
     const stateSelect = document.getElementById('setupCitizenState');
     if (!stateSelect) return;
 
@@ -3654,7 +3728,7 @@
     }
 
     const defState = currentUser?.jurisdictionState || 'Andhra Pradesh';
-    const defCity = currentUser?.jurisdictionCity || 'Surampalem';
+    const defCity = currentUser?.jurisdictionCity || 'Kakinada';
     const defWard = currentUser?.jurisdictionWard || 'Ward 12 (Market Zone)';
     initSetupGeoDropdowns(defState, defCity, defWard);
 
@@ -3858,7 +3932,8 @@
       (currentUser.id && issue.userId === currentUser.id)
     );
 
-    const safeReporterName = (issue.reportedBy || 'Ward Resident').replace(/[&<>"']/g, '');
+    const safeReporterName = escHtml(issue.reportedBy || 'Ward Resident');
+    const safeIssueIdAttr = escHtml(issue.id);
     const ownershipBannerHTML = isCitizenView ? `
       <div class="issue-ownership-banner ${isMyReport ? 'my-report-banner' : 'community-report-banner'}">
         <div style="display: flex; align-items: center; gap: 0.35rem;">
@@ -3867,7 +3942,7 @@
         </div>
       </div>
     ` : `
-      <div class="officer-reporter-bar" onclick="event.stopPropagation(); window.openReporterProfile('${issue.id}')" title="Click to inspect reporter's permanent address and verified identity" style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; background: rgba(56, 189, 248, 0.06); border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding: 0.35rem 0.75rem; cursor: pointer; transition: all 0.2s;">
+      <div class="officer-reporter-bar" data-issue-action="profile" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1" title="Click to inspect reporter's permanent address and verified identity" style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; background: rgba(56, 189, 248, 0.06); border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding: 0.35rem 0.75rem; cursor: pointer; transition: all 0.2s;">
         <span style="color: #cbd5e1; display: flex; align-items: center; gap: 0.35rem;">
           <span>👤</span>
           <span>Reporter: <strong style="color: #38bdf8;">${safeReporterName}</strong></span>
@@ -4001,29 +4076,29 @@
     ` : '';
 
     return `
-      <div class="issue-card ${isMyReport ? 'is-my-report' : ''}" onclick="window.viewIssueDetail('${issue.id}')">
+      <div class="issue-card ${isMyReport ? 'is-my-report' : ''}" data-issue-action="view" data-issue-id="${safeIssueIdAttr}">
         ${ownershipBannerHTML}
         <div class="issue-card-media">
-          <img src="${issue.imageBefore}" class="issue-card-img" alt="${issue.title}" loading="lazy">
+          <img src="${escHtml(safeImgUrl(issue.imageBefore))}" class="issue-card-img" alt="${escHtml(issue.title)}" loading="lazy">
           <div class="issue-floating-badges">
-            <span class="badge badge-${issue.status}">${issue.status.replace('_', ' ')}</span>
+            <span class="badge badge-${escHtml(issue.status)}">${escHtml(String(issue.status || '').replace('_', ' '))}</span>
             <span class="issue-sla-pill ${isEscalated ? 'text-danger' : ''}">${slaText}</span>
           </div>
         </div>
         <div class="issue-card-body">
           <div class="issue-meta-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
             <div style="display: flex; align-items: center; gap: 0.4rem;">
-              <span class="cat-badge">${issue.deptIcon || '🏢'} ${issue.deptName || 'Civic'}</span>
-              <span class="badge sev-${issue.severity}">${(issue.severity || 'medium').toUpperCase()}</span>
+              <span class="cat-badge">${escHtml(issue.deptIcon || '🏢')} ${escHtml(issue.deptName || 'Civic')}</span>
+              <span class="badge sev-${escHtml(issue.severity)}">${escHtml((issue.severity || 'medium').toUpperCase())}</span>
             </div>
             ${aiMetaBadgeHTML}
           </div>
-          <h3 class="issue-title" style="font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.35rem;">${issue.title}</h3>
-          <p class="issue-desc" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 0.5rem; font-size: 0.8rem; color: #94a3b8;">${issue.description}</p>
+          <h3 class="issue-title" style="font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.35rem;">${escHtml(issue.title)}</h3>
+          <p class="issue-desc" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 0.5rem; font-size: 0.8rem; color: #94a3b8;">${escHtml(issue.description)}</p>
           
           <div class="issue-location-row" style="margin-bottom: 0.5rem; font-size: 0.76rem;">
             <span>📍</span>
-            <span>${issue.location}</span>
+            <span>${escHtml(issue.location)}</span>
           </div>
 
           ${renderCompactLifecycle(issue)}
@@ -4035,16 +4110,16 @@
           </div>
 
           <div class="issue-card-footer">
-            <button type="button" class="btn-track-issue" onclick="event.stopPropagation(); window.viewIssueDetail('${issue.id}');">
+            <button type="button" class="btn-track-issue" data-issue-action="view" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1">
               <span>🔍</span>
               <span>Track Live Status</span>
             </button>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <button type="button" class="upvote-btn" onclick="event.stopPropagation(); window.toggleUpvote('${issue.id}');" title="Upvote issue priority">
+              <button type="button" class="upvote-btn" data-issue-action="upvote" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1" title="Upvote issue priority">
                 <span>▲</span>
-                <span>${issue.upvotes || 0}</span>
+                <span>${Number(issue.upvotes) || 0}</span>
               </button>
-              <button type="button" class="comment-btn" onclick="event.stopPropagation(); window.openCommentsModal('${issue.id}');" title="View discussion and remarks" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #cbd5e1; border-radius: 20px; padding: 4px 10px; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 0.78rem; transition: all 0.2s;">
+              <button type="button" class="comment-btn" data-issue-action="comments" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1" title="View discussion and remarks" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #cbd5e1; border-radius: 20px; padding: 4px 10px; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 0.78rem; transition: all 0.2s;">
                 <span>💬</span>
                 <span>${(issue.comments || []).length}</span>
               </button>
@@ -4375,7 +4450,7 @@
 
         // 4-Tier Geospatial Filter
         if (selectedState !== 'all') commReports = commReports.filter(i => (i.state || 'Andhra Pradesh') === selectedState);
-        if (selectedCity !== 'all') commReports = commReports.filter(i => (i.city || 'Surampalem') === selectedCity);
+        if (selectedCity !== 'all') commReports = commReports.filter(i => (i.city || 'Kakinada') === selectedCity);
         if (selectedWard !== 'all') commReports = commReports.filter(i => (i.ward || '') === selectedWard);
 
         // Sort: Active first, then newest timestamp descending
@@ -4445,7 +4520,7 @@
     const jurBadge = document.getElementById('munJurisdictionBadge');
     if (jurBadge) {
       const state = user.jurisdictionState || 'Andhra Pradesh';
-      const city = user.jurisdictionCity || 'Surampalem';
+      const city = user.jurisdictionCity || 'Kakinada';
       const ward = user.jurisdictionWard || 'Ward 12 (Market Zone)';
       jurBadge.textContent = `${state} → ${city} → ${ward}`;
     }
@@ -4457,7 +4532,7 @@
       issues = issues.filter(i => (i.state || 'Andhra Pradesh') === selectedState);
     }
     if (selectedCity !== 'all') {
-      issues = issues.filter(i => (i.city || 'Surampalem') === selectedCity);
+      issues = issues.filter(i => (i.city || 'Kakinada') === selectedCity);
     }
     if (selectedWard !== 'all') {
       issues = issues.filter(i => (i.ward || 'Ward 12') === selectedWard || (i.location && i.location.includes(selectedWard.split(' ')[0])));
@@ -4620,7 +4695,7 @@
             const shortDept = (issue.deptName || 'Sanitation').replace(' & Waste Management', '').replace(' Department', '');
             const shortId = issue.id.length > 14 ? '...' + issue.id.slice(-6) : issue.id;
             const cleanLoc = (issue.location || 'Ward 12')
-              .replace(/^Surampalem\s*•\s*/i, '')
+              .replace(/^Kakinada\s*•\s*/i, '')
               .replace(/^Ward\s*\d+\s*\(.*?\),\s*/i, '');
             const cleanTitle = (issue.title || 'Civic Grievance')
               .replace(/Independent Ground Incident Reported/i, 'Ground Incident Reported');
@@ -4660,53 +4735,54 @@
             const dueShort = d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
 
             // Action Button
+            const rowIdAttr = escHtml(issue.id);
             let actionBtnHtml = '';
             if (isResolved) {
               actionBtnHtml = `<span class="action-done-label">✓ Done</span>`;
             } else if (!issue.assignedWorker || issue.assignedWorker === 'Unassigned' || !issue.assignedTimestamp) {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-primary btn-compact-action" onclick="window.openAssignSquadModal('${issue.id}')">⚡ Assign</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-primary btn-compact-action" data-issue-action="assign" data-issue-id="${rowIdAttr}">⚡ Assign</button>`;
             } else if (issue.status === 'work_completed' || issue.workerStatus === 'Work Completed - Awaiting Verification') {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-action-verify" onclick="window.openResolveModal('${issue.id}')">✓ Verify</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-action-verify" data-issue-action="resolve" data-issue-id="${rowIdAttr}">✓ Verify</button>`;
             } else {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-outline btn-compact-action" onclick="window.viewIssueDetail('${issue.id}')">Track</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-outline btn-compact-action" data-issue-action="view" data-issue-id="${rowIdAttr}">Track</button>`;
             }
 
             return `
               <tr class="cmd-overview-row">
                 <td style="padding: 0.55rem 0.75rem; vertical-align: middle;">
                   <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 3px;">
-                    <span class="cmd-dept-pill">${issue.deptIcon || '🏛️'} ${shortDept}</span>
-                    <strong class="cmd-row-title" title="${issue.title}">${cleanTitle}</strong>
+                    <span class="cmd-dept-pill">${escHtml(issue.deptIcon || '🏛️')} ${escHtml(shortDept)}</span>
+                    <strong class="cmd-row-title" title="${escHtml(issue.title)}">${escHtml(cleanTitle)}</strong>
                     ${Number(issue.followUpCount) > 0 ? `
-                      <span class="badge-followup-dot" title="${issue.followUpCount} Citizen Follow-up(s)">🔄 ${issue.followUpCount}</span>
+                      <span class="badge-followup-dot" title="${Number(issue.followUpCount)} Citizen Follow-up(s)">🔄 ${Number(issue.followUpCount)}</span>
                     ` : ''}
                   </div>
                   <div class="cmd-row-sub">
-                    <span class="cmd-mono-id" title="${issue.id}">#${shortId}</span>
+                    <span class="cmd-mono-id" title="${rowIdAttr}">#${escHtml(shortId)}</span>
                     <span>•</span>
-                    <span title="${issue.location}">📍 ${cleanLoc || issue.ward || 'Ward 12'}</span>
+                    <span title="${escHtml(issue.location)}">📍 ${escHtml(cleanLoc || issue.ward || 'Ward 12')}</span>
                     <span>•</span>
-                    <span>👤 ${issue.reportedBy || 'Citizen'}</span>
+                    <span>👤 ${escHtml(issue.reportedBy || 'Citizen')}</span>
                   </div>
                 </td>
                 <td style="padding: 0.55rem 0.75rem; vertical-align: middle;">
                   <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-start;">
-                    <span class="cmd-stage-pill ${stageBadgeClass}">● ${stageLabel}</span>
+                    <span class="cmd-stage-pill ${stageBadgeClass}">● ${escHtml(stageLabel)}</span>
                     <span class="cmd-sev-sub">
-                      Severity: <strong style="color: ${issue.severity === 'critical' ? '#f87171' : issue.severity === 'high' ? '#fbbf24' : '#34d399'};">${(issue.severity || 'med').toUpperCase()}</strong>
+                      Severity: <strong style="color: ${issue.severity === 'critical' ? '#f87171' : issue.severity === 'high' ? '#fbbf24' : '#34d399'};">${escHtml((issue.severity || 'med').toUpperCase())}</strong>
                     </span>
                   </div>
                 </td>
                 <td style="padding: 0.55rem 0.75rem; vertical-align: middle;">
                   <div style="display: flex; flex-direction: column; gap: 3px;">
                     <span class="cmd-sla-pill ${slaBadgeClass}">${slaLabel}</span>
-                    <span class="cmd-due-sub">Due ${dueShort}</span>
+                    <span class="cmd-due-sub">Due ${escHtml(dueShort)}</span>
                   </div>
                 </td>
                 <td style="padding: 0.55rem 0.75rem; vertical-align: middle; text-align: right;">
                   <div style="display: flex; gap: 0.35rem; justify-content: flex-end; align-items: center;">
                     ${actionBtnHtml}
-                    <button type="button" class="btn-icon-track" title="Inspect Ticket Details" onclick="window.viewIssueDetail('${issue.id}')">
+                    <button type="button" class="btn-icon-track" title="Inspect Ticket Details" data-issue-action="view" data-issue-id="${rowIdAttr}">
                       🔍
                     </button>
                   </div>
@@ -4767,61 +4843,62 @@
             const deadlineTimeStr = formatReportDateTime(issue.slaDeadline || (issue.timestamp + 48 * 3600 * 1000));
             const turnaroundStr = isResolved ? calculateSlaTurnaround(issue.timestamp, issue.resolvedTimestamp || (issue.timestamp + 3600000 * 28)) : null;
 
+            const qIdAttr = escHtml(issue.id);
             return `
               <tr>
                 <td>
-                  <div style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8;">${issue.id}</div>
+                  <div style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8;">${qIdAttr}</div>
                   <div style="font-size: 0.72rem; color: var(--command-text-muted);">📅 ${reportedTimeStr}</div>
                 </td>
                 <td>
                   <div style="font-weight: 700; color: var(--command-text, var(--text-bright)); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                    <span>${issue.title}</span>
+                    <span>${escHtml(issue.title)}</span>
                     ${Number(issue.followUpCount) > 0 ? `
                       <span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; font-size: 0.65rem; padding: 2px 5px;">
-                        🔄 ${issue.followUpCount} Follow-up${Number(issue.followUpCount) > 1 ? 's' : ''}
+                        🔄 ${Number(issue.followUpCount)} Follow-up${Number(issue.followUpCount) > 1 ? 's' : ''}
                       </span>
                     ` : ''}
                     ${issue.identityType && issue.identityType !== 'NEW_INCIDENT' ? `
                       <span class="badge" style="background: rgba(147, 51, 234, 0.2); color: #d8b4fe; border: 1px solid #a855f7; font-size: 0.65rem; padding: 2px 5px;">
-                        ${issue.identityType.replace('_', ' ')}
+                        ${escHtml(String(issue.identityType).replace('_', ' '))}
                       </span>
                     ` : ''}
                   </div>
-                  <div style="font-size: 0.75rem; color: var(--command-text-muted);">📍 ${issue.location}</div>
-                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">👤 ${issue.reportedBy || 'Citizen'} • 👷 ${issue.assignedWorker || 'Squad'}</div>
+                  <div style="font-size: 0.75rem; color: var(--command-text-muted);">📍 ${escHtml(issue.location)}</div>
+                  <div style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px;">👤 ${escHtml(issue.reportedBy || 'Citizen')} • 👷 ${escHtml(issue.assignedWorker || 'Squad')}</div>
                 </td>
                 <td>
-                  <div style="font-size: 0.78rem; color: var(--accent-primary); font-weight: 700;">${issue.state || 'Andhra Pradesh'}</div>
-                  <div style="font-size: 0.72rem; color: var(--command-text-muted);">${issue.city || 'Surampalem'} • ${issue.ward || 'Ward 12'}</div>
+                  <div style="font-size: 0.78rem; color: var(--accent-primary); font-weight: 700;">${escHtml(issue.state || 'Andhra Pradesh')}</div>
+                  <div style="font-size: 0.72rem; color: var(--command-text-muted);">${escHtml(issue.city || 'Kakinada')} • ${escHtml(issue.ward || 'Ward 12')}</div>
                 </td>
-                <td><span class="cat-badge">${issue.deptIcon} ${issue.deptName}</span></td>
+                <td><span class="cat-badge">${escHtml(issue.deptIcon)} ${escHtml(issue.deptName)}</span></td>
                 <td>
                   <span class="badge" style="background: rgba(15, 23, 42, 0.06); color: ${issue.severity === 'critical' ? '#dc2626' : issue.severity === 'high' ? '#d97706' : '#059669'}; font-weight: 700; border: 1px solid var(--border);">
-                    ${(issue.severity || 'medium').toUpperCase()}
+                    ${escHtml((issue.severity || 'medium').toUpperCase())}
                   </span>
                 </td>
                 <td>
                   <div class="sla-progress-container">
                     <span class="sla-text ${isResolved ? 'text-success' : isEscalated ? 'text-danger' : 'text-warning'}" style="font-weight: 800; font-size: 0.75rem;">
-                      ${isResolved ? `✅ Resolved (${turnaroundStr})` : isEscalated ? `🚨 SLA Breached (>48h)` : `⏱️ ${issue.slaHoursLeft}h left`}
+                      ${isResolved ? `✅ Resolved (${turnaroundStr})` : isEscalated ? `🚨 SLA Breached (>48h)` : `⏱️ ${Number(issue.slaHoursLeft) || 0}h left`}
                     </span>
                     <div style="font-size: 0.68rem; color: var(--command-text-muted); margin-top: 2px;">Due: ${deadlineTimeStr}</div>
                   </div>
                 </td>
                 <td>
                   <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center;">
-                    <button class="btn btn-sm btn-outline" style="border-color: var(--command-border); padding: 0.35rem 0.6rem;" onclick="window.viewIssueDetail('${issue.id}')">📦 Track</button>
+                    <button type="button" class="btn btn-sm btn-outline" style="border-color: var(--command-border); padding: 0.35rem 0.6rem;" data-issue-action="view" data-issue-id="${qIdAttr}">📦 Track</button>
                     ${!isResolved ? `
                       ${(!issue.assignedWorker || issue.assignedWorker === 'Unassigned' || !issue.assignedTimestamp) ? `
-                        <button class="btn btn-sm btn-primary" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 700; white-space: nowrap; padding: 0.35rem 0.65rem;" onclick="window.openAssignSquadModal('${issue.id}')">
+                        <button type="button" class="btn btn-sm btn-primary" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 700; white-space: nowrap; padding: 0.35rem 0.65rem;" data-issue-action="assign" data-issue-id="${qIdAttr}">
                           🚛 Assign Squad
                         </button>
                       ` : `
-                        <button class="btn btn-sm btn-outline" style="border-color: #38bdf8; color: #38bdf8; font-size: 0.72rem; white-space: nowrap; padding: 0.35rem 0.55rem;" onclick="window.openAssignSquadModal('${issue.id}')" title="Assigned to ${issue.assignedWorker}">
+                        <button type="button" class="btn btn-sm btn-outline" style="border-color: #38bdf8; color: #38bdf8; font-size: 0.72rem; white-space: nowrap; padding: 0.35rem 0.55rem;" data-issue-action="assign" data-issue-id="${qIdAttr}" title="Assigned to ${escHtml(issue.assignedWorker)}">
                           🔄 Reassign
                         </button>
                       `}
-                      <button class="btn btn-sm btn-outline" style="border-color: var(--border); color: var(--text-bright); padding: 0.35rem 0.55rem;" onclick="window.openResolveModal('${issue.id}')">Resolve</button>
+                      <button type="button" class="btn btn-sm btn-outline" style="border-color: var(--border); color: var(--text-bright); padding: 0.35rem 0.55rem;" data-issue-action="resolve" data-issue-id="${qIdAttr}">Resolve</button>
                     ` : `<span style="font-size: 0.8rem; color: #10b981; font-weight: 700;">Done</span>`}
                   </div>
                 </td>
@@ -4858,25 +4935,26 @@
       } else {
         workerGrid.innerHTML = pending.map(task => {
           const isAwaitingVerification = task.workerStatus === 'Work Completed - Awaiting Verification' || task.status === 'work_completed';
+          const tIdAttr = escHtml(task.id);
           return `
             <div class="lineman-ticket-card" style="${isAwaitingVerification ? 'border: 1px solid rgba(234, 179, 8, 0.45); background: rgba(234, 179, 8, 0.03);' : ''}">
               <div style="display: flex; justify-content: space-between;">
                 <span class="badge" style="${isAwaitingVerification ? 'background: rgba(234, 179, 8, 0.2); color: #facc15; border: 1px solid #eab308; font-weight: 700;' : ''}">
-                  ${isAwaitingVerification ? 'AWAITING VERIFICATION' : task.status.toUpperCase()}
+                  ${isAwaitingVerification ? 'AWAITING VERIFICATION' : escHtml(String(task.status || '').toUpperCase())}
                 </span>
-                <span style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8;">${task.id}</span>
+                <span style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8;">${tIdAttr}</span>
               </div>
-              <h3 style="font-size: 1.1rem; color: var(--text-bright); margin: 0.4rem 0;">${task.title}</h3>
-              <p style="font-size: 0.82rem; color: var(--text-muted);">${task.description}</p>
-              <div style="font-size: 0.75rem; color: var(--text-secondary); margin: 0.4rem 0;">📍 ${task.location}</div>
+              <h3 style="font-size: 1.1rem; color: var(--text-bright); margin: 0.4rem 0;">${escHtml(task.title)}</h3>
+              <p style="font-size: 0.82rem; color: var(--text-muted);">${escHtml(task.description)}</p>
+              <div style="font-size: 0.75rem; color: var(--text-secondary); margin: 0.4rem 0;">📍 ${escHtml(task.location)}</div>
               ${isAwaitingVerification ? `
                 <div style="margin: 0.5rem 0; padding: 0.45rem 0.6rem; background: rgba(217, 119, 6, 0.10); border-left: 3px solid var(--accent-warning); border-radius: 4px; font-size: 0.76rem; color: var(--text-primary);">
-                  <strong>Field Resolution Submitted:</strong> "${task.resolutionNotes || 'Remediation completed.'}"
+                  <strong>Field Resolution Submitted:</strong> "${escHtml(task.resolutionNotes || 'Remediation completed.')}"
                 </div>
               ` : ''}
               <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
-                <button class="btn btn-sm btn-outline" style="flex: 1;" onclick="window.viewIssueDetail('${task.id}')">Review</button>
-                <button class="btn btn-sm btn-primary" style="flex: 1; ${isAwaitingVerification ? 'background: #10b981; border-color: #10b981; font-weight: 700;' : ''}" onclick="window.openResolveModal('${task.id}')">
+                <button type="button" class="btn btn-sm btn-outline" style="flex: 1;" data-issue-action="view" data-issue-id="${tIdAttr}">Review</button>
+                <button type="button" class="btn btn-sm btn-primary" style="flex: 1; ${isAwaitingVerification ? 'background: #10b981; border-color: #10b981; font-weight: 700;' : ''}" data-issue-action="resolve" data-issue-id="${tIdAttr}">
                   ${isAwaitingVerification ? 'Verify & Close' : 'Resolve'}
                 </button>
               </div>
@@ -4899,7 +4977,7 @@
     const jurBadge = document.getElementById('foodJurisdictionBadge');
     if (jurBadge) {
       const state = user.jurisdictionState || 'Andhra Pradesh';
-      const city = user.jurisdictionCity || 'Surampalem';
+      const city = user.jurisdictionCity || 'Kakinada';
       jurBadge.textContent = `${state} → ${city} (City-Wide Food Safety Directorate)`;
     }
 
@@ -4913,8 +4991,8 @@
       vendors = vendors.filter(v => (v.state || 'Andhra Pradesh') === selectedState);
     }
     if (selectedCity !== 'all') {
-      foodIssues = foodIssues.filter(i => (i.city || 'Surampalem') === selectedCity);
-      vendors = vendors.filter(v => (v.city || 'Surampalem') === selectedCity);
+      foodIssues = foodIssues.filter(i => (i.city || 'Kakinada') === selectedCity);
+      vendors = vendors.filter(v => (v.city || 'Kakinada') === selectedCity);
     }
     if (selectedWard !== 'all') {
       foodIssues = foodIssues.filter(i => (i.ward || '') === selectedWard || (i.location && i.location.includes(selectedWard.split(' ')[0])));
@@ -4956,30 +5034,31 @@
       } else {
         foodGrid.innerHTML = filteredIssues.map(issue => {
           const isResolved = issue.status === 'resolved';
+          const fIdAttr = escHtml(issue.id);
           return `
             <div class="card" style="border-top: 3px solid ${isResolved ? '#10b981' : '#f59e0b'};">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
                 <span class="badge ${isResolved ? 'badge-resolved' : 'badge-pending'}">${isResolved ? '✅ RECTIFIED & CLEARED' : '⚠️ ACTIVE NOTICE'}</span>
-                <span style="font-family: var(--font-mono); font-size: 0.8rem; color: #f59e0b; font-weight: 700;">${issue.id}</span>
+                <span style="font-family: var(--font-mono); font-size: 0.8rem; color: #f59e0b; font-weight: 700;">${fIdAttr}</span>
               </div>
               <div style="height: 140px; border-radius: 6px; overflow: hidden; margin-bottom: 0.75rem; border: 1px solid var(--border);">
-                <img src="${issue.imageBefore}" style="width: 100%; height: 100%; object-fit: cover;" alt="${issue.title}">
+                <img src="${escHtml(safeImgUrl(issue.imageBefore, 'assets/civic/food_stall.jpg'))}" style="width: 100%; height: 100%; object-fit: cover;" alt="${escHtml(issue.title)}">
               </div>
-              <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 0.4rem;">${issue.title}</h3>
-              <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;">${issue.description}</p>
+              <h3 style="color: var(--text-bright); font-size: 1.05rem; margin-bottom: 0.4rem;">${escHtml(issue.title)}</h3>
+              <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.75rem;">${escHtml(issue.description)}</p>
               
               <div style="background: var(--bg-elevated); border: 1px solid var(--border); padding: 0.6rem; border-radius: 6px; font-size: 0.78rem; margin-bottom: 0.85rem; color: var(--text-primary);">
-                <div>📍 <strong>Location:</strong> ${issue.location}</div>
-                <div>🥩 <strong>MQ-135 Gas:</strong> ${issue.mq135GasPpm ? issue.mq135GasPpm + ' PPM' : '340 PPM (Elevated)'}</div>
-                ${issue.fineLevied ? `<div style="color: var(--accent-danger);">⚖️ <strong>Fine Imposed:</strong> ₹${issue.fineLevied}</div>` : ''}
+                <div>📍 <strong>Location:</strong> ${escHtml(issue.location)}</div>
+                <div>🥩 <strong>MQ-135 Gas:</strong> ${issue.mq135GasPpm ? escHtml(issue.mq135GasPpm) + ' PPM' : '340 PPM (Elevated)'}</div>
+                ${issue.fineLevied ? `<div style="color: var(--accent-danger);">⚖️ <strong>Fine Imposed:</strong> ₹${Number(issue.fineLevied) || 0}</div>` : ''}
               </div>
 
               <div class="food-action-row">
-                <button class="btn btn-sm btn-outline" style="flex: 1;" onclick="window.viewIssueDetail('${issue.id}')">
+                <button type="button" class="btn btn-sm btn-outline" style="flex: 1;" data-issue-action="view" data-issue-id="${fIdAttr}">
                   🔍 Review Details
                 </button>
                 ${!isResolved ? `
-                  <button class="btn btn-sm btn-rectify" style="flex: 1;" onclick="window.openFoodRectifyModal('${issue.id}')">
+                  <button type="button" class="btn btn-sm btn-rectify" style="flex: 1;" data-issue-action="rectify" data-issue-id="${fIdAttr}">
                     🛠️ Rectify Problem
                   </button>
                 ` : `
@@ -5146,32 +5225,33 @@
           const isOnSite = (currentWorkerStatus === 'On Site - Conducting Work' || Boolean(issue.arrivedTimestamp)) && !isCompletedAwaiting;
           const isEnRoute = (currentWorkerStatus === 'En Route to Site' || Boolean(issue.enRouteTimestamp && !issue.arrivedTimestamp)) && !isOnSite && !isCompletedAwaiting;
 
+          const wIdAttr = escHtml(issue.id);
           return `
             <div class="issue-card" style="border: 1px solid ${isCompletedAwaiting ? 'rgba(234, 179, 8, 0.45)' : 'rgba(56, 189, 248, 0.35)'}; background: var(--bg-card);">
               <div class="issue-card-media">
-                <img src="${issue.imageBefore}" class="issue-card-img" alt="${issue.title}" loading="lazy">
+                <img src="${escHtml(safeImgUrl(issue.imageBefore))}" class="issue-card-img" alt="${escHtml(issue.title)}" loading="lazy">
                 <div class="issue-floating-badges">
                   <span class="badge" style="background: ${isCompletedAwaiting ? 'rgba(234, 179, 8, 0.2)' : isOnSite ? 'rgba(16, 185, 129, 0.2)' : isEnRoute ? 'rgba(14, 165, 233, 0.2)' : 'rgba(56, 189, 248, 0.2)'}; color: ${isCompletedAwaiting ? '#facc15' : isOnSite ? '#34d399' : isEnRoute ? '#38bdf8' : '#38bdf8'}; border: 1px solid ${isCompletedAwaiting ? '#eab308' : isOnSite ? '#10b981' : isEnRoute ? '#0284c7' : '#0284c7'}; font-weight: 700;">
                     ${isCompletedAwaiting ? 'AWAITING VERIFICATION' : isOnSite ? 'ON SITE' : isEnRoute ? 'EN ROUTE' : 'ASSIGNED'}
                   </span>
-                  <span class="issue-sla-pill ${isEscalated ? 'text-danger' : ''}">${isEscalated ? '⚠️ SLA BREACHED' : '⏱️ ' + (issue.slaHoursLeft || 48) + 'h SLA left'}</span>
+                  <span class="issue-sla-pill ${isEscalated ? 'text-danger' : ''}">${isEscalated ? '⚠️ SLA BREACHED' : '⏱️ ' + (Number(issue.slaHoursLeft) || 48) + 'h SLA left'}</span>
                 </div>
               </div>
               <div class="issue-card-body">
                 <div class="issue-meta-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                  <span class="cat-badge">${issue.deptIcon || '🏢'} ${issue.deptName || 'Sanitation'}</span>
-                  <span class="badge sev-${issue.severity}">${(issue.severity || 'medium').toUpperCase()}</span>
+                  <span class="cat-badge">${escHtml(issue.deptIcon || '🏢')} ${escHtml(issue.deptName || 'Sanitation')}</span>
+                  <span class="badge sev-${escHtml(issue.severity)}">${escHtml((issue.severity || 'medium').toUpperCase())}</span>
                 </div>
-                <div style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8; font-size: 0.85rem; margin-bottom: 0.25rem;">${issue.id}</div>
-                <h3 class="issue-title" style="color: var(--text-bright); margin: 0 0 0.4rem 0;">${issue.title}</h3>
-                <p class="issue-desc">${issue.description}</p>
+                <div style="font-family: var(--font-mono); font-weight: 700; color: #38bdf8; font-size: 0.85rem; margin-bottom: 0.25rem;">${wIdAttr}</div>
+                <h3 class="issue-title" style="color: var(--text-bright); margin: 0 0 0.4rem 0;">${escHtml(issue.title)}</h3>
+                <p class="issue-desc">${escHtml(issue.description)}</p>
                 <div class="issue-location-row" style="margin-bottom: 0.6rem;">
                   <span>📍</span>
-                  <span><strong>${issue.location}</strong></span>
+                  <span><strong>${escHtml(issue.location)}</strong></span>
                 </div>
 
                 <div style="background: var(--bg-elevated); border: 1px solid var(--border); padding: 0.6rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.78rem; color: var(--text-primary); margin-bottom: 0.85rem;">
-                  <div>👷 <strong>Squad:</strong> ${issue.assignedWorker || 'Squad 4'} • <span style="color: ${isCompletedAwaiting ? 'var(--accent-warning)' : isOnSite ? 'var(--accent-success)' : 'var(--accent-primary)'}; font-weight: 700;">Current status: ${currentWorkerStatus}</span></div>
+                  <div>👷 <strong>Squad:</strong> ${escHtml(issue.assignedWorker || 'Squad 4')} • <span style="color: ${isCompletedAwaiting ? 'var(--accent-warning)' : isOnSite ? 'var(--accent-success)' : 'var(--accent-primary)'}; font-weight: 700;">Current status: ${escHtml(currentWorkerStatus)}</span></div>
                   <div style="color: var(--accent-warning); margin-top: 3px;">📅 <strong>Assigned Time:</strong> ${assignedTimeStr}</div>
                   ${issue.enRouteTimestamp ? `<div style="color: var(--accent-primary); margin-top: 3px;">🚗 <strong>Departed En Route:</strong> ${formatReportDateTime(issue.enRouteTimestamp)}</div>` : ''}
                   ${issue.arrivedTimestamp ? `<div style="color: var(--accent-success); margin-top: 3px;">📍 <strong>Arrived On Site:</strong> ${formatReportDateTime(issue.arrivedTimestamp)}</div>` : ''}
@@ -5179,12 +5259,12 @@
                   <div style="color: var(--text-secondary); margin-top: 3px;">⏱️ <strong>Target SLA:</strong> ${deadlineTimeStr}</div>
                   ${issue.resolutionNotes ? `
                     <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); color: var(--text-bright);">
-                      📝 <strong>Completion Note:</strong> "${issue.resolutionNotes}"
+                      📝 <strong>Completion Note:</strong> "${escHtml(issue.resolutionNotes)}"
                     </div>
                   ` : ''}
                   ${issue.supervisorNotes ? `
                     <div style="margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--border); color: var(--accent-primary);">
-                      📋 <strong>Supervisor Instruction:</strong> ${issue.supervisorNotes}
+                      📋 <strong>Supervisor Instruction:</strong> ${escHtml(issue.supervisorNotes)}
                     </div>
                   ` : ''}
                 </div>
@@ -5198,21 +5278,21 @@
                       Remediation notes &amp; proof submitted • Municipal sign-off pending
                     </div>
                   ` : isOnSite ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.openWorkerCompleteModal('${issue.id}')" style="width: 100%; background: linear-gradient(135deg, #059669, #10b981); font-weight: 700; cursor: pointer; padding: 0.55rem; color: white;">
+                    <button type="button" class="btn btn-primary btn-sm" data-issue-action="workerComplete" data-issue-id="${wIdAttr}" style="width: 100%; background: linear-gradient(135deg, #059669, #10b981); font-weight: 700; cursor: pointer; padding: 0.55rem; color: white;">
                       <span>🛠️</span> Complete Work &amp; Submit Proof
                     </button>
                     <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(15, 118, 110, 0.10); border: 1px solid rgba(15, 118, 110, 0.25); border-radius: 6px; font-size: 0.74rem; color: var(--accent-success); text-align: center;">
                       🟢 On Site • Conduct Remediation &amp; Submit Proof
                     </div>
                   ` : isEnRoute ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.markWorkerTaskArrived('${issue.id}')" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
+                    <button type="button" class="btn btn-primary btn-sm" data-issue-action="workerArrived" data-issue-id="${wIdAttr}" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
                       <span>📍</span> Mark Arrived at Site
                     </button>
                     <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(29, 78, 216, 0.08); border: 1px solid rgba(29, 78, 216, 0.22); border-radius: 6px; font-size: 0.74rem; color: var(--accent-primary); text-align: center;">
                       🚗 En Route to Site • Log Arrival when on Site
                     </div>
                   ` : `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.startWorkerTaskEnRoute('${issue.id}')" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
+                    <button type="button" class="btn btn-primary btn-sm" data-issue-action="workerEnRoute" data-issue-id="${wIdAttr}" style="width: 100%; font-weight: 700; cursor: pointer; padding: 0.55rem;">
                       <span>🚗</span> Start En Route
                     </button>
                     <div style="width: 100%; padding: 0.35rem 0.5rem; background: rgba(29, 78, 216, 0.08); border: 1px solid rgba(29, 78, 216, 0.22); border-radius: 6px; font-size: 0.74rem; color: var(--accent-primary); text-align: center;">
@@ -5221,10 +5301,10 @@
                   `}
                   ${issue.rejectionReason ? `
                     <div style="margin-top: 4px; padding: 4px 8px; background: rgba(220, 38, 38, 0.10); border: 1px solid rgba(220, 38, 38, 0.3); border-radius: 4px; font-size: 0.74rem; color: var(--accent-danger);">
-                      ⚠️ Officer Feedback: ${issue.rejectionReason}
+                      ⚠️ Officer Feedback: ${escHtml(issue.rejectionReason)}
                     </div>
                   ` : ''}
-                  <button type="button" class="btn btn-outline btn-sm" onclick="window.viewIssueDetail('${issue.id}')" title="Inspect Ticket Details" style="width: 100%; border-color: var(--border); color: var(--text-bright); cursor: pointer;">
+                  <button type="button" class="btn btn-outline btn-sm" data-issue-action="view" data-issue-id="${wIdAttr}" title="Inspect Ticket Details" style="width: 100%; border-color: var(--border); color: var(--text-bright); cursor: pointer;">
                     <span>🔍</span> Inspect Work Order Details
                   </button>
                 </div>
@@ -5248,10 +5328,11 @@
           const resolvedTimeStr = formatReportDateTime(resolvedTs);
           const turnaroundStr = calculateSlaTurnaround(issue.timestamp, resolvedTs, issue);
 
+          const wcIdAttr = escHtml(issue.id);
           return `
             <div class="issue-card" style="border: 1px solid rgba(16, 185, 129, 0.3); background: var(--bg-card);">
               <div class="issue-card-media" style="position: relative;">
-                <img src="${issue.imageAfter || issue.imageBefore}" class="issue-card-img" alt="${issue.title}" loading="lazy">
+                <img src="${escHtml(safeImgUrl(issue.imageAfter || issue.imageBefore))}" class="issue-card-img" alt="${escHtml(issue.title)}" loading="lazy">
                 <div class="issue-floating-badges">
                   <span class="badge badge-resolved">✓ RESOLVED</span>
                   <span class="issue-sla-pill" style="background: rgba(16, 185, 129, 0.85); color: white;">${turnaroundStr}</span>
@@ -5259,13 +5340,13 @@
               </div>
               <div class="issue-card-body">
                 <div class="issue-meta-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                  <span class="cat-badge">${issue.deptIcon || '🏢'} ${issue.deptName || 'Sanitation'}</span>
+                  <span class="cat-badge">${escHtml(issue.deptIcon || '🏢')} ${escHtml(issue.deptName || 'Sanitation')}</span>
                   <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid #10b981;">CLEARED</span>
                 </div>
-                <h3 class="issue-title" style="color: var(--text-bright);">${issue.title}</h3>
+                <h3 class="issue-title" style="color: var(--text-bright);">${escHtml(issue.title)}</h3>
                 <div class="issue-location-row" style="margin-bottom: 0.6rem;">
                   <span>📍</span>
-                  <span>${issue.location}</span>
+                  <span>${escHtml(issue.location)}</span>
                 </div>
 
                 <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); font-size: 0.76rem; color: #cbd5e1; margin-bottom: 0.85rem;">
@@ -5273,7 +5354,7 @@
                   <div style="color: #94a3b8; font-size: 0.72rem; margin-top: 2px;">Verification: On-Site Photographic Evidence Approved</div>
                 </div>
 
-                <button type="button" class="btn btn-outline btn-sm" style="width: 100%; border-color: #38bdf8; color: #38bdf8; cursor: pointer;" onclick="window.viewIssueDetail('${issue.id}')">
+                <button type="button" class="btn btn-outline btn-sm" style="width: 100%; border-color: #38bdf8; color: #38bdf8; cursor: pointer;" data-issue-action="view" data-issue-id="${wcIdAttr}">
                   <span>📜</span> View Full Audit Trail & Proof
                 </button>
               </div>
@@ -5403,7 +5484,7 @@
       if (typeof window.syncMunicipalPerspectiveFromAuth === 'function') {
         window.syncMunicipalPerspectiveFromAuth();
       }
-      setTimeout(() => initGISMap([17.0010, 81.8045], 14), 120);
+      setTimeout(() => initGISMap([16.9600, 82.2400], 14), 120);
     } else if (sessionDept === 'food') {
       const fView = document.getElementById('foodSafetyMasterView');
       if (fView) fView.classList.add('active');
@@ -5691,7 +5772,7 @@
     if (q.includes('who created') || q.includes('team') || q.includes('author') || q.includes('developer') || q.includes('college') || q.includes('aditya') || q.includes('mentor')) {
       return `
         🎓 <strong>Smart Civic Connect — Project Credits:</strong><br>
-        Innovated by <strong>Team Civic Tech Innovators</strong> (Aditya University, Surampalem):<br>
+        Innovated by <strong>Team Civic Tech Innovators</strong> (Kakinada Municipal Smart Civic Lab):<br>
         • 👨‍💻 <strong>K.H. Sameer Reddy</strong> (Research & Operations Lead)<br>
         • 🛠️ <strong>K. Mukundha</strong> (Lead Developer & System Architect)<br>
         • 📢 <strong>N. Ramya Spoorthi</strong> (Communications & Public Safety)<br>
@@ -5814,7 +5895,7 @@
         const pending = issues.filter(i => i.status !== 'resolved');
         return `
           🚨 <strong>48h SLA Escalation Intelligence:</strong><br><br>
-          • <strong>Active Unresolved Queue:</strong> ${pending.length} tickets across Surampalem & regional zones.<br>
+          • <strong>Active Unresolved Queue:</strong> ${pending.length} tickets across Kakinada & regional zones.<br>
           • <strong>Highest Priority:</strong> <code>ISS-2026-00124</code> (11KV Transformer Sparking - 30h SLA left).<br>
           • <strong>Auto-Escalation Rule:</strong> Any ticket reaching &lt;6h triggers automated SMS dispatch to Zonal Field Inspector; tickets exceeding 48h are routed to the Municipal Commissioner's red queue.
         `;
@@ -5833,7 +5914,7 @@
       if (q.includes('feeder') || q.includes('scada') || q.includes('power') || q.includes('outage') || q.includes('electric') || q.includes('transformer')) {
         return `
           ⚡ <strong>SCADA Substation 33/11KV Telemetry:</strong><br><br>
-          • <strong>Surampalem Central Substation:</strong> 14/16 Feeders Operational (87.5% Grid Load).<br>
+          • <strong>Kakinada Central Substation:</strong> 14/16 Feeders Operational (87.5% Grid Load).<br>
           • <strong>Active Outage:</strong> <em>Feeder #4 (Ward 12 Gandhi Road)</em> — Tripped due to jumper flashover.<br>
           • <strong>Affected Load:</strong> ~450 Commercial & Residential meters.<br>
           • <strong>Deployment:</strong> Lineman Suresh Kumar & Squad B deployed with replacement bushing. ETA: <strong>35 Minutes</strong>.
@@ -5843,7 +5924,7 @@
       if (q.includes('red zone') || q.includes('gis') || q.includes('map') || q.includes('hotspot') || q.includes('priority zone') || q.includes('density')) {
         return `
           🗺️ <strong>GIS High Priority Zone Spatial Cluster Analysis:</strong><br><br>
-          • <strong>Active High Priority Zone #12:</strong> <em>Ward 12 Market Junction, Surampalem</em> (Pulsing Red Perimeter on GIS Map).<br>
+          • <strong>Active High Priority Zone #12:</strong> <em>Main Road Market Junction (Ward 12), Kakinada</em> (Pulsing Red Perimeter on GIS Map).<br>
           • <strong>Incident Density:</strong> 3 overlapping complaints (Commercial dumping + Transformer sparking + Street market waste).<br>
           • <strong>Recommendation:</strong> Station a permanent 3-in-1 CCTV pole with ANPR and deploy a dedicated night tipper squad.
         `;
@@ -6083,7 +6164,7 @@
   // =========================================================================
   // 8.1 LIVE GPS GEOLOCATION & KAKINADA 66-WARD GEOSPATIAL ENGINE
   // =========================================================================
-  let currentDetectedGpsCoords = { lat: 17.0010, lng: 81.8045, accuracy: 4 };
+  let currentDetectedGpsCoords = { lat: 16.9600, lng: 82.2400, accuracy: 4 };
   let currentGpsLockedByBrowser = false;
   let currentGpsDenied = false;
   let currentLocationSource = 'DEFAULT';
@@ -6240,8 +6321,8 @@
 
     const cityEl = document.getElementById('modalReportCity');
     const defaultKmc = [16.9600, 82.2400];
-    const targetLat = (lat !== null && lat !== undefined) ? lat : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[0] : 17.0010);
-    const targetLng = (lng !== null && lng !== undefined) ? lng : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[1] : 81.8045);
+    const targetLat = (lat !== null && lat !== undefined) ? lat : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[0] : 16.9600);
+    const targetLng = (lng !== null && lng !== undefined) ? lng : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[1] : 82.2400);
 
     if (!reportLocationMapInstance) {
       reportLocationMapInstance = L.map('reportLocationMap', { zoomControl: true }).setView([targetLat, targetLng], acc ? 15 : 13);
@@ -7103,7 +7184,7 @@
           try {
             const newTicket = db.createIssue({
               state: selectedState || 'Andhra Pradesh',
-              city: selectedCity || 'Surampalem',
+              city: selectedCity || 'Kakinada',
               ward: selectedWard !== 'all' ? selectedWard : 'Ward 12 (Market Zone)',
               street: 'Gandhi Statue Main Road',
               department: 'sanitation',
@@ -7111,7 +7192,7 @@
               deptIcon: '🏢',
               title: 'WhatsApp Report: Garbage & Roadside Litter',
               description: 'Geotagged hazard reported via Clean & Safe India WhatsApp Business Bot (+91 90000 00000).',
-              location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Surampalem',
+              location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Kakinada',
               category: 'garbage',
               categoryName: 'WhatsApp Citizen Report',
               categoryIcon: '📱',
@@ -7149,7 +7230,7 @@
           try {
             const newTicket = db.createIssue({
               state: selectedState || 'Andhra Pradesh',
-              city: selectedCity || 'Surampalem',
+              city: selectedCity || 'Kakinada',
               ward: selectedWard !== 'all' ? selectedWard : 'Ward 12 (Market Zone)',
               street: 'Commercial Complex Lane',
               department: 'electricity',
@@ -7157,7 +7238,7 @@
               deptIcon: '⚡',
               title: 'WhatsApp Report: Electricity Power Sparking',
               description: 'Power grid fault reported via WhatsApp Business.',
-              location: 'Ward 12 (Market Zone), Commercial Complex Lane, Surampalem',
+              location: 'Ward 12 (Market Zone), Commercial Complex Lane, Kakinada',
               category: 'transformer_damage',
               categoryName: 'Electrical Sparking',
               categoryIcon: '⚡',
@@ -7183,8 +7264,8 @@
       } else if (isLocation || q.includes('location') || q.includes('gps') || q.includes('pin')) {
         replyContent = `
           📍 <strong>Live GPS Geotag Received:</strong><br>
-          • <strong>Coordinates:</strong> 17.0010° N, 81.8045° E<br>
-          • <strong>Ward Jurisdiction:</strong> Ward 12 Market Zone, Surampalem (Andhra Pradesh)<br>
+          • <strong>Coordinates:</strong> 16.9600° N, 82.2400° E<br>
+          • <strong>Ward Jurisdiction:</strong> Ward 12 Market Zone, Kakinada (Andhra Pradesh)<br>
           • <strong>Nearest Municipal Squad:</strong> Collection Truck AP-05-TX (400m away).
         `;
         const curUser = auth.getUser();
@@ -7251,7 +7332,7 @@
       );
     } else if (type === 'location') {
       window.handleSendWaMessage(
-        '📍 [GPS Location Pin Shared: 17.0010° N, 81.8045° E - Ward 12 Market Junction]',
+        '📍 [GPS Location Pin Shared: 16.9600° N, 82.2400° E - Ward 12 Market Junction]',
         null,
         true
       );
@@ -7372,23 +7453,25 @@
       });
       const data = await res.json();
 
-      if (data.success && data.otp) {
-        // Reveal Step 2
+      if (data.success) {
+        // Reveal Step 2 (OTP is never echoed in API response)
         const verifyStep = document.getElementById('regOtpVerifyStep');
         const sendStep = document.getElementById('regOtpSendStep');
         if (verifyStep) verifyStep.style.display = 'block';
         if (sendStep) sendStep.style.display = 'none';
 
-        // Display OTP Banner
         const codeText = document.getElementById('regOtpCodeText');
-        if (codeText) codeText.textContent = data.otp;
+        if (codeText) {
+          codeText.textContent = data.emailDelivered
+            ? 'Sent to your email inbox'
+            : 'SMTP not configured on server';
+        }
 
-        // Auto-fill OTP field for effortless onboarding
         const otpInput = document.getElementById('regOtpInput');
-        if (otpInput) otpInput.value = data.otp;
+        if (otpInput) otpInput.value = '';
 
         playNotificationSound('chime');
-        showToast(`🔐 Verification OTP Dispatched: ${data.otp}`, 'reward', '📩');
+        showToast(data.message || 'Verification OTP request processed.', data.emailDelivered ? 'reward' : 'info', '📩');
 
         // Start 60s Resend countdown
         let secondsLeft = 60;
@@ -7429,9 +7512,12 @@
     const headerDesc = document.getElementById('authCardHeaderDesc');
     const submitBtn = document.getElementById('authSubmitBtn');
     const emailInput = document.getElementById('authEmailInput');
+    const demoEmailEl = document.getElementById('demoCredsEmail');
+    const munQuickSel = document.getElementById('municipalRoleQuickSelect');
 
     if (submode === 'worker') {
       activeAuthDept = 'worker';
+      if (munQuickSel) munQuickSel.style.display = 'none';
       if (adminBtn) {
         adminBtn.style.background = 'transparent';
         adminBtn.style.color = '#94a3b8';
@@ -7448,9 +7534,11 @@
         submitBtn.style.color = "#060911";
         submitBtn.innerHTML = "<span>👷</span> Access Field Squad Portal";
       }
-      if (emailInput) emailInput.placeholder = "e.g. worker@municipality.gov.in";
+      if (emailInput) emailInput.placeholder = "e.g. worker4@municipality.gov.in";
+      if (demoEmailEl && SYSTEM_ACCOUNTS.worker) demoEmailEl.textContent = SYSTEM_ACCOUNTS.worker.email;
     } else {
       activeAuthDept = 'municipal';
+      if (munQuickSel) munQuickSel.style.display = 'block';
       if (adminBtn) {
         adminBtn.style.background = '#38bdf8';
         adminBtn.style.color = '#060911';
@@ -7468,6 +7556,20 @@
         submitBtn.innerHTML = "<span>🛡️</span> Access Municipal Command";
       }
       if (emailInput) emailInput.placeholder = "e.g. official@kakinadamc.gov.in";
+      if (demoEmailEl && SYSTEM_ACCOUNTS.municipal) demoEmailEl.textContent = SYSTEM_ACCOUNTS.municipal.email;
+    }
+  };
+
+  window.fillDemoCredentials = function() {
+    const deptAcc = SYSTEM_ACCOUNTS[activeAuthDept] || SYSTEM_ACCOUNTS.citizen;
+    const emailInput = document.getElementById('authEmailInput');
+    const passInput = document.getElementById('authPasswordInput');
+    if (emailInput && passInput && deptAcc.email) {
+      emailInput.value = deptAcc.email;
+      passInput.value = deptAcc.password || 'KmcDemo@2026';
+      if (typeof window.showToast === 'function') {
+        window.showToast(`Loaded demo credentials for ${deptAcc.deptTitle}`, 'info', '🔑');
+      }
     }
   };
 
@@ -7485,8 +7587,13 @@
     const munSubModeToggle = document.getElementById('municipalAuthSubModeToggle');
     const registerHint = document.getElementById('citizenRegisterHintLink');
     const emailInput = document.getElementById('authEmailInput');
+    const demoEmailEl = document.getElementById('demoCredsEmail');
+    const munQuickSel = document.getElementById('municipalRoleQuickSelect');
+    const deptAcc = SYSTEM_ACCOUNTS[dept] || SYSTEM_ACCOUNTS.citizen;
 
     if (dept === 'citizen') {
+      if (munQuickSel) munQuickSel.style.display = 'none';
+      if (demoEmailEl && deptAcc.email) demoEmailEl.textContent = deptAcc.email;
       if (headerTitle) headerTitle.textContent = "Citizen Portal Login";
       if (headerDesc) headerDesc.textContent = "Report civic issues, track 48h SLA & earn citizen credits";
       if (submitBtn) {
@@ -7510,6 +7617,8 @@
       if (regForm) regForm.style.display = 'none';
       window.switchMunicipalAuthSubMode('admin');
     } else if (dept === 'food') {
+      if (munQuickSel) munQuickSel.style.display = 'none';
+      if (demoEmailEl && SYSTEM_ACCOUNTS.food) demoEmailEl.textContent = SYSTEM_ACCOUNTS.food.email;
       if (headerTitle) headerTitle.textContent = "Food Safety Authority (FSO) Login";
       if (headerDesc) headerDesc.textContent = "Official food hygiene inspections & digital QR certification";
       if (submitBtn) {
@@ -7651,7 +7760,7 @@
     if (mobileTargetBtn) mobileTargetBtn.classList.add('active');
 
     if (tabName === 'heatmap') {
-      setTimeout(() => initGISMap([17.0010, 81.8045], 14), 100);
+      setTimeout(() => initGISMap([16.9600, 82.2400], 14), 100);
     }
     if (tabName === 'hotspots') {
       renderPredictiveHotspotsUI();
@@ -7730,7 +7839,7 @@
     } else if (descInput && descInput.value.trim().length >= 6) {
       window.triggerRealtimeTriage(descInput.value);
     }
-    window.handleModalCityChange(document.getElementById('modalReportCity')?.value || 'Surampalem');
+    window.handleModalCityChange(document.getElementById('modalReportCity')?.value || 'Kakinada');
     window.openModal('reportIssueModal');
     setTimeout(() => {
       const hasLocked = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null;
@@ -7955,9 +8064,9 @@
     const email = user.email || (isDefaultKrish ? 'krish.varma@cleanindia.gov.in' : 'citizen@cleanindia.gov.in');
     const phone = user.phone || (isDefaultKrish ? '+91 94401 88421' : '+91 98480 22334');
     const state = user.jurisdictionState || 'Andhra Pradesh';
-    const city = user.jurisdictionCity || 'Surampalem';
+    const city = user.jurisdictionCity || 'Kakinada';
     const ward = user.jurisdictionWard || 'Ward 12 (Market Zone)';
-    const address = user.permanentAddress || (isDefaultKrish ? 'Plot 18, Gandhi Nagar Main Road, Ward 12, Surampalem, Andhra Pradesh - 533437' : `${ward}, ${city}, ${state}`);
+    const address = user.permanentAddress || (isDefaultKrish ? 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001' : `${ward}, ${city}, ${state}`);
 
     // Compute initials from full name
     let avatar = user.avatar;
@@ -7972,8 +8081,8 @@
     const maskedAadhaar = 'XXXX-XXXX-' + (officialId ? String(officialId).slice(-4) : '8941');
 
     // Geo coordinates lookup based on city
-    let homeLat = 17.0042;
-    let homeLng = 81.8021;
+    let homeLat = 16.9640;
+    let homeLng = 82.2390;
     const cityLower = (city || '').toLowerCase();
     if (cityLower.includes('kakinada')) {
       homeLat = 16.9891; homeLng = 82.2475;
@@ -8047,7 +8156,7 @@
     }
 
     const name = (issue && issue.reportedBy) || 'Ward Resident';
-    const city = (issue && issue.city) || (issue && issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue && issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : 'Surampalem');
+    const city = (issue && issue.city) || (issue && issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue && issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : 'Kakinada');
     const state = (issue && issue.state) || (city === 'Chennai' ? 'Tamil Nadu' : city === 'New Delhi' ? 'Delhi NCR' : 'Andhra Pradesh');
     
     return {
@@ -8057,8 +8166,8 @@
       phone: '+91 94401 88421',
       permanentAddress: `Plot 18, Gandhi Nagar Main Road, ${(issue && issue.ward) || 'Central Ward'}, ${city}, ${state} - 533437`,
       homeGps: {
-        lat: Number((issue && issue.lat) || 17.0042),
-        lng: Number((issue && issue.lng) || 81.8021),
+        lat: Number((issue && issue.lat) || 16.9640),
+        lng: Number((issue && issue.lng) || 82.2390),
         city: city,
         district: city,
         state: state
@@ -8096,8 +8205,8 @@
     }
 
     // Dual-Location Logic: Compare Citizen Permanent Residence vs Incident Reporting GPS
-    const homeLat = Number(profile.homeGps?.lat || 17.0042);
-    const homeLng = Number(profile.homeGps?.lng || 81.8021);
+    const homeLat = Number(profile.homeGps?.lat || 16.9640);
+    const homeLng = Number(profile.homeGps?.lng || 82.2390);
     const incidentLat = Number(issue.lat || homeLat);
     const incidentLng = Number(issue.lng || homeLng);
 
@@ -8105,7 +8214,7 @@
     const isCrossCity = distanceKm >= 25;
 
     // Determine Incident Municipal Jurisdiction
-    const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : profile.homeCity || 'Surampalem');
+    const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : profile.homeCity || 'Kakinada');
     const deptName = issue.deptName || 'Municipal Administration & Urban Development';
 
     const crossCityHTML = isCrossCity ? `
@@ -8406,18 +8515,18 @@
       const deptIcon = issue.deptIcon || '🏢';
       const deptName = issue.deptName || 'Sanitation & Civic Works';
       const issueTitle = issue.title || 'Civic Grievance';
-      const issueLocation = issue.location || 'Surampalem, Andhra Pradesh';
+      const issueLocation = issue.location || 'Kakinada, Andhra Pradesh';
       const imgBefore = issue.imageBefore || (issue.department === 'electricity' ? 'assets/civic/electric_hazard.jpg' : issue.department === 'roads' ? 'assets/civic/pothole_damage.jpg' : issue.department === 'water_supply' ? 'assets/civic/water_leak.jpg' : issue.department === 'food_safety' ? 'assets/civic/food_stall.jpg' : 'assets/civic/garbage_overflow.jpg');
 
       // 0. Dual-Location & Verified Reporter Profile Snapshot
       const reporterProfile = getIssueReporterProfile(issue);
-      const homeLat = Number(reporterProfile.homeGps?.lat || 17.0042);
-      const homeLng = Number(reporterProfile.homeGps?.lng || 81.8021);
+      const homeLat = Number(reporterProfile.homeGps?.lat || 16.9640);
+      const homeLng = Number(reporterProfile.homeGps?.lng || 82.2390);
       const incidentLat = Number(issue.lat || homeLat);
       const incidentLng = Number(issue.lng || homeLng);
       const distanceKm = calculateHaversineDistanceKm(homeLat, homeLng, incidentLat, incidentLng);
       const isCrossCity = distanceKm >= 25;
-      const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : reporterProfile.homeCity || 'Surampalem');
+      const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : reporterProfile.homeCity || 'Kakinada');
 
       // 1. Deterministic Query: Related issues in same ward & category/department
       const relatedIssues = (db.issues || []).filter(other => {
@@ -8459,7 +8568,7 @@
           icon: '📝',
           state: 'completed',
           timeStr: reportedTimeStr,
-          desc: `Complaint registered by <strong>${issue.reportedBy || 'Citizen'}</strong> with GPS geotagged coordinates (<code>${issue.lat || 17.0010}° N, ${issue.lng || 81.8045}° E</code>) and initial photographic proof.`,
+          desc: `Complaint registered by <strong>${issue.reportedBy || 'Citizen'}</strong> with GPS geotagged coordinates (<code>${issue.lat || 16.9600}° N, ${issue.lng || 82.2400}° E</code>) and initial photographic proof.`,
           subMeta: [
             `📍 ${issue.location || issue.ward || 'Ward Zone'}`,
             `👤 Citizen ID: ${issue.reportedById || issue.userId || 'CIT-101'}`,
@@ -8730,17 +8839,17 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
               <div>
                 <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
-                  <span class="cat-badge">${deptIcon} ${deptName}</span>
-                  <span class="badge badge-${status}">${status.replace('_', ' ').toUpperCase()}</span>
-                  <span class="badge sev-${(issue.severity || 'medium').toLowerCase()}">${severity}</span>
+                  <span class="cat-badge">${escHtml(deptIcon)} ${escHtml(deptName)}</span>
+                  <span class="badge badge-${escHtml(status)}">${escHtml(status.replace('_', ' ').toUpperCase())}</span>
+                  <span class="badge sev-${escHtml((issue.severity || 'medium').toLowerCase())}">${escHtml(severity)}</span>
                 </div>
-                <h2 style="font-size: 1.35rem; color: var(--text-bright); margin: 0.2rem 0 0.4rem;">${issueTitle}</h2>
+                <h2 style="font-size: 1.35rem; color: var(--text-bright); margin: 0.2rem 0 0.4rem;">${escHtml(issueTitle)}</h2>
                 <div style="font-size: 0.85rem; color: #94a3b8; display: flex; align-items: center; gap: 0.4rem;">
-                  <span>📍</span> <span>${issueLocation}</span>
+                  <span>📍</span> <span>${escHtml(issueLocation)}</span>
                 </div>
               </div>
               <div style="text-align: right;">
-                <div style="font-family: var(--font-mono); font-size: 1.05rem; color: #38bdf8; font-weight: 800;">${issue.id || 'ISS-2026'}</div>
+                <div style="font-family: var(--font-mono); font-size: 1.05rem; color: #38bdf8; font-weight: 800;">${escHtml(issue.id || 'ISS-2026')}</div>
                 <div style="margin-top: 0.5rem;">
                   ${isResolved ? `
                     <div class="sla-live-badge sla-resolved">
@@ -8788,10 +8897,10 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.4rem;">
               <div style="display: flex; align-items: center; gap: 0.45rem;">
                 <span style="font-size: 1.1rem;">👤</span>
-                <span style="font-weight: 800; font-size: 0.88rem; color: var(--accent-primary);">REPORTED BY: ${reporterProfile.fullName}</span>
+                <span style="font-weight: 800; font-size: 0.88rem; color: var(--accent-primary);">REPORTED BY: ${escHtml(reporterProfile.fullName)}</span>
                 <span class="badge" style="background: rgba(16, 185, 129, 0.14); color: var(--accent-success); border: 1px solid var(--accent-success); font-size: 0.68rem; font-weight: 700;">✓ e-KYC Verified</span>
               </div>
-              <button type="button" class="btn btn-sm btn-outline" onclick="window.openReporterProfile('${issue.id}')" style="font-size: 0.74rem; padding: 0.25rem 0.65rem; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
+              <button type="button" class="btn btn-sm btn-outline" data-issue-action="profile" data-issue-id="${escHtml(issue.id)}" style="font-size: 0.74rem; padding: 0.25rem 0.65rem; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
                 <span>🔍</span> Inspect Verified Identity Card
               </button>
             </div>
@@ -8810,7 +8919,7 @@
 
             <div style="margin-top: 0.6rem; font-size: 0.74rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
               <span>${isCrossCity ? '✈️ Cross-City Grievance:' : '📍 Local Ward Grievance:'}</span>
-              <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Surampalem'}</strong>.</span>
+              <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Kakinada'}</strong>.</span>
             </div>
           </div>
 
@@ -8915,33 +9024,33 @@
               </div>
               <div style="background: rgba(255,255,255,0.03); padding: 0.5rem 0.65rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
                 <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Parent / Corroborated Ticket:</span>
-                <strong style="color: var(--text-bright);">${issue.parentIssueId ? `<a href="javascript:void(0)" onclick="window.viewIssueDetail('${issue.parentIssueId}')" style="color: #38bdf8; text-decoration: underline;">#${issue.parentIssueId}</a>` : (issue.identityMatchedIssueId ? `<a href="javascript:void(0)" onclick="window.viewIssueDetail('${issue.identityMatchedIssueId}')" style="color: #38bdf8; text-decoration: underline;">#${issue.identityMatchedIssueId}</a>` : 'Root Ticket (Primary)')}</strong>
+                <strong style="color: var(--text-bright);">${issue.parentIssueId ? `<a href="javascript:void(0)" data-issue-action="view" data-issue-id="${escHtml(issue.parentIssueId)}" style="color: #38bdf8; text-decoration: underline;">#${escHtml(issue.parentIssueId)}</a>` : (issue.identityMatchedIssueId ? `<a href="javascript:void(0)" data-issue-action="view" data-issue-id="${escHtml(issue.identityMatchedIssueId)}" style="color: #38bdf8; text-decoration: underline;">#${escHtml(issue.identityMatchedIssueId)}</a>` : 'Root Ticket (Primary)')}</strong>
               </div>
               <div style="background: rgba(255,255,255,0.03); padding: 0.5rem 0.65rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
                 <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Evidence Fingerprint:</span>
-                <strong style="color: ${issue.evidenceHash ? '#34d399' : '#94a3b8'};">${issue.evidenceHash ? `SHA-256: ${issue.evidenceHash.substring(0, 10)}...` : 'Evidence similarity unavailable'}</strong>
+                <strong style="color: ${issue.evidenceHash ? '#34d399' : '#94a3b8'};">${issue.evidenceHash ? `SHA-256: ${escHtml(issue.evidenceHash.substring(0, 10))}...` : 'Evidence similarity unavailable'}</strong>
               </div>
               <div style="background: rgba(255,255,255,0.03); padding: 0.5rem 0.65rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
                 <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Identity Review Status:</span>
-                <strong style="color: ${issue.identityReviewed ? '#34d399' : '#fbbf24'};">${issue.identityReviewed ? `✓ Confirmed by ${issue.identityReviewedBy || 'Officer'}` : 'Pending Officer Verification'}</strong>
+                <strong style="color: ${issue.identityReviewed ? '#34d399' : '#fbbf24'};">${issue.identityReviewed ? `✓ Confirmed by ${escHtml(issue.identityReviewedBy || 'Officer')}` : 'Pending Officer Verification'}</strong>
               </div>
             </div>
 
             ${issue.identityReasoning ? `
               <div style="font-size: 0.76rem; color: #cbd5e1; background: rgba(147, 51, 234, 0.08); border-left: 3px solid #a855f7; padding: 0.45rem 0.65rem; border-radius: 4px; margin-bottom: 0.75rem;">
-                <strong>Identity Engine Reasoning:</strong> ${issue.identityReasoning}
+                <strong>Identity Engine Reasoning:</strong> ${escHtml(issue.identityReasoning)}
               </div>
             ` : ''}
 
             ${Number(issue.followUpCount) > 0 ? `
               <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; padding: 0.6rem 0.75rem; margin-bottom: 0.75rem; font-size: 0.78rem; color: #fde68a;">
-                🔔 <strong>Citizen Follow-up Notice:</strong> ${issue.followUpCount} citizen follow-up(s) logged confirming this issue persists on-ground. Review latest citizen comments below.
+                🔔 <strong>Citizen Follow-up Notice:</strong> ${Number(issue.followUpCount)} citizen follow-up(s) logged confirming this issue persists on-ground. Review latest citizen comments below.
               </div>
             ` : ''}
 
             ${(!isCitizen && !issue.identityReviewed) ? `
               <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.4rem;">
-                <button type="button" class="btn btn-sm btn-primary" onclick="window.reviewIncidentIdentity('${issue.id}', 'CONFIRMED')" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); font-weight: 700; font-size: 0.75rem;">
+                <button type="button" class="btn btn-sm btn-primary" data-issue-action="reviewIdentity" data-decision="CONFIRMED" data-issue-id="${escHtml(issue.id)}" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); font-weight: 700; font-size: 0.75rem;">
                   ✓ Confirm Identity Classification
                 </button>
               </div>
@@ -9107,16 +9216,16 @@
               </div>
 
               <div style="background: rgba(56, 189, 248, 0.06); padding: 0.65rem 0.85rem; border-left: 3px solid #38bdf8; border-radius: 4px; font-size: 0.8rem; color: #cbd5e1; line-height: 1.45; margin-bottom: 0.75rem;">
-                <strong>Operational Recommendation:</strong> ${issue.aiReasoning || issue.imageAiReasoning || 'Triage criteria verified against standard municipal guidelines. Recommend priority squad deployment.'}
+                <strong>Operational Recommendation:</strong> ${escHtml(issue.aiReasoning || issue.imageAiReasoning || 'Triage criteria verified against standard municipal guidelines. Recommend priority squad deployment.')}
               </div>
 
               ${Number(issue.imageOfficerVerified) === -1 && issue.imageOfficerOverrideReason ? `
                 <div style="margin-bottom: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(239, 68, 68, 0.08); border-left: 3px solid #ef4444; border-radius: 4px; font-size: 0.8rem; color: #fca5a5;">
-                  <strong>Officer Override Justification:</strong> ${issue.imageOfficerOverrideReason}
+                  <strong>Officer Override Justification:</strong> ${escHtml(issue.imageOfficerOverrideReason)}
                 </div>
               ` : Number(issue.imageOfficerVerified) === 1 ? `
                 <div style="margin-bottom: 0.75rem; padding: 0.6rem 0.85rem; background: rgba(16, 185, 129, 0.08); border-left: 3px solid #10b981; border-radius: 4px; font-size: 0.8rem; color: #6ee7b7;">
-                  <strong>Officer Verification:</strong> Validated by ${issue.verifiedByOfficer || 'Municipal Inspection Officer'}. Evidence approved for field dispatch.
+                  <strong>Officer Verification:</strong> Validated by ${escHtml(issue.verifiedByOfficer || 'Municipal Inspection Officer')}. Evidence approved for field dispatch.
                 </div>
               ` : ''}
 
@@ -9126,13 +9235,13 @@
                   ⚖️ <strong>Authoritative Decision:</strong> Municipal officer confirmation required to authorize rapid fleet mobilization.
                 </div>
                 <div style="display: flex; gap: 0.5rem;">
-                  <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.76rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4); padding: 0.4rem 0.75rem; cursor: pointer;" onclick="window.officerOverrideEvidence('${issue.id}')">
+                  <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.76rem; color: #f87171; border-color: rgba(239, 68, 68, 0.4); padding: 0.4rem 0.75rem; cursor: pointer;" data-issue-action="overrideEvidence" data-issue-id="${escHtml(issue.id)}">
                     <span>✕</span> Officer Override
                   </button>
-                  <button type="button" class="btn btn-sm btn-primary" style="font-size: 0.76rem; background: #10b981; border-color: #10b981; padding: 0.4rem 0.85rem; cursor: pointer;" onclick="window.officerVerifyEvidence('${issue.id}')">
+                  <button type="button" class="btn btn-sm btn-primary" style="font-size: 0.76rem; background: #10b981; border-color: #10b981; padding: 0.4rem 0.85rem; cursor: pointer;" data-issue-action="verifyEvidence" data-issue-id="${escHtml(issue.id)}">
                     <span>✓</span> Verify Evidence
                   </button>
-                  <button type="button" class="btn btn-sm btn-primary" style="font-size: 0.76rem; background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #0284c7; padding: 0.4rem 0.85rem; cursor: pointer; font-weight: 700;" onclick="window.openAssignSquadModal('${issue.id}')">
+                  <button type="button" class="btn btn-sm btn-primary" style="font-size: 0.76rem; background: linear-gradient(135deg, #0284c7, #0369a1); border-color: #0284c7; padding: 0.4rem 0.85rem; cursor: pointer; font-weight: 700;" data-issue-action="assign" data-issue-id="${escHtml(issue.id)}">
                     <span>🚛</span> ${isSquadAssigned ? 'Reassign Squad' : 'Assign Squad'}
                   </button>
                 </div>
@@ -9183,27 +9292,27 @@
                   ? `<div class="comment-loc-pill" style="margin-top: 4px;">
                        <span>📍 Site: ${incidentLat.toFixed(4)}° N, ${incidentLng.toFixed(4)}° E</span>
                        <span>•</span>
-                       <span>🏠 Resident: Surampalem (Ward 12)</span>
+                       <span>🏠 Resident: Kakinada (Ward 12)</span>
                      </div>`
                   : '';
 
                 const profileBtn = (isKrishComment || (!isOfficerComment && !isWatchdog && !isSquadComment))
-                  ? `<button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 1px 6px; color: #38bdf8; border-color: rgba(56,189,248,0.3); cursor: pointer;" onclick="event.stopPropagation(); window.openReporterProfile('${issue.id}')" title="Inspect this citizen's verified residential address">👤 Profile</button>`
+                  ? `<button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 1px 6px; color: #38bdf8; border-color: rgba(56,189,248,0.3); cursor: pointer;" data-issue-action="profile" data-issue-id="${escHtml(issue.id)}" data-stop-prop="1" title="Inspect this citizen's verified residential address">👤 Profile</button>`
                   : '';
 
                 return `
                   <div style="background: rgba(255, 255, 255, 0.04); border-left: 3px solid ${isOfficerComment ? '#38bdf8' : isSquadComment ? '#c084fc' : isWatchdog ? '#94a3b8' : '#10b981'}; border-radius: 6px; padding: 0.65rem 0.85rem; font-size: 0.82rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; gap: 0.3rem;">
                       <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-                        <strong style="color: ${isOfficerComment ? '#38bdf8' : isSquadComment ? '#c084fc' : isWatchdog ? '#cbd5e1' : '#34d399'};">${c.author || 'Civic Guardian'}</strong>
+                        <strong style="color: ${isOfficerComment ? '#38bdf8' : isSquadComment ? '#c084fc' : isWatchdog ? '#cbd5e1' : '#34d399'};">${escHtml(c.author || 'Civic Guardian')}</strong>
                         ${roleBadge}
                       </div>
                       <div style="display: flex; align-items: center; gap: 0.4rem;">
-                        <span style="font-size: 0.72rem; color: #94a3b8;">${c.time || 'Recently'}</span>
+                        <span style="font-size: 0.72rem; color: #94a3b8;">${escHtml(c.time || 'Recently')}</span>
                         ${profileBtn}
                       </div>
                     </div>
-                    <div style="color: #e2e8f0; line-height: 1.45;">${c.text}</div>
+                    <div style="color: #e2e8f0; line-height: 1.45;">${escHtml(c.text)}</div>
                     ${locationTag}
                   </div>
                 `;
@@ -9214,8 +9323,8 @@
 
             <!-- Add Comment Input Box -->
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <input type="text" id="issueCommentInput" class="form-input" placeholder="Add an official remark, update, or question..." style="flex: 1; font-size: 0.85rem; padding: 0.6rem 0.85rem;" onkeydown="if(event.key === 'Enter'){ window.submitComment('${issue.id}'); }">
-              <button type="button" class="btn btn-sm btn-primary" onclick="window.submitComment('${issue.id}')" style="white-space: nowrap; padding: 0.6rem 1rem;">
+              <input type="text" id="issueCommentInput" class="form-input" placeholder="Add an official remark, update, or question..." style="flex: 1; font-size: 0.85rem; padding: 0.6rem 0.85rem;">
+              <button type="button" class="btn btn-sm btn-primary" data-issue-action="submitComment" data-issue-id="${escHtml(issue.id)}" style="white-space: nowrap; padding: 0.6rem 1rem;">
                 <span>🚀</span> Post
               </button>
             </div>
@@ -9287,10 +9396,13 @@
         recSquadReason = 'Standard sanitation pushcart & routine collection squad (Squad 1)';
       }
 
-      // Fetch active registered workforce
+      // Fetch active registered workforce (Authenticated)
       let workers = [];
       try {
-        const wRes = await fetch('/api/workers');
+        const wHeaders = {};
+        const wTok = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+        if (wTok) wHeaders['Authorization'] = `Bearer ${wTok}`;
+        const wRes = await fetch('/api/workers', { headers: wHeaders });
         if (wRes.ok) {
           const wData = await wRes.json();
           if (wData.workers && wData.workers.length > 0) {
@@ -9318,15 +9430,15 @@
           <!-- 1. Grievance Reference Card -->
           <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.9rem 1.1rem;">
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem;">
-              <span style="font-family: var(--font-mono); font-weight: 800; color: #38bdf8; font-size: 0.95rem;">${issue.id}</span>
+              <span style="font-family: var(--font-mono); font-weight: 800; color: #38bdf8; font-size: 0.95rem;">${escHtml(issue.id)}</span>
               <div style="display: flex; gap: 0.4rem;">
-                <span class="cat-badge" style="font-size: 0.72rem;">${issue.deptIcon || '🏢'} ${issue.deptName || 'Sanitation'}</span>
-                <span class="badge sev-${(issue.severity || 'medium').toLowerCase()}" style="font-size: 0.72rem;">${(issue.severity || 'medium').toUpperCase()}</span>
+                <span class="cat-badge" style="font-size: 0.72rem;">${escHtml(issue.deptIcon || '🏢')} ${escHtml(issue.deptName || 'Sanitation')}</span>
+                <span class="badge sev-${escHtml((issue.severity || 'medium').toLowerCase())}" style="font-size: 0.72rem;">${escHtml((issue.severity || 'medium').toUpperCase())}</span>
               </div>
             </div>
-            <h4 style="margin: 0 0 0.35rem 0; color: var(--text-bright); font-size: 1rem;">${issue.title}</h4>
+            <h4 style="margin: 0 0 0.35rem 0; color: var(--text-bright); font-size: 1rem;">${escHtml(issue.title)}</h4>
             <div style="font-size: 0.78rem; color: #94a3b8; display: flex; align-items: center; gap: 0.35rem;">
-              <span>📍</span> <span>${issue.location || issue.ward || 'Surampalem'}</span>
+              <span>📍</span> <span>${escHtml(issue.location || issue.ward || 'Kakinada')}</span>
             </div>
             ${isAlreadyAssigned ? `
               <div style="margin-top: 0.6rem; padding: 0.5rem 0.75rem; background: rgba(56, 189, 248, 0.08); border-left: 3px solid #38bdf8; border-radius: 4px; font-size: 0.76rem; color: #cbd5e1;">
@@ -9390,7 +9502,7 @@
             <label class="form-label" style="color: var(--text-bright); font-size: 0.82rem; font-weight: 700;">
               Supervisor Dispatch Instructions (Optional):
             </label>
-            <textarea id="assignSupervisorNotes" class="form-input" rows="2" style="font-size: 0.82rem; resize: vertical;" placeholder="e.g. Clear bulk commercial wet waste from walkway and sanitize pavement with bleaching powder.">${issue.supervisorNotes || ''}</textarea>
+            <textarea id="assignSupervisorNotes" class="form-input" rows="2" style="font-size: 0.82rem; resize: vertical;" placeholder="e.g. Clear bulk commercial wet waste from walkway and sanitize pavement with bleaching powder.">${escHtml(issue.supervisorNotes || '')}</textarea>
             <span style="font-size: 0.72rem; color: #94a3b8;">Instructions will appear on the assigned field squad's handheld task roster.</span>
           </div>
 
@@ -9409,7 +9521,7 @@
             <button type="button" class="btn btn-outline" style="border-color: #64748b; color: #cbd5e1; font-size: 0.82rem;" onclick="window.closeModal('assignSquadModal')">
               Cancel
             </button>
-            <button type="button" class="btn btn-primary" id="btnSubmitSquadAssign" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 800; font-size: 0.85rem; padding: 0.5rem 1.2rem;" onclick="window.submitSquadAssignment('${issue.id}')">
+            <button type="button" class="btn btn-primary" id="btnSubmitSquadAssign" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-weight: 800; font-size: 0.85rem; padding: 0.5rem 1.2rem;" data-issue-action="submitAssign" data-issue-id="${escHtml(issue.id)}">
               <span>🚛</span> Authorize & Dispatch Squad
             </button>
           </div>
@@ -10110,7 +10222,7 @@
       const exFollowUpsText = document.getElementById('identityExistingFollowUpsText');
 
       if (exTitleEl) exTitleEl.textContent = existing.title || 'Civic Grievance';
-      if (exLocEl) exLocEl.textContent = `📍 ${existing.location || existing.ward || 'Surampalem'}`;
+      if (exLocEl) exLocEl.textContent = `📍 ${existing.location || existing.ward || 'Kakinada'}`;
       if (exStatusEl) {
         const st = (existing.workerStatus || existing.status || 'ACTIVE').toUpperCase();
         exStatusEl.textContent = st;
@@ -11314,12 +11426,12 @@
 
         // Render Cards HTML Generator
         const renderGridCards = (items, isInline = false) => items.map(item => `
-          <div class="rebate-card ${item.id === selectedRewardId ? 'selected' : ''}" data-reward-id="${item.id}" onclick="${isInline ? `window.openCivicRewardsModal()` : `window.selectRewardItem('${item.id}')`}" style="cursor: pointer; position: relative;">
-            <div style="font-size: 1.8rem; margin-bottom: 0.4rem;">${item.icon}</div>
-            <div class="rebate-card-title">${item.title}</div>
-            <p style="font-size: 0.75rem; color: #94a3b8; margin: 0.35rem 0 0.5rem; line-height: 1.35;">${item.description}</p>
+          <div class="rebate-card ${item.id === selectedRewardId ? 'selected' : ''}" data-reward-id="${escHtml(item.id)}" onclick="${isInline ? `window.openCivicRewardsModal()` : `window.selectRewardItem('${escHtml(item.id)}')`}" style="cursor: pointer; position: relative;">
+            <div style="font-size: 1.8rem; margin-bottom: 0.4rem;">${escHtml(item.icon)}</div>
+            <div class="rebate-card-title">${escHtml(item.title)}</div>
+            <p style="font-size: 0.75rem; color: #94a3b8; margin: 0.35rem 0 0.5rem; line-height: 1.35;">${escHtml(item.description)}</p>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 0.4rem; border-top: 1px dashed rgba(255,255,255,0.08);">
-              <div class="rebate-cost" style="color: #34d399; font-weight: 800; font-family: var(--font-mono);">${item.points_cost} Pts</div>
+              <div class="rebate-cost" style="color: #34d399; font-weight: 800; font-family: var(--font-mono);">${Number(item.points_cost) || 0} Pts</div>
               <span class="badge" style="font-size: 0.65rem; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3);">PROTOTYPE</span>
             </div>
           </div>
@@ -11457,7 +11569,7 @@
   };
 
   window.connectCctvCommand = function() {
-    showToast('Connecting to Surampalem Central CCTV Surveillance Command...', 'reward', '📹');
+    showToast('Connecting to Kakinada Central CCTV Surveillance Command...', 'reward', '📹');
   };
 
   // Field Worker Task En-Route & Arrived Transitions (Stage C: Backend Persisted Lifecycle)

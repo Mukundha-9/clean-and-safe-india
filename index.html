@@ -340,7 +340,31 @@
         </div>
       </form>
 
-      <!-- Authorized First-Login / Password Setup Helper (Zero Default Passwords) -->
+      <!-- Quick-Fill Test Account Helper & Municipal Role Bar -->
+      <div class="demo-autofill-helper">
+        <div style="display: flex; align-items: center; gap: 0.4rem;">
+          <span>⚡</span>
+          <span>Demo Account: <strong id="demoCredsEmail" style="color: var(--text-bright);">citizen@civictech.in</strong></span>
+        </div>
+        <button type="button" class="demo-autofill-btn" onclick="window.fillDemoCredentials()">
+          Auto-Fill
+        </button>
+      </div>
+
+      <!-- Municipal Role Quick-Fill Bar (Visible in Municipal Admin Login Mode) -->
+      <div id="municipalRoleQuickSelect" class="mun-role-quick-bar" style="display: none;">
+        <div class="mun-rq-label">Authorized KMC Role Accounts (Single Municipal Login):</div>
+        <div class="mun-rq-pills">
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ Municipal Officer</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward12.corporator@kakinadamc.gov.in')">🏛️ Corporator (W12)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ Corporator (W27)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 Mayor (KMC)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 Dual Role (W27+Mayor)</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ All 3 Roles</button>
+        </div>
+      </div>
+
+      <!-- Authorized First-Login / Password Setup Helper -->
       <div style="margin-top: 0.75rem; text-align: center; font-size: 0.78rem;">
         <a href="javascript:void(0)" onclick="window.togglePasswordSetupPanel()" style="color: var(--accent-info); font-weight: 600; text-decoration: none;">
           First-time official setup or forgot password? Complete secure password setup
@@ -787,7 +811,7 @@
           <span style="font-size: 1.3rem;">🏛️</span>
           <div>
             <span style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; font-weight: 700; display: block;">Official Authorized Jurisdiction</span>
-            <strong id="munJurisdictionBadge" style="color: var(--accent-primary); font-size: 0.95rem;">Andhra Pradesh → Surampalem → Ward 12 (Market Zone)</strong>
+            <strong id="munJurisdictionBadge" style="color: var(--accent-primary); font-size: 0.95rem;">Andhra Pradesh → Kakinada Municipal Corporation (66 Wards)</strong>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -1339,7 +1363,7 @@
           <h3 style="color: white; font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
             <span>⚡</span> 33/11 KV Primary Distribution Feeders
           </h3>
-          <span style="font-size: 0.75rem; color: #38bdf8; font-family: var(--font-mono); font-weight: 700;">SURAMPALEM ELECTRICITY SUB-GRID</span>
+          <span style="font-size: 0.75rem; color: #38bdf8; font-family: var(--font-mono); font-weight: 700;">KAKINADA ELECTRICITY SUB-GRID</span>
         </div>
         <div class="grid-4" id="munScadaFeederGrid" style="gap: 1rem; margin-bottom: 2rem;"></div>
 
@@ -1487,7 +1511,7 @@
       <footer class="dashboard-footer">
         <div style="font-weight: 700; color: #38bdf8; margin-bottom: 0.25rem;">Integrated Municipal &amp; Electricity Command Center</div>
         <div style="color: var(--text-muted); font-size: 0.8rem;">
-          Surampalem Circle • Municipal Administration &amp; Urban Development Department
+          Kakinada Circle • Municipal Administration &amp; Urban Development Department
         </div>
       </footer>
       </div> <!-- /#munDeptPerspectiveWrap -->
@@ -1848,7 +1872,7 @@
           <span style="font-size: 1.3rem;">🥗</span>
           <div>
             <span style="font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; font-weight: 700; display: block;">FSSAI Enforcement Jurisdiction</span>
-            <strong id="foodJurisdictionBadge" style="color: #f59e0b; font-size: 0.95rem;">Andhra Pradesh → Surampalem (City-Wide Food Safety Directorate)</strong>
+            <strong id="foodJurisdictionBadge" style="color: #f59e0b; font-size: 0.95rem;">Andhra Pradesh → Kakinada (City-Wide Food Safety Directorate)</strong>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -1952,7 +1976,7 @@
       <footer class="dashboard-footer">
         <div style="font-weight: 700; color: #f59e0b; margin-bottom: 0.25rem;">Food Safety & Standards Directorate</div>
         <div style="color: var(--text-muted); font-size: 0.8rem;">
-          Surampalem Circle • Statutory Food Hygiene & Quality Enforcement
+          Kakinada Circle • Statutory Food Hygiene & Quality Enforcement
         </div>
       </footer>
     </main>
@@ -2056,7 +2080,7 @@
             <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.88rem; color: #cbd5e1;">
               <div><strong>Squad Lead:</strong> Ramesh</div>
               <div><strong>Designation:</strong> <span style="font-weight: 700; color: #fbbf24;">Squad 4 Field Lead</span></div>
-              <div><strong>Jurisdiction:</strong> Ward 12 (Market Zone), Surampalem</div>
+              <div><strong>Jurisdiction:</strong> Ward 12, Kakinada Municipal Corporation</div>
               <div><strong>Specialization:</strong> Commercial Solid Waste & Rapid Compactor Operations</div>
               <div><strong>Assigned Vehicle:</strong> Hydraulic Tipper #AP-05-TX</div>
               <div><strong>Emergency Radio:</strong> Channel 4 (Municipal Control)</div>
@@ -2118,7 +2142,7 @@
             <div class="status-strip-item">
               <div class="gps-status-badge" id="modalGpsStatusText">
                 <span class="gps-pulse-dot"></span>
-                <span>GPS: 17.0010° N, 81.8045° E (Surampalem)</span>
+                <span>GPS: 16.9600° N, 82.2400° E (Kakinada)</span>
               </div>
               <button type="button" class="gps-pill-btn" id="modalGpsDetectBtn" onclick="window.detectLiveGPSLocation(false)" title="Re-detect GPS location">
                 <span>📡</span> <span id="modalGpsBtnLabel">Locate</span>
@@ -2365,8 +2389,7 @@
               <div>
                 <label class="form-label" style="font-size: 0.74rem;">City / District:</label>
                 <select id="modalReportCity" class="form-select" onchange="window.handleModalCityChange(this.value)">
-                  <option value="Surampalem" selected>Surampalem</option>
-                  <option value="Kakinada">Kakinada</option>
+                  <option value="Kakinada" selected>Kakinada</option>
                   <option value="Visakhapatnam">Visakhapatnam</option>
                 </select>
               </div>
@@ -2519,7 +2542,7 @@
           <p style="font-size: 0.95rem; color: #cbd5e1; margin-top: 1rem;">This is officially presented to</p>
           <div class="cert-recipient-name" id="certModalRecipientName">Citizen</div>
           <p style="font-size: 0.88rem; color: #94a3b8; max-width: 540px; margin: 0.5rem auto 1.5rem; line-height: 1.6;">
-            In recognition of outstanding civic duty, maintaining a <strong>4-Week Active Streak</strong>, and reporting verified civic hazards leading to prompt 48h resolution in <strong>Andhra Pradesh (Surampalem Circle)</strong>.
+            In recognition of outstanding civic duty, maintaining a <strong>4-Week Active Streak</strong>, and reporting verified civic hazards leading to prompt 48h resolution in <strong>Andhra Pradesh (Kakinada Municipal Corporation)</strong>.
           </p>
 
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 1.25rem; font-size: 0.8rem; color: #cbd5e1;">
@@ -2708,8 +2731,7 @@
               <div>
                 <label class="form-label" style="font-size: 0.75rem;">City / District:</label>
                 <select id="foodCitySelect" class="form-select">
-                  <option value="Surampalem" selected>Surampalem</option>
-                  <option value="Kakinada">Kakinada</option>
+                  <option value="Kakinada" selected>Kakinada</option>
                   <option value="Visakhapatnam">Visakhapatnam</option>
                   <option value="Hyderabad">Hyderabad</option>
                   <option value="Pune">Pune</option>
@@ -3462,7 +3484,7 @@
                 Wet Waste Dump at Market Entrance
               </h4>
               <div style="font-size: 0.78rem; color: #94a3b8;" id="identityExistingLocation">
-                📍 Surampalem • Ward 12 (Market Zone)
+                📍 Kakinada • Ward 12
               </div>
             </div>
             <div style="text-align: right; flex-shrink: 0;">

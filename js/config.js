@@ -28,7 +28,7 @@ export const INITIAL_DATA = {
 
   // Power Outage & Grid Status for Smart Electricity Department
   powerGridStatus: {
-    gridName: "Surampalem Central Substation (33/11 KV)",
+    gridName: "Kakinada Central Substation (33/11 KV)",
     overallStatus: "OPERATIONAL", // OPERATIONAL | PARTIAL_OUTAGE | CRITICAL
     activeOutagesCount: 2,
     substationsOnline: "14 / 16 Sub-Feeders Active",

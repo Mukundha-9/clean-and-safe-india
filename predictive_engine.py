@@ -4,10 +4,19 @@
 # =============================================================================
 
 import json
+import os
 import time
 import sqlite3
 import random
 import uuid
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'civic_database.db')
+
+
+def _get_conn():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30.0)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 CANONICAL_TARGETS = [
     {
@@ -206,185 +215,185 @@ def seed_predictive_intelligence_data(conn):
 
         hist_issues = [
             (
-                'ISS-2026-HIST-01', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-01', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Recurring Wet Waste Dump at Market Entrance',
                 'Vegetable and packaging refuse accumulated from morning wholesale trading.',
-                'Surampalem • Ward 12 (Market Zone), Market Gate Cross',
+                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'bulk', 'HIGH RISK HAZARD', 'resolved',
                 now_ms - (8 * day_ms), now_ms + (40 * 3600 * 1000), 0, now_ms - (7 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
                 'K. Ramesh (Market Guild)', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (7 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (7 * day_ms), 'Resolved', 'Collection Truck', 8, '[]', '[]', 0, 0,
-                17.0010, 81.8045, None, None, None, 'CLU-W12-SAN', 76, 0.92, 'Commercial market zone waste cluster', 48.0, 0.12,
+                16.9600, 82.2400, None, None, None, 'CLU-W12-SAN', 76, 0.92, 'Commercial market zone waste cluster', 48.0, 0.12,
                 'sanitation', 'garbage_overflow', 'bulk', 1, None, 'Garbage / Waste Accumulation', 'Demo / Rule-Based',
                 'HIGH', 12, 'Visual evidence corroborates extensive waste overflow.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-02', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Gandhi Statue Main Road',
+                'ISS-2026-HIST-02', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Solid Waste Spillage near Bus Shelter',
                 'Overflowing communal container spilling onto transit corridor.',
-                'Surampalem • Ward 12 (Market Zone), Gandhi Statue Main Road',
+                'Kakinada • Ward 12 (Market Zone), Main Road Junction',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'STANDARD COMPLAINT', 'resolved',
                 now_ms - (14 * day_ms), now_ms + (34 * 3600 * 1000), 0, now_ms - (12 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
                 'Citizen Watch', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (13 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (13 * day_ms), 'Resolved', 'Collection Truck', 4, '[]', '[]', 0, 0,
-                17.0014, 81.8049, None, None, None, 'CLU-W12-SAN', 68, 0.88, 'Transit route container overflow', 48.0, 0.15,
+                16.9614, 82.2409, None, None, None, 'CLU-W12-SAN', 68, 0.88, 'Transit route container overflow', 48.0, 0.15,
                 'sanitation', 'garbage_overflow', 'medium', 1, None, 'Garbage / Waste Accumulation', 'Demo / Rule-Based',
                 'HIGH', 12, 'Corroborated by image evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-03', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-03', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Garbage Accumulation (Month -1)',
                 'Secondary refuse pile logged during previous monthly sanitary survey.',
-                'Surampalem • Ward 12 (Market Zone), Market Gate Cross',
+                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'bulk', 'HISTORICAL LOG', 'resolved',
                 now_ms - (35 * day_ms), now_ms - (33 * day_ms), 0, now_ms - (33 * day_ms), 0,
                 'assets/civic/garbage_dump.jpg', None,
                 'Sanitation Audit', 'system-fso', 'K. Mukundha (Zonal Administrator)', now_ms - (34 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (34 * day_ms), 'Resolved', 'Tractor / Heavy Squad', 6, '[]', '[]', 0, 0,
-                17.0011, 81.8046, None, None, None, 'CLU-W12-SAN', 72, 0.90, 'Monthly survey log', 48.0, 0.10,
+                16.9611, 82.2406, None, None, None, 'CLU-W12-SAN', 72, 0.90, 'Monthly survey log', 48.0, 0.10,
                 'sanitation', 'garbage_overflow', 'bulk', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-04', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Gandhi Statue Main Road',
+                'ISS-2026-HIST-04', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Carton and Plastic Waste Pile',
                 'Packaging materials dumped near commercial intersection.',
-                'Surampalem • Ward 12 (Market Zone), Gandhi Statue Main Road',
+                'Kakinada • Ward 12 (Market Zone), Main Road Junction',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (42 * day_ms), now_ms - (40 * day_ms), 0, now_ms - (40 * day_ms), 0,
                 'assets/civic/garbage_dump.jpg', None,
                 'Citizen Watch', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (41 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (41 * day_ms), 'Resolved', 'Pushcart Squad', 3, '[]', '[]', 0, 0,
-                17.0013, 81.8047, None, None, None, 'CLU-W12-SAN', 64, 0.85, 'Historical log', 48.0, 0.08,
+                16.9613, 82.2407, None, None, None, 'CLU-W12-SAN', 64, 0.85, 'Historical log', 48.0, 0.08,
                 'sanitation', 'garbage_overflow', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-05', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-05', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Wet Garbage Pile (Prior Quarter)',
                 'Quarterly baseline audit record of commercial market litter.',
-                'Surampalem • Ward 12 (Market Zone), Market Gate Cross',
+                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (55 * day_ms), now_ms - (53 * day_ms), 0, now_ms - (53 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
                 'Sanitation Audit', 'system-fso', 'K. Mukundha (Zonal Administrator)', now_ms - (54 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (54 * day_ms), 'Resolved', 'Collection Truck', 2, '[]', '[]', 0, 0,
-                17.0010, 81.8044, None, None, None, 'CLU-W12-SAN', 60, 0.80, 'Baseline log', 48.0, 0.05,
+                16.9610, 82.2404, None, None, None, 'CLU-W12-SAN', 60, 0.80, 'Baseline log', 48.0, 0.05,
                 'sanitation', 'garbage_overflow', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-06', 'Andhra Pradesh', 'Surampalem', 'Ward 7 (Railway Colony)', 'Station Approach Road',
+                'ISS-2026-HIST-06', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Station Approach Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Severe Crater Pothole near Railway Crossing',
                 'Deep asphalt depression causing vehicular swerving and two-wheeler hazard.',
-                'Surampalem • Ward 7 (Railway Colony), Station Approach Road',
+                'Kakinada • Ward 7 (Railway Colony), Station Approach Road',
                 'pothole', 'Pothole / Road Damage', '🕳️', 'bulk', 'CRITICAL ROAD HAZARD', 'pending',
                 now_ms - (10 * day_ms), now_ms + (38 * 3600 * 1000), 38.0, None, 0,
                 'assets/civic/pothole_damage.jpg', None,
                 'Railway Commuter', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (9 * day_ms),
                 'Public Works Squad 2', now_ms - (9 * day_ms), 'Dispatched', 'Tractor / Heavy Squad', 15, '[]', '[]', 0, 0,
-                17.0065, 81.8090, None, None, None, 'CLU-W7-ROA', 82, 0.94, 'Active transit crater', 24.0, 0.35,
+                16.9665, 82.2450, None, None, None, 'CLU-W7-ROA', 82, 0.94, 'Active transit crater', 24.0, 0.35,
                 'roads', 'pothole', 'bulk', 1, None, 'Pothole / Road Damage', 'Demo / Rule-Based',
                 'HIGH', 12, 'Deep asphalt crater confirmed by image evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-07', 'Andhra Pradesh', 'Surampalem', 'Ward 7 (Railway Colony)', 'Railway Goods Shed Road',
+                'ISS-2026-HIST-07', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Railway Goods Shed Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Repeated Asphalt Erosion & Road Edge Rutting',
                 'Heavy freight transport has caused structural bitumen cracking and potholes.',
-                'Surampalem • Ward 7 (Railway Colony), Railway Goods Shed Road',
+                'Kakinada • Ward 7 (Railway Colony), Railway Goods Shed Road',
                 'road_damage', 'Pothole / Road Damage', '🕳️', 'high', 'HIGH RISK HAZARD', 'resolved',
                 now_ms - (20 * day_ms), now_ms - (18 * day_ms), 0, now_ms - (18 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
                 'Goods Transporter', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (19 * day_ms),
                 'Public Works Squad 2', now_ms - (19 * day_ms), 'Resolved', 'Road Roller & Tar Squad', 11, '[]', '[]', 0, 0,
-                17.0068, 81.8095, None, None, None, 'CLU-W7-ROA', 74, 0.90, 'Heavy freight road distress', 48.0, 0.18,
+                16.9668, 82.2455, None, None, None, 'CLU-W7-ROA', 74, 0.90, 'Heavy freight road distress', 48.0, 0.18,
                 'roads', 'road_damage', 'high', 1, None, 'Pothole / Road Damage', 'Demo / Rule-Based',
                 'HIGH', 12, 'Bitumen distress confirmed.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-08', 'Andhra Pradesh', 'Surampalem', 'Ward 7 (Railway Colony)', 'Station Approach Road',
+                'ISS-2026-HIST-08', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Station Approach Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Historical Pothole Cluster Log (Day -40)',
                 'Previous bituminous cold-mix repair logged following heavy monsoon shower.',
-                'Surampalem • Ward 7 (Railway Colony), Station Approach Road',
+                'Kakinada • Ward 7 (Railway Colony), Station Approach Road',
                 'pothole', 'Pothole / Road Damage', '🕳️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (40 * day_ms), now_ms - (38 * day_ms), 0, now_ms - (38 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
                 'PWD Inspector', 'system-fso', 'K. Mukundha (Zonal Administrator)', now_ms - (39 * day_ms),
                 'Public Works Squad 2', now_ms - (39 * day_ms), 'Resolved', 'Collection Truck', 5, '[]', '[]', 0, 0,
-                17.0064, 81.8088, None, None, None, 'CLU-W7-ROA', 62, 0.82, 'Historical PWD log', 48.0, 0.05,
+                16.9664, 82.2448, None, None, None, 'CLU-W7-ROA', 62, 0.82, 'Historical PWD log', 48.0, 0.05,
                 'roads', 'pothole', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-09', 'Andhra Pradesh', 'Surampalem', 'Ward 7 (Railway Colony)', 'Railway Staff Quarters Lane',
+                'ISS-2026-HIST-09', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Railway Staff Quarters Lane',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Historical Broken Road Surface (Day -60)',
                 'Quarterly municipal infrastructure survey record of road weathering.',
-                'Surampalem • Ward 7 (Railway Colony), Railway Staff Quarters Lane',
+                'Kakinada • Ward 7 (Railway Colony), Railway Staff Quarters Lane',
                 'road_damage', 'Pothole / Road Damage', '🕳️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (60 * day_ms), now_ms - (58 * day_ms), 0, now_ms - (58 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
                 'Staff Resident', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (59 * day_ms),
                 'Public Works Squad 2', now_ms - (59 * day_ms), 'Resolved', 'Pushcart Squad', 4, '[]', '[]', 0, 0,
-                17.0062, 81.8085, None, None, None, 'CLU-W7-ROA', 58, 0.78, 'Baseline survey log', 48.0, 0.02,
+                16.9662, 82.2445, None, None, None, 'CLU-W7-ROA', 58, 0.78, 'Baseline survey log', 48.0, 0.02,
                 'roads', 'road_damage', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-10', 'Andhra Pradesh', 'Surampalem', 'Ward 11 (Lake View Zone)', 'Lake View Bund Road',
+                'ISS-2026-HIST-10', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Canal Bund Road',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Storm Drain Silt Blockage near Culvert 3',
                 'Fallen leaves and plastic debris choking intake grille causing stormwater backup.',
-                'Surampalem • Ward 11 (Lake View Zone), Lake View Bund Road',
+                'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Canal Bund Road',
                 'drain_blockage', 'Drain Blockage / Waterlogging', '🌊', 'high', 'HIGH RISK HAZARD', 'pending',
                 now_ms - (12 * day_ms), now_ms + (36 * 3600 * 1000), 36.0, None, 0,
                 'assets/civic/flooded_drain.jpg', None,
-                'Lake Resident', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (11 * day_ms),
+                'Kakinada Resident', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (11 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (11 * day_ms), 'Dispatched', 'Suction Machine Truck', 9, '[]', '[]', 0, 0,
-                17.0012, 81.8040, None, None, None, 'CLU-W11-DRA', 70, 0.88, 'Pre-monsoon runoff choke', 48.0, 0.22,
+                16.9612, 82.2400, None, None, None, 'CLU-W11-DRA', 70, 0.88, 'Pre-monsoon runoff choke', 48.0, 0.22,
                 'sanitation', 'drain_blockage', 'high', 1, None, 'Standing Water / Waterlogging', 'Demo / Rule-Based',
                 'HIGH', 12, 'Grille blockage verified by photo evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-11', 'Andhra Pradesh', 'Surampalem', 'Ward 11 (Lake View Zone)', 'Lake View Main Road',
+                'ISS-2026-HIST-11', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Culvert Silt Accumulation (Day -45)',
                 'Seasonal desilting requirement logged during zonal drainage survey.',
-                'Surampalem • Ward 11 (Lake View Zone), Lake View Main Road',
+                'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
                 'drain_blockage', 'Drain Blockage / Waterlogging', '🌊', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (45 * day_ms), now_ms - (43 * day_ms), 0, now_ms - (43 * day_ms), 0,
                 'assets/civic/flooded_drain.jpg', None,
                 'Drainage Squad', 'system-fso', 'K. Mukundha (Zonal Administrator)', now_ms - (44 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (44 * day_ms), 'Resolved', 'Tractor / Heavy Squad', 3, '[]', '[]', 0, 0,
-                17.0010, 81.8038, None, None, None, 'CLU-W11-DRA', 55, 0.75, 'Seasonal desilting record', 48.0, 0.05,
+                16.9610, 82.2398, None, None, None, 'CLU-W11-DRA', 55, 0.75, 'Seasonal desilting record', 48.0, 0.05,
                 'sanitation', 'drain_blockage', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-12', 'Andhra Pradesh', 'Surampalem', 'Ward 14 (Campus Zone)', 'College Road Food Court Lane 1',
+                'ISS-2026-HIST-12', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Food Court Lane 1',
                 'food_safety', 'Food Safety Department', '🍲',
                 'Street Food Stall: Oil Reheating & Stale Ingredients',
                 'Multiple citizen complaints of reuse of blackened cooking oil and open fly infestation.',
-                'Surampalem • Ward 14 (Campus Zone), College Road Food Court Lane 1',
+                'Kakinada • Ward 14 (Bhanugudi Zone), Bhanugudi Food Court Lane 1',
                 'food_hygiene', 'Food Safety', '🍱', 'high', 'STATUTORY VIOLATION', 'pending',
                 now_ms - (16 * day_ms), now_ms + (32 * 3600 * 1000), 32.0, None, 0,
                 'assets/civic/food_stall.jpg', None,
                 'Student Council', 'user-101', 'Dr. Lakshmi Prasad (FSO)', now_ms - (15 * day_ms),
                 'Food Safety Officer (Dr. Lakshmi Prasad)', now_ms - (15 * day_ms), 'Inspection Scheduled', 'FSO Inspection Squad', 12, '[]', '[]', 0, 0,
-                17.0042, 81.8022, None, None, None, 'CLU-W14-FOO', 72, 0.91, 'Campus eatery hygiene violation', 48.0, 0.20,
+                16.9642, 82.2382, None, None, None, 'CLU-W14-FOO', 72, 0.91, 'Commercial eatery hygiene violation', 48.0, 0.20,
                 'food_safety', 'food_hygiene', 'high', 1, None, 'Food-Safety Visual Concern', 'Demo / Rule-Based',
                 'HIGH', 12, 'Observable indicators of food hygiene violation.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-13', 'Andhra Pradesh', 'Surampalem', 'Ward 3 (Residential Colony)', 'Rose Garden Street',
+                'ISS-2026-HIST-13', 'Andhra Pradesh', 'Kakinada', 'Ward 3 (Residential Colony)', 'Rose Garden Street',
                 'water_supply', 'Water Supply', '💧',
                 'Minor Potable Pipeline Joint Seepage',
                 'Mild groundwater dampness reported near municipal water valve chamber.',
-                'Surampalem • Ward 3 (Residential Colony), Rose Garden Street',
+                'Kakinada • Ward 3 (Residential Colony), Rose Garden Street',
                 'water_leakage', 'Water Supply / Pipeline Leakage', '🚰', 'low', 'STANDARD COMPLAINT', 'resolved',
                 now_ms - (50 * day_ms), now_ms - (48 * day_ms), 0, now_ms - (48 * day_ms), 0,
                 'assets/civic/water_leak.jpg', None,
@@ -631,8 +640,7 @@ def evaluate_prevention_recurrence(cursor, forecast_id):
 def generate_deterministic_forecasts(conn=None):
     close_conn = False
     if conn is None:
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         close_conn = True
 
     cursor = conn.cursor()
@@ -757,52 +765,122 @@ def generate_deterministic_forecasts(conn=None):
 
     return forecast_results
 
+def _is_assigned_worker(auth_user, assigned_worker):
+    aw_lower = str(assigned_worker or '').strip().lower()
+    if not aw_lower:
+        return False
+    u_name = str(auth_user.get('name') or '').strip().lower()
+    u_id = str(auth_user.get('officialId') or '').strip().lower()
+    u_email = str(auth_user.get('email') or '').strip().lower()
+    return bool(
+        (u_name and (u_name in aw_lower or aw_lower in u_name))
+        or ('squad 4' in aw_lower and 'squad 4' in u_name)
+        or ('squad 1' in aw_lower and 'squad 1' in u_name)
+        or ('lineman' in aw_lower and 'lineman' in u_name)
+        or (u_id and u_id in aw_lower)
+        or (u_email and u_email in aw_lower)
+    )
+
+
+def _check_officer_role(auth_user):
+    if not auth_user:
+        return 401, 'Unauthorized: Authentication required.'
+    u_dept = str(auth_user.get('department') or '').lower()
+    active_role = str(auth_user.get('activeRole') or '').upper()
+    if u_dept == 'municipal' and active_role in ('CORPORATOR', 'MAYOR'):
+        return 403, 'Forbidden: Municipal representatives (Corporator/Mayor) cannot mutate operational preventive plans.'
+    if u_dept not in ('municipal', 'food', 'food_safety'):
+        return 403, 'Forbidden: Only authorized Municipal Officers or Food Safety Officers may manage preventive actions.'
+    return None, None
+
+
+def _check_forecast_scope(auth_user, fst_dict):
+    if not fst_dict:
+        return None
+    u_dept = str(auth_user.get('department') or '').lower()
+    active_role = str(auth_user.get('activeRole') or '').upper()
+    fst_dept = str(fst_dict.get('department') or '').lower()
+    fst_ward = str(fst_dict.get('ward') or '')
+    if u_dept == 'municipal':
+        if fst_dept == 'food_safety':
+            return 'Forbidden: Municipal personnel cannot access Food Safety plans.'
+        if active_role == 'CORPORATOR':
+            aw = auth_user.get('assignedWardNumber')
+            if not aw or f'ward {int(aw)}' not in fst_ward.lower():
+                return f'Forbidden: Ward {aw} corporator cannot access {fst_ward or "other ward"} forecasts.'
+        elif active_role != 'MAYOR':
+            user_ward = auth_user.get('jurisdictionWard')
+            if user_ward and user_ward != 'ALL' and user_ward.lower() not in fst_ward.lower():
+                return f'Forbidden: Officer is restricted to assigned ward ({user_ward}).'
+    elif u_dept in ('food', 'food_safety'):
+        if fst_dept != 'food_safety':
+            return 'Forbidden: Food Safety Officers cannot access municipal civic plans.'
+    return None
+
+
 def handle_predictive_get(handler, path, query, auth_user=None):
     if path == '/api/predictive-hotspots':
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        if not auth_user:
+            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
+            return True
+
+        conn = _get_conn()
         cursor = conn.cursor()
         req_ward = query.get('ward', [None])[0]
         req_cat = query.get('category', [None])[0]
 
-        # Authoritative server-side jurisdiction authorization
-        if auth_user:
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
+        user_dept = str(auth_user.get('department') or '').lower()
+        active_role = str(auth_user.get('activeRole') or '').upper()
+        user_ward = auth_user.get('jurisdictionWard')
 
-            # 1. Municipal Officer: restricted to municipal departments (department != 'food_safety')
-            if user_dept == 'municipal':
-                if req_cat and 'food' in req_cat.lower():
+        if user_dept == 'municipal':
+            if req_cat and 'food' in req_cat.lower():
+                conn.close()
+                handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal personnel cannot access Food Safety jurisdiction.'}, status=403)
+                return True
+            if active_role == 'CORPORATOR':
+                aw = auth_user.get('assignedWardNumber')
+                if not aw:
                     conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot access Food Safety jurisdiction.'}, status=403)
+                    handler.send_json_response({'success': False, 'error': 'Forbidden: Corporator ward assignment required.'}, status=403)
                     return True
-                if user_ward and user_ward != 'ALL':
-                    if req_ward and req_ward != 'all' and user_ward.lower() not in req_ward.lower():
-                        conn.close()
-                        handler.send_json_response({'success': False, 'error': f'Forbidden: You are restricted to your assigned jurisdiction ({user_ward}).'}, status=403)
-                        return True
-
-            # 2. Food Safety Officer: strictly restricted to food_safety
-            elif user_dept in ['food', 'food_safety']:
-                if req_cat and 'food' not in req_cat.lower() and req_cat != 'all':
+                if req_ward and req_ward != 'all' and f'ward {int(aw)}' not in req_ward.lower():
                     conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers are restricted to food hygiene data.'}, status=403)
+                    handler.send_json_response({'success': False, 'error': f'Forbidden: Corporator restricted to Ward {aw}.'}, status=403)
                     return True
+            elif active_role != 'MAYOR' and user_ward and user_ward != 'ALL':
+                if req_ward and req_ward != 'all' and user_ward.lower() not in req_ward.lower():
+                    conn.close()
+                    handler.send_json_response({'success': False, 'error': f'Forbidden: You are restricted to your assigned jurisdiction ({user_ward}).'}, status=403)
+                    return True
+        elif user_dept in ('food', 'food_safety'):
+            if req_cat and 'food' not in req_cat.lower() and req_cat != 'all':
+                conn.close()
+                handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers are restricted to food hygiene data.'}, status=403)
+                return True
+        elif user_dept not in ('citizen', 'worker'):
+            conn.close()
+            handler.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
+            return True
 
         sql = "SELECT pf.*, pa.id as actionId, pa.status as actionStatus, pa.priority as actionPriority, pa.action as actionText, pa.assignedWorker, pa.implementedAt, pa.implementedNotes, pa.monitoringStatus, pa.recurrenceTrend, pa.trendNotes FROM predictive_forecasts pf LEFT JOIN preventive_actions pa ON pf.id = pa.forecastId"
         params = []
         clauses = []
 
-        if auth_user:
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            if user_dept == 'municipal':
-                clauses.append("pf.department != 'food_safety'")
-                if user_ward and user_ward != 'ALL':
-                    clauses.append("pf.ward LIKE ?")
-                    params.append(f"%{user_ward}%")
-            elif user_dept in ['food', 'food_safety']:
-                clauses.append("pf.department = 'food_safety'")
+        if user_dept == 'municipal':
+            clauses.append("pf.department != 'food_safety'")
+            if active_role == 'CORPORATOR':
+                clauses.append("LOWER(pf.ward) LIKE ?")
+                params.append(f"%ward {int(auth_user.get('assignedWardNumber'))}%")
+            elif active_role != 'MAYOR' and user_ward and user_ward != 'ALL':
+                clauses.append("pf.ward LIKE ?")
+                params.append(f"%{user_ward}%")
+        elif user_dept in ('food', 'food_safety'):
+            clauses.append("pf.department = 'food_safety'")
+        elif user_dept == 'citizen':
+            clauses.append("pf.department != 'food_safety'")
+        elif user_dept == 'worker':
+            clauses.append("pf.department != 'food_safety'")
 
         if req_ward and req_ward != 'all':
             clauses.append("pf.ward LIKE ?")
@@ -819,6 +897,11 @@ def handle_predictive_get(handler, path, query, auth_user=None):
         forecasts = []
         for r in rows:
             item = dict(r)
+            if user_dept == 'citizen':
+                item['assignedWorker'] = None
+                item['implementedNotes'] = None
+                item['reviewedBy'] = None
+                item['reviewReason'] = None
             try:
                 item['contributingFactors'] = json.loads(item.get('contributingFactors') or '[]')
             except Exception:
@@ -862,13 +945,13 @@ def handle_predictive_get(handler, path, query, auth_user=None):
             item['citizen_report_count'] = item.get('citizenReportCount') or item.get('historicalIncidentCount')
 
             if 'Ward 12' in w_str:
-                item['lat'], item['lng'] = 17.0010, 81.8045
+                item['lat'], item['lng'] = 16.9600, 82.2400
             elif 'Ward 7' in w_str:
-                item['lat'], item['lng'] = 17.0065, 81.8090
+                item['lat'], item['lng'] = 16.9665, 82.2450
             elif 'Ward 11' in w_str:
-                item['lat'], item['lng'] = 17.0012, 81.8040
+                item['lat'], item['lng'] = 16.9612, 82.2400
             elif 'Ward 14' in w_str:
-                item['lat'], item['lng'] = 17.0040, 81.8020
+                item['lat'], item['lng'] = 16.9640, 82.2370
             else:
                 item['lat'], item['lng'] = None, None
 
@@ -888,9 +971,14 @@ def handle_predictive_get(handler, path, query, auth_user=None):
         return True
 
     if path.startswith('/api/predictive-hotspots/'):
+        if not auth_user:
+            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
+            return True
+        if str(auth_user.get('department') or '').lower() == 'citizen':
+            handler.send_json_response({'success': False, 'error': 'Forbidden: Officer or representative authorization required.'}, status=403)
+            return True
         fst_id = path.split('/api/predictive-hotspots/')[1].strip()
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
         fst_row = cursor.fetchone()
@@ -900,24 +988,11 @@ def handle_predictive_get(handler, path, query, auth_user=None):
             return True
 
         fst_dict = dict(fst_row)
-
-        if auth_user:
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            if user_dept == 'municipal':
-                if fst_dict.get('department') == 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot inspect Food Safety forecasts.'}, status=403)
-                    return True
-                if user_ward and user_ward != 'ALL' and user_ward.lower() not in (fst_dict.get('ward') or '').lower():
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': f'Forbidden: You are restricted to your assigned jurisdiction ({user_ward}).'}, status=403)
-                    return True
-            elif user_dept in ['food', 'food_safety']:
-                if fst_dict.get('department') != 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers are restricted to food hygiene data.'}, status=403)
-                    return True
+        scope_err = _check_forecast_scope(auth_user, fst_dict)
+        if scope_err:
+            conn.close()
+            handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+            return True
 
         try:
             fst_dict['contributingFactors'] = json.loads(fst_dict.get('contributingFactors') or '[]')
@@ -950,25 +1025,36 @@ def handle_predictive_get(handler, path, query, auth_user=None):
         return True
 
     if path == '/api/preventive-actions':
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        if not auth_user:
+            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
+            return True
+        user_dept = str(auth_user.get('department') or '').lower()
+        active_role = str(auth_user.get('activeRole') or '').upper()
+        if user_dept == 'citizen' or user_dept not in ('municipal', 'food', 'food_safety', 'worker'):
+            handler.send_json_response({'success': False, 'error': 'Forbidden: Citizens cannot access operational preventive action management.'}, status=403)
+            return True
+
+        conn = _get_conn()
         cursor = conn.cursor()
 
         where_clause = ""
         params = []
-        if auth_user:
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            clauses = []
-            if user_dept == 'municipal':
-                clauses.append("pf.department != 'food_safety'")
-                if user_ward and user_ward != 'ALL':
-                    clauses.append("pf.ward LIKE ?")
-                    params.append(f"%{user_ward}%")
-            elif user_dept in ['food', 'food_safety']:
-                clauses.append("pf.department = 'food_safety'")
-            if clauses:
-                where_clause = "WHERE " + " AND ".join(clauses)
+        user_ward = auth_user.get('jurisdictionWard')
+        clauses = []
+        if user_dept == 'municipal':
+            clauses.append("pf.department != 'food_safety'")
+            if active_role == 'CORPORATOR':
+                clauses.append("LOWER(pf.ward) LIKE ?")
+                params.append(f"%ward {int(auth_user.get('assignedWardNumber') or 0)}%")
+            elif active_role != 'MAYOR' and user_ward and user_ward != 'ALL':
+                clauses.append("pf.ward LIKE ?")
+                params.append(f"%{user_ward}%")
+        elif user_dept in ('food', 'food_safety'):
+            clauses.append("pf.department = 'food_safety'")
+        elif user_dept == 'worker':
+            clauses.append("pa.assignedWorker IS NOT NULL AND pa.assignedWorker != ''")
+        if clauses:
+            where_clause = "WHERE " + " AND ".join(clauses)
 
         cursor.execute(f'''
             SELECT pa.*, pf.ward, pf.category, pf.predictiveRiskScore, pf.riskLevel 
@@ -1003,6 +1089,10 @@ def handle_predictive_get(handler, path, query, auth_user=None):
 
 def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
     if path == '/api/ai/predictive-hotspots':
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
+            return True
         forecasts = generate_deterministic_forecasts()
         if sse_hub:
             sse_hub.broadcast('PREDICTIVE_HOTSPOTS_REFRESHED', {'count': len(forecasts), 'timestamp': int(time.time() * 1000)})
@@ -1018,24 +1108,20 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
     # 1. Approve Preventive Action
     if path == '/api/preventive-actions/approve':
-        if not auth_user:
-            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
-            return True
-
-        if auth_user.get('roleTitle') == 'worker' or auth_user.get('department') == 'worker':
-            handler.send_json_response({'success': False, 'error': 'Forbidden: Workers cannot authorize preventive governance plans.'}, status=403)
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
             return True
 
         act_id = body.get('action_id') or body.get('actionId') or body.get('id')
-        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'K. Mukundha (Zonal Administrator)'
+        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'Authorized Officer'
         note = (body.get('notes') or body.get('note') or 'Officer authorized preventive action schedule').strip()
 
         if not act_id:
             handler.send_json_response({'success': False, 'error': 'actionId is required.'}, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM preventive_actions WHERE id = ?", (act_id,))
@@ -1050,24 +1136,11 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
         cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
         fst_row = cursor.fetchone()
-        if fst_row:
-            fst_dict = dict(fst_row)
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            if user_dept == 'municipal':
-                if fst_dict.get('department') == 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot approve Food Safety plans.'}, status=403)
-                    return True
-                if user_ward and user_ward != 'ALL' and user_ward.lower() not in (fst_dict.get('ward') or '').lower():
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': f'Forbidden: Officer is restricted to assigned ward ({user_ward}).'}, status=403)
-                    return True
-            elif user_dept in ['food', 'food_safety']:
-                if fst_dict.get('department') != 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers cannot approve municipal civic plans.'}, status=403)
-                    return True
+        scope_err = _check_forecast_scope(auth_user, dict(fst_row) if fst_row else None)
+        if scope_err:
+            conn.close()
+            handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+            return True
 
         now_ms = int(time.time() * 1000)
         cursor.execute('''
@@ -1112,16 +1185,13 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
     # 2. Reject Preventive Action (Justification Mandatory)
     if path == '/api/preventive-actions/reject':
-        if not auth_user:
-            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
-            return True
-
-        if auth_user.get('roleTitle') == 'worker' or auth_user.get('department') == 'worker':
-            handler.send_json_response({'success': False, 'error': 'Forbidden: Workers cannot reject preventive plans.'}, status=403)
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
             return True
 
         act_id = body.get('action_id') or body.get('actionId') or body.get('id')
-        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'K. Mukundha (Zonal Administrator)'
+        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'Authorized Officer'
         reason = (body.get('justification') or body.get('reason') or body.get('rejectionReason') or '').strip()
 
         if not act_id:
@@ -1135,8 +1205,7 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
             }, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM preventive_actions WHERE id = ?", (act_id,))
@@ -1151,24 +1220,11 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
         cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
         fst_row = cursor.fetchone()
-        if fst_row:
-            fst_dict = dict(fst_row)
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            if user_dept == 'municipal':
-                if fst_dict.get('department') == 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot reject Food Safety plans.'}, status=403)
-                    return True
-                if user_ward and user_ward != 'ALL' and user_ward.lower() not in (fst_dict.get('ward') or '').lower():
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': f'Forbidden: Officer is restricted to assigned ward ({user_ward}).'}, status=403)
-                    return True
-            elif user_dept in ['food', 'food_safety']:
-                if fst_dict.get('department') != 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers cannot reject municipal civic plans.'}, status=403)
-                    return True
+        scope_err = _check_forecast_scope(auth_user, dict(fst_row) if fst_row else None)
+        if scope_err:
+            conn.close()
+            handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+            return True
 
         now_ms = int(time.time() * 1000)
         cursor.execute('''
@@ -1212,16 +1268,13 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
     # 3. Modify Preventive Action
     if path == '/api/preventive-actions/modify':
-        if not auth_user:
-            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
-            return True
-
-        if auth_user.get('roleTitle') == 'worker' or auth_user.get('department') == 'worker':
-            handler.send_json_response({'success': False, 'error': 'Forbidden: Workers cannot modify preventive plans.'}, status=403)
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
             return True
 
         act_id = body.get('action_id') or body.get('actionId') or body.get('id')
-        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'K. Mukundha (Zonal Administrator)'
+        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'Authorized Officer'
         new_action = (body.get('modified_action') or body.get('action') or body.get('newAction') or '').strip()
         new_priority = body.get('priority') or body.get('newPriority') or 'High'
         reason = (body.get('notes') or body.get('reason') or body.get('modificationReason') or 'Officer tailored action to current field resources').strip()
@@ -1234,8 +1287,7 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
             handler.send_json_response({'success': False, 'error': 'Updated action text is required.'}, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM preventive_actions WHERE id = ?", (act_id,))
@@ -1250,24 +1302,11 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
         cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
         fst_row = cursor.fetchone()
-        if fst_row:
-            fst_dict = dict(fst_row)
-            user_dept = auth_user.get('department')
-            user_ward = auth_user.get('jurisdictionWard')
-            if user_dept == 'municipal':
-                if fst_dict.get('department') == 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot modify Food Safety plans.'}, status=403)
-                    return True
-                if user_ward and user_ward != 'ALL' and user_ward.lower() not in (fst_dict.get('ward') or '').lower():
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': f'Forbidden: Officer is restricted to assigned ward ({user_ward}).'}, status=403)
-                    return True
-            elif user_dept in ['food', 'food_safety']:
-                if fst_dict.get('department') != 'food_safety':
-                    conn.close()
-                    handler.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers cannot modify municipal civic plans.'}, status=403)
-                    return True
+        scope_err = _check_forecast_scope(auth_user, dict(fst_row) if fst_row else None)
+        if scope_err:
+            conn.close()
+            handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+            return True
 
         now_ms = int(time.time() * 1000)
         cursor.execute('''
@@ -1315,20 +1354,20 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
     # 4. Assign Preventive Action to Field Squad (Reuses Phase B/C/D Workers)
     if path == '/api/preventive-actions/assign':
-        if not auth_user:
-            handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
             return True
 
         act_id = body.get('action_id') or body.get('actionId') or body.get('id')
         squad_name = body.get('squad') or body.get('assignedWorker') or 'Municipal Rapid Squad 4'
-        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'K. Mukundha (Zonal Administrator)'
+        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'Authorized Officer'
 
         if not act_id:
             handler.send_json_response({'success': False, 'error': 'actionId is required.'}, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM preventive_actions WHERE id = ?", (act_id,))
@@ -1339,6 +1378,13 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
             return True
 
         act_dict = dict(act_row)
+        cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (act_dict.get('forecastId'),))
+        fst_row = cursor.fetchone()
+        scope_err = _check_forecast_scope(auth_user, dict(fst_row) if fst_row else None)
+        if scope_err:
+            conn.close()
+            handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+            return True
         current_status = act_dict.get('status')
         if current_status not in ['OFFICER_APPROVED', 'OFFICER_MODIFIED', 'approved', 'modified']:
             conn.close()
@@ -1374,10 +1420,15 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
         if not auth_user:
             handler.send_json_response({'success': False, 'error': 'Unauthorized: Authentication required.'}, status=401)
             return True
+        u_dept = str(auth_user.get('department') or '').lower()
+        active_role = str(auth_user.get('activeRole') or '').upper()
+        if (u_dept == 'municipal' and active_role in ('CORPORATOR', 'MAYOR')) or u_dept not in ('municipal', 'food', 'food_safety', 'worker'):
+            handler.send_json_response({'success': False, 'error': 'Forbidden: Only assigned field workers or authorized officers may mark preventive plans implemented.'}, status=403)
+            return True
 
         act_id = body.get('action_id') or body.get('actionId') or body.get('id')
         field_notes = (body.get('fieldNotes') or body.get('notes') or body.get('implementedNotes') or '').strip()
-        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'K. Mukundha (Zonal Administrator)'
+        officer_name = auth_user.get('name') or auth_user.get('officialId') or 'Authorized Personnel'
 
         if not act_id:
             handler.send_json_response({'success': False, 'error': 'actionId is required.'}, status=400)
@@ -1387,8 +1438,7 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
             handler.send_json_response({'success': False, 'error': 'Field intervention notes describing operational actions are mandatory.'}, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
 
         cursor.execute("SELECT * FROM preventive_actions WHERE id = ?", (act_id,))
@@ -1401,6 +1451,19 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
         act_dict = dict(act_row)
         fst_id = act_dict.get('forecastId')
         assigned_worker = act_dict.get('assignedWorker') or 'Municipal Rapid Squad 4'
+        if u_dept == 'worker':
+            if not _is_assigned_worker(auth_user, act_dict.get('assignedWorker')):
+                conn.close()
+                handler.send_json_response({'success': False, 'error': 'Forbidden: Worker is not assigned to this preventive action.'}, status=403)
+                return True
+        else:
+            cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
+            fst_row = cursor.fetchone()
+            scope_err = _check_forecast_scope(auth_user, dict(fst_row) if fst_row else None)
+            if scope_err:
+                conn.close()
+                handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+                return True
 
         now_ms = int(time.time() * 1000)
         cursor.execute('''
@@ -1442,14 +1505,25 @@ def handle_predictive_post(handler, path, body, sse_hub=None, auth_user=None):
 
     # 6. Evaluate Recurrence Trend Endpoint
     if path == '/api/preventive-actions/evaluate':
+        err_code, err_msg = _check_officer_role(auth_user)
+        if err_code:
+            handler.send_json_response({'success': False, 'error': err_msg}, status=err_code)
+            return True
         fst_id = body.get('forecastId') or body.get('forecast_id')
         if not fst_id:
             handler.send_json_response({'success': False, 'error': 'forecastId is required.'}, status=400)
             return True
 
-        conn = sqlite3.connect('civic_database.db')
-        conn.row_factory = sqlite3.Row
+        conn = _get_conn()
         cursor = conn.cursor()
+        cursor.execute("SELECT * FROM predictive_forecasts WHERE id = ?", (fst_id,))
+        fst_row = cursor.fetchone()
+        if fst_row:
+            scope_err = _check_forecast_scope(auth_user, dict(fst_row))
+            if scope_err:
+                conn.close()
+                handler.send_json_response({'success': False, 'error': scope_err}, status=403)
+                return True
 
         eval_res = evaluate_prevention_recurrence(cursor, fst_id)
         conn.commit()

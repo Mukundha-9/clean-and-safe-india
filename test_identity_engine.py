@@ -4,6 +4,9 @@ Smart Civic Connect — v43: Civic Incident Identity Engine
 14 Mandatory Automated Test Cases Verification Suite
 """
 
+import atexit
+import os
+import secrets
 import urllib.request
 import urllib.parse
 import json
@@ -12,7 +15,8 @@ import time
 import hashlib
 import sys
 
-BASE_URL = "http://127.0.0.1:8000"
+PORT = int(os.environ.get("TEST_PORT", 8000))
+BASE_URL = f"http://127.0.0.1:{PORT}"
 DB_FILE = "civic_database.db"
 
 def get_db():
@@ -51,28 +55,38 @@ def setup_test_sessions():
     expires = now_ms + 86400000
 
     tokens = {
-        "citizen": "test_token_citizen_101",
-        "municipal": "test_token_mun_officer_surampalem_w12",
-        "mun_other": "test_token_mun_officer_visakhapatnam",
-        "food": "test_token_food_officer_01",
-        "worker": "test_token_worker_squad_04"
+        "citizen": f"tie_cit_{secrets.token_hex(12)}",
+        "municipal": f"tie_mun_{secrets.token_hex(12)}",
+        "mun_other": f"tie_vizag_{secrets.token_hex(12)}",
+        "food": f"tie_food_{secrets.token_hex(12)}",
+        "worker": f"tie_wrk_{secrets.token_hex(12)}"
     }
 
     sessions = [
-        (tokens["citizen"], "user-101", "citizen@civic.gov", "citizen", "citizen", "KRISH (Citizen)", "CIT-101", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_ms, expires),
-        (tokens["municipal"], "mun-101", "mukundha@civic.gov", "municipal", "municipal", "K. Mukundha (Zonal Administrator)", "MUN-AP-01", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_ms, expires),
-        (tokens["mun_other"], "mun-102", "vizag@civic.gov", "municipal", "municipal", "Vizag Officer", "MUN-AP-02", "Andhra Pradesh", "Visakhapatnam", "Zone 3 (Beach Area)", now_ms, expires),
-        (tokens["food"], "fso-101", "lakshmi@civic.gov", "food_safety", "food", "Dr. Lakshmi Prasad (FSO)", "FSO-AP-14", "Andhra Pradesh", "Surampalem", "Ward 14 (Campus Zone)", now_ms, expires),
-        (tokens["worker"], "wrk-101", "squad4@civic.gov", "worker", "worker", "Municipal Rapid Squad 4", "WRK-SQ-04", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", now_ms, expires),
+        (tokens["citizen"], "user-101", "citizen@civic.gov", "citizen", "citizen", "KRISH (Citizen)", "CIT-101", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_ms, expires, None),
+        (tokens["municipal"], "mun-101", "mukundha@civic.gov", "municipal", "municipal", "K. Mukundha (Zonal Administrator)", "MUN-AP-01", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_ms, expires, "MUNICIPAL_OFFICER"),
+        (tokens["mun_other"], "mun-102", "vizag@civic.gov", "municipal", "municipal", "Vizag Officer", "MUN-AP-02", "Andhra Pradesh", "Visakhapatnam", "Zone 3 (Beach Area)", now_ms, expires, "MUNICIPAL_OFFICER"),
+        (tokens["food"], "fso-101", "lakshmi@civic.gov", "food_safety", "food", "Dr. Lakshmi Prasad (FSO)", "FSO-AP-14", "Andhra Pradesh", "Kakinada", "Ward 14 (Campus Zone)", now_ms, expires, None),
+        (tokens["worker"], "wrk-101", "squad4@civic.gov", "worker", "worker", "Municipal Rapid Squad 4", "WRK-SQ-04", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", now_ms, expires, None),
     ]
 
     for s in sessions:
         c.execute("""
             INSERT OR REPLACE INTO sessions (
                 token, userId, email, department, roleTitle, name, officialId,
-                jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                jurisdictionState, jurisdictionCity, jurisdictionWard, createdAt, expiresAt, activeRole
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, s)
+
+    def _cleanup():
+        try:
+            cc = get_db()
+            cc.execute("DELETE FROM sessions WHERE token IN ({})".format(",".join("?" * len(tokens))), list(tokens.values()))
+            cc.commit()
+            cc.close()
+        except Exception:
+            pass
+    atexit.register(_cleanup)
 
     c.execute("DELETE FROM citizen_quotas WHERE user_id = 'user-101'")
     conn.commit()
@@ -103,11 +117,11 @@ def run_tests():
                 status, timestamp, lat, lng, followUpCount, identityType
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            "ISS-2026-TEST-W12-01", "Andhra Pradesh", "Surampalem", "Ward 12 (Market Zone)", "Market Gate Cross",
+            "ISS-2026-TEST-W12-01", "Andhra Pradesh", "Kakinada", "Ward 12 (Market Zone)", "Market Gate Cross",
             "sanitation", "Sanitation & Waste Management", "🏢", "Market Entrance Garbage Dump",
-            "Continuous overflow of wet waste bags near the wholesale entrance.", "Ward 12 (Market Zone), Market Gate Cross, Surampalem",
+            "Continuous overflow of wet waste bags near the wholesale entrance.", "Ward 12 (Market Zone), Market Gate Cross, Kakinada",
             "garbage_overflow", "Garbage Overflow", "high", "pending", now_ms - (48 * 3600 * 1000),
-            17.0010, 81.8045, 0, "NEW_INCIDENT"
+            16.9600, 82.2400, 0, "NEW_INCIDENT"
         ))
         conn.commit()
         base_issue_id = "ISS-2026-TEST-W12-01"
@@ -145,11 +159,11 @@ def run_tests():
         "department": "sanitation",
         "category": "garbage_overflow",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "street": "Market Gate Cross",
-        "lat": 17.0010,
-        "lng": 81.8045
+        "lat": 16.9600,
+        "lng": 82.2400
     }, token=tokens["citizen"])
 
     if status == 200 and res.get("identityType") == "FOLLOW_UP":
@@ -177,11 +191,11 @@ def run_tests():
         "department": "sanitation",
         "category": "garbage_overflow",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "street": "Market Gate Cross",
-        "lat": 17.0010,
-        "lng": 81.8045,
+        "lat": 16.9600,
+        "lng": 82.2400,
         "image": test_img_b64
     }, token=tokens["citizen"])
 
@@ -202,11 +216,11 @@ def run_tests():
         "department": "water_supply",
         "category": "water_leakage",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "street": "Market Gate Cross",
-        "lat": 17.0010,
-        "lng": 81.8045
+        "lat": 16.9600,
+        "lng": 82.2400
     }, token=tokens["citizen"])
 
     if status == 200 and res.get("identityType") == "RELATED_INCIDENT":
@@ -224,7 +238,7 @@ def run_tests():
         "department": "sanitation",
         "category": "garbage_overflow",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 3 (Residential Colony)",
         "street": "Rose Garden Street",
         "lat": 17.0150,
@@ -246,11 +260,11 @@ def run_tests():
         "department": "parks_recreation",
         "category": "park_maintenance",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 7 (Railway Colony)",
         "street": "Railway Park Lane",
-        "lat": 17.0060,
-        "lng": 81.8080
+        "lat": 16.9660,
+        "lng": 82.2460
     }, token=tokens["citizen"])
 
     if status == 200 and res.get("identityType") == "NEW_INCIDENT":
@@ -268,7 +282,7 @@ def run_tests():
         "title": "Independent Ground Incident Reported",
         "description": "Citizen verified this is an independent issue occurring on adjacent corner.",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "street": "Market Corner 2",
         "department": "sanitation",
@@ -280,16 +294,17 @@ def run_tests():
     }, token=tokens["citizen"])
 
     if status == 200 and (res.get("success") or res.get("issue")):
+        created_id = (res.get("issue") or {}).get("id")
         conn = get_db()
         c = conn.cursor()
-        c.execute("SELECT id, identityType FROM issues WHERE id = ?", (new_issue_id,))
+        c.execute("SELECT id, identityType FROM issues WHERE id = ?", (created_id,))
         created_row = c.fetchone()
         conn.close()
-        if created_row and created_row["identityType"] == "NEW_INCIDENT":
-            print(f"  -> PASS: New incident #{new_issue_id} persisted with identityType = NEW_INCIDENT")
+        if created_row and created_id != new_issue_id and created_row["identityType"] == "NEW_INCIDENT":
+            print(f"  -> PASS: Server generated canonical ID #{created_id} (ignored client id) with identityType = NEW_INCIDENT")
             passed += 1
         else:
-            print("  -> FAIL: Issue not persisted with identityType = NEW_INCIDENT")
+            print("  -> FAIL: Issue not persisted with server-generated ID and identityType = NEW_INCIDENT")
             failed += 1
     else:
         print(f"  -> FAIL: Could not create issue: {res} (status: {status})")
@@ -332,11 +347,11 @@ def run_tests():
 
     # TEST 9: Unauthorized officer cross-jurisdiction access -> HTTP 403 / blocked
     print("\n[TEST 9] Unauthorized cross-jurisdiction officer access -> HTTP 403 Forbidden...")
-    # Vizag officer tries to evaluate or attach follow-up in Surampalem
+    # Vizag officer tries to evaluate or attach follow-up in Kakinada
     status, res = request_json("/api/ai/incident-identity", "POST", {
-        "title": "Surampalem Issue Query by Vizag Officer",
+        "title": "Kakinada Issue Query by Vizag Officer",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "department": "sanitation"
     }, token=tokens["mun_other"])
@@ -354,7 +369,7 @@ def run_tests():
         "title": "Worker Incident Identity Check",
         "department": "sanitation",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)"
     }, token=tokens["worker"])
 
@@ -373,11 +388,11 @@ def run_tests():
         "department": "sanitation",
         "category": "garbage_overflow",
         "state": "Andhra Pradesh",
-        "city": "Surampalem",
+        "city": "Kakinada",
         "ward": "Ward 12 (Market Zone)",
         "street": "Market Gate Cross",
-        "lat": 17.0010,
-        "lng": 81.8045
+        "lat": 16.9600,
+        "lng": 82.2400
     }, token=tokens["citizen"])
 
     existing_obj = res.get("existingIssue", {})

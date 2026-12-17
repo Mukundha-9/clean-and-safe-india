@@ -277,6 +277,16 @@ def _init_rep_tables_impl(conn, hash_password_fn, verify_password_fn=None):
         ''')
     cur.execute('CREATE INDEX IF NOT EXISTS idx_rep_del_status ON report_delivery_logs(deliveryStatus, nextRetryAt)')
 
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS notification_reads (
+            userEmail TEXT NOT NULL COLLATE NOCASE,
+            notificationId TEXT NOT NULL,
+            readAt INTEGER NOT NULL,
+            PRIMARY KEY (userEmail, notificationId)
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_notif_reads_user ON notification_reads(userEmail)')
+
     # Safe security columns on users & sessions tables
     cur.execute("PRAGMA table_info(users)")
     user_cols = [r[1] if not isinstance(r, dict) else r['name'] for r in cur.fetchall()]
@@ -293,8 +303,8 @@ def _init_rep_tables_impl(conn, hash_password_fn, verify_password_fn=None):
     sess_cols_sec = [r[1] if not isinstance(r, dict) else r['name'] for r in cur.fetchall()]
     if 'revokedAt' not in sess_cols_sec:
         cur.execute("ALTER TABLE sessions ADD COLUMN revokedAt INTEGER")
-    # Invalidate any legacy static predictable DEMO_TOKEN_* sessions
-    cur.execute("DELETE FROM sessions WHERE token LIKE 'DEMO_TOKEN_%'")
+    # Invalidate any legacy static predictable DEMO_TOKEN_* and test_token_* sessions
+    cur.execute("DELETE FROM sessions WHERE token LIKE 'DEMO_TOKEN_%' OR token LIKE 'test_token_%'")
 
     conn.commit()
     seed_representative_accounts(conn, hash_password_fn, verify_password_fn)
@@ -869,7 +879,7 @@ def get_corporator_dashboard_data(conn, auth_user: dict, query_params: dict):
         return 'FORBIDDEN', f"Forbidden: Ward {assigned_ward} corporator cannot access Ward {req_ward} data."
 
     cur = conn.cursor()
-    cur.execute('SELECT * FROM issues ORDER BY timestamp DESC')
+    cur.execute("SELECT * FROM issues WHERE LOWER(COALESCE(department, '')) != 'food_safety' ORDER BY timestamp DESC")
     all_rows = [dict(r) for r in cur.fetchall()]
     ward_issues = [r for r in all_rows if issue_kmc_ward_number(r) == int(assigned_ward)]
 
@@ -911,10 +921,14 @@ def get_corporator_complaint_detail(conn, auth_user: dict, issue_id: str):
     wn = issue_kmc_ward_number(iss)
     active_role = auth_user.get('activeRole')
     if active_role == 'CORPORATOR':
+        if str(iss.get('department') or '').lower() == 'food_safety':
+            return None, 403, "Forbidden: Food safety enforcement records cannot be accessed in the municipal ward view."
         assigned_ward = auth_user.get('assignedWardNumber')
         if wn != assigned_ward:
             return None, 403, f"Forbidden: Complaint #{issue_id} is outside your assigned Ward {assigned_ward}."
     elif active_role == 'MAYOR':
+        if str(iss.get('department') or '').lower() == 'food_safety':
+            return None, 403, "Forbidden: Food safety enforcement records cannot be accessed by Municipal representatives."
         if not is_kmc_issue(iss):
             return None, 403, f"Forbidden: Complaint #{issue_id} is outside Kakinada Municipal Corporation jurisdiction."
     elif active_role == 'MUNICIPAL_OFFICER':
@@ -951,7 +965,7 @@ def get_corporator_complaint_detail(conn, auth_user: dict, issue_id: str):
 def get_mayor_dashboard_data(conn, auth_user: dict, query_params: dict):
     """Returns city-wide metrics across all 66 Kakinada wards for an authenticated MAYOR."""
     cur = conn.cursor()
-    cur.execute('SELECT * FROM issues ORDER BY timestamp DESC')
+    cur.execute("SELECT * FROM issues WHERE LOWER(COALESCE(department, '')) != 'food_safety' ORDER BY timestamp DESC")
     all_rows = [dict(r) for r in cur.fetchall()]
     kmc_issues = [r for r in all_rows if is_kmc_issue(r)]
 
@@ -1443,7 +1457,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
     smtp_ready = is_smtp_configured()
 
     cur = conn.cursor()
-    cur.execute('SELECT * FROM issues ORDER BY timestamp DESC')
+    cur.execute("SELECT * FROM issues WHERE LOWER(COALESCE(department, '')) != 'food_safety' ORDER BY timestamp DESC")
     all_rows = [dict(r) for r in cur.fetchall()]
     kmc_issues = [r for r in all_rows if is_kmc_issue(r)]
 

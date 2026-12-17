@@ -32,32 +32,39 @@ def hash_password(password: str) -> str:
     return f"scrypt${salt}${key.hex()}"
 
 def verify_password(password: str, stored: str) -> bool:
-    """Verify password against stored scrypt hash or legacy plain-text (backward compatible)."""
-    if not stored or not password:
+    """Verify password against stored scrypt hash strictly (no plaintext fallback)."""
+    if not stored or not password or not str(stored).startswith('scrypt$'):
         return False
-    if stored.startswith('scrypt$'):
-        parts = stored.split('$')
-        if len(parts) == 3:
-            salt_hex = parts[1]
-            hash_hex = parts[2]
-            try:
-                key = hashlib.scrypt(password.encode('utf-8'), salt=bytes.fromhex(salt_hex), n=16384, r=8, p=1)
-                return hmac.compare_digest(key.hex(), hash_hex)
-            except Exception:
-                return False
-    # Backward compatibility with existing plain-text demo passwords
-    return hmac.compare_digest(stored, password)
+    parts = stored.split('$')
+    if len(parts) == 3:
+        salt_hex = parts[1]
+        hash_hex = parts[2]
+        try:
+            key = hashlib.scrypt(password.encode('utf-8'), salt=bytes.fromhex(salt_hex), n=16384, r=8, p=1)
+            return hmac.compare_digest(key.hex(), hash_hex)
+        except Exception:
+            return False
+    return False
 
 import smtplib
 import urllib.request
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 from http.server import HTTPServer, ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(os.environ.get('PORT', 8000))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_FILE = os.path.join(BASE_DIR, 'civic_database.db')
+predictive_engine.DB_PATH = DB_FILE
+MAX_REQUEST_BYTES = int(os.environ.get('MAX_REQUEST_BYTES', 6 * 1024 * 1024))
+ALLOWED_IMAGE_URL_RE = re.compile(r'^(https?://[A-Za-z0-9._:/?#@!$&\'()*+,;=%-]+|/?assets/[A-Za-z0-9._/-]+|data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$', re.IGNORECASE)
+SAFE_ISSUE_ID_RE = re.compile(r'^[A-Za-z0-9_-]{4,48}$')
+CORS_ALLOWED_ORIGINS = {
+    o.strip().rstrip('/')
+    for o in os.environ.get('CORS_ALLOWED_ORIGINS', f'http://localhost:{PORT},http://127.0.0.1:{PORT}').split(',')
+    if o.strip()
+}
 PREDICTIVE_HONEST_LABEL = "AI-Assisted Predictive Demo — Transparent Rule-Based Forecast (No ML Model Configured)"
 
 CIVIC_REWARDS_CATALOG = [
@@ -157,6 +164,21 @@ for _r in CIVIC_REWARDS_CATALOG:
     _r['points_cost'] = _r['points']
     _r['description'] = _r['desc']
 
+
+def _wards_match(officer_ward, issue_ward, issue_ward_num=None):
+    """Compares officer ward scope against incident ward/wardNumber tolerating label suffixes."""
+    ow = str(officer_ward or '').strip()
+    if not ow or ow.upper() == 'ALL':
+        return True
+    iw = str(issue_ward or '').strip()
+    if ow.lower() == iw.lower():
+        return True
+    ow_num = kakinada_gis.parse_ward_number_from_label(ow)
+    iw_num = int(issue_ward_num) if (issue_ward_num is not None and str(issue_ward_num).isdigit()) else kakinada_gis.parse_ward_number_from_label(iw)
+    if ow_num is not None and iw_num is not None:
+        return int(ow_num) == int(iw_num)
+    return False
+
 # SMTP Mail Dispatcher Configuration (Optional: set environment variables or use default relay)
 SMTP_HOST = os.environ.get('SMTP_HOST', 'smtp.gmail.com')
 SMTP_PORT = int(os.environ.get('SMTP_PORT', 587))
@@ -208,12 +230,43 @@ def dispatch_otp_email(recipient_email, otp_code):
         return False, str(e)
 
 # ------------------------------------------------------------------------------
-# In-Memory Active OTP Cache: { email: { 'otp': '123456', 'expires_at': timestamp } }
+# Separate OTP Stores (Citizen Registration vs Official Password Setup) + Rate Limiting
 ACTIVE_OTPS = {}
+CITIZEN_REG_OTPS = {}
+_RATE_LIMIT_LOCK = threading.Lock()
+_RATE_LIMIT_BUCKETS = {}
+
+
+def _check_rate_limit(bucket_key: str, max_hits: int, window_seconds: int):
+    now_t = time.time()
+    cutoff = now_t - window_seconds
+    with _RATE_LIMIT_LOCK:
+        hits = [t for t in _RATE_LIMIT_BUCKETS.get(bucket_key, []) if t >= cutoff]
+        if len(hits) >= max_hits:
+            _RATE_LIMIT_BUCKETS[bucket_key] = hits
+            return False
+        hits.append(now_t)
+        _RATE_LIMIT_BUCKETS[bucket_key] = hits
+        return True
+
+
+def _sanitize_image_ref(val, default_val='assets/civic/garbage_pile.jpg'):
+    if not val:
+        return default_val
+    s = str(val).strip()
+    if ALLOWED_IMAGE_URL_RE.match(s):
+        return s
+    return default_val
+
+
+def _validate_issue_id(val) -> bool:
+    return bool(val and SAFE_ISSUE_ID_RE.match(str(val).strip()))
+
 
 # 1. DATABASE MANAGEMENT & SCHEMA INITIALIZATION
 # ------------------------------------------------------------------------------
 def get_db_connection():
+    predictive_engine.DB_PATH = DB_FILE
     conn = sqlite3.connect(DB_FILE, check_same_thread=False, timeout=30.0)
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA busy_timeout=30000')
@@ -268,21 +321,26 @@ def create_session(user_dict, conn):
     conn.commit()
     return token
 
-def get_authenticated_user(handler, conn=None):
+def get_authenticated_user(handler, conn=None, allow_query_token=False):
     """
     Authoritative server-side identity resolver.
     Validates token from Authorization: Bearer <token> against sessions table.
-    Ensures token has not expired and retrieves authorized jurisdiction.
+    Ensures token has not expired, is not static/predictable, and account does not require password setup.
     """
     auth_header = handler.headers.get('Authorization', '').strip()
-    if not auth_header:
-        return None
-
     token = auth_header
     if token.lower().startswith('bearer '):
         token = token[7:].strip()
 
-    if not token or token.startswith('DEMO_TOKEN_'):
+    if not token and allow_query_token:
+        try:
+            q_tok = parse_qs(urlparse(handler.path).query).get('token', [None])[0]
+            if q_tok:
+                token = str(q_tok).strip()
+        except Exception:
+            token = ''
+
+    if not token or token.startswith('DEMO_TOKEN_') or token.startswith('test_token_'):
         return None
 
     close_conn = False
@@ -1001,39 +1059,39 @@ def init_database():
 
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', ?, 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
-    ''', (_rand_seed_hash(),))
+        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', ?, 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
-    ''', (_rand_seed_hash(),))
+        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'ALL', 1, 'SYSTEM_PROVISION_PENDING')
-    ''', (_rand_seed_hash(),))
+        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 1, 'SYSTEM_PROVISION_PENDING')
-    ''', (_rand_seed_hash(),))
+        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
-    cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Gandhi Nagar Main Road, Ward 12, Surampalem, Andhra Pradesh - 533437', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
+    cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker')")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE jurisdictionWard IS NOT NULL AND jurisdictionWard != '' AND permanentAddress IS NOT NULL AND permanentAddress != ''")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Surampalem', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Surampalem', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Surampalem', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) = 'worker4@municipality.gov.in' AND (jurisdictionState IS NULL OR jurisdictionState = '')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Surampalem', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('citizen@civictech.in', 'mukundha.k@gmail.com') AND (jurisdictionState IS NULL OR jurisdictionState = '')")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) = 'worker4@municipality.gov.in' AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('citizen@civictech.in', 'mukundha.k@gmail.com') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
     cursor.execute("UPDATE users SET civicCredits = 250 WHERE LOWER(email) = 'citizen@civictech.in' AND (civicCredits IS NULL OR civicCredits < 150)")
 
     # Authoritatively backfill/update operational boundaries in workers table
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Surampalem', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 11 (Lake View Zone)\"]' WHERE id = 'WRK-SAN-04' AND (operationalState IS NULL OR operationalState = '')")
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Surampalem', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-SAN-01' AND (operationalState IS NULL OR operationalState = '')")
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Surampalem', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 11 (Lake View Zone)\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-ELE-02' AND (operationalState IS NULL OR operationalState = '')")
-    cursor.execute("UPDATE workers SET department = 'roads', operationalState = 'Andhra Pradesh', operationalCity = 'Surampalem', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 11 (Lake View Zone)\", \"Ward 7 (Railway Colony)\"]' WHERE id = 'WRK-ROA-03'")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\"]' WHERE id = 'WRK-SAN-04' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-SAN-01' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-ELE-02' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
+    cursor.execute("UPDATE workers SET department = 'roads', operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 7 (Railway Colony)\"]' WHERE id = 'WRK-ROA-03'")
     cursor.execute('''
         INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
-        VALUES ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 17.0018, 81.8032, 18, NULL, 'Andhra Pradesh', 'Surampalem', '[\"Ward 12 (Market Zone)\", \"Ward 11 (Lake View Zone)\", \"Ward 3 (Residential Colony)\"]')
+        VALUES ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, NULL, 'Andhra Pradesh', 'Kakinada', '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 3 (Residential Colony)\"]')
     ''')
 
     # Seed Out-of-Jurisdiction Account Shells WITHOUT predictable default passwords
@@ -1047,7 +1105,7 @@ def init_database():
     ''', (_rand_seed_hash(),))
     cursor.execute('''
         INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
-        VALUES ('WRK-SAN-99', 'Squad 99 (Lead: Gopal)', '+91 99001 12233', 'sanitation', 'Remote Outpost Collection', 'available', 17.0200, 81.8200, 5, NULL, 'Andhra Pradesh', 'Surampalem', '[\"Ward 99 (Remote Zone)\"]')
+        VALUES ('WRK-SAN-99', 'Squad 99 (Lead: Gopal)', '+91 99001 12233', 'sanitation', 'Remote Outpost Collection', 'available', 16.9850, 82.2650, 5, NULL, 'Andhra Pradesh', 'Kakinada', '[\"Ward 99 (Remote Zone)\"]')
     ''')
 
     # Note: Do NOT seed predictable static DEMO_TOKEN_* sessions in sessions table.
@@ -1089,11 +1147,11 @@ def init_database():
     cursor.execute('SELECT COUNT(*) FROM workers')
     if cursor.fetchone()[0] == 0:
         seed_workers = [
-            ('WRK-SAN-01', 'Squad 1 (Lead: Ravi Kumar)', '+91 98480 22311', 'sanitation', 'Garbage & Heavy Compactor Operations', 'available', 17.0012, 81.8048, 14, None, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 14 (Campus Zone)"]'),
-            ('WRK-ELE-02', 'Lineman Squad B (Lead: Suresh Kumar)', '+91 94401 55422', 'electricity', '11KV Substation & Line Repair', 'available', 17.0025, 81.8030, 22, None, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)", "Ward 14 (Campus Zone)"]'),
-            ('WRK-ROA-03', 'Roads Squad 3 (Lead: Anita Roy)', '+91 99880 33411', 'roads', 'Asphalt Patching & Culvert Desilting', 'available', 16.9995, 81.8060, 9, None, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)", "Ward 7 (Railway Colony)"]'),
-            ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'busy', 17.0030, 81.8010, 31, 'ISS-2026-00123', 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)"]'),
-            ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 17.0018, 81.8032, 18, None, 'Andhra Pradesh', 'Surampalem', '["Ward 12 (Market Zone)", "Ward 11 (Lake View Zone)", "Ward 3 (Residential Colony)"]')
+            ('WRK-SAN-01', 'Squad 1 (Lead: Ravi Kumar)', '+91 98480 22311', 'sanitation', 'Garbage & Heavy Compactor Operations', 'available', 16.9612, 82.2418, 14, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 14 (Campus Zone)"]'),
+            ('WRK-ELE-02', 'Lineman Squad B (Lead: Suresh Kumar)', '+91 94401 55422', 'electricity', '11KV Substation & Line Repair', 'available', 16.9625, 82.2400, 22, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 14 (Campus Zone)"]'),
+            ('WRK-ROA-03', 'Roads Squad 3 (Lead: Anita Roy)', '+91 99880 33411', 'roads', 'Asphalt Patching & Culvert Desilting', 'available', 16.9595, 82.2430, 9, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 7 (Railway Colony)"]'),
+            ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'busy', 16.9630, 82.2380, 31, 'ISS-2026-00123', 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)"]'),
+            ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 3 (Residential Colony)"]')
         ]
         cursor.executemany('''
             INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
@@ -1136,6 +1194,34 @@ def init_database():
     ai_engine.init_ai_settings(conn)
     migrate_demo_images_to_real_world(conn)
     representative_module.init_representative_tables(conn, hash_password, verify_password)
+    # Backfill Kakinada wardNumber / corporatorName / mayorName on baseline seeded KMC records without overwriting existing values
+    cursor.execute("SELECT id, ward FROM issues WHERE LOWER(COALESCE(city, '')) = 'kakinada' AND wardNumber IS NULL")
+    for k_id, k_ward in cursor.fetchall():
+        parsed_w = kakinada_gis.parse_ward_number_from_label(k_ward)
+        if parsed_w and 1 <= parsed_w <= 66:
+            cursor.execute(
+                "UPDATE issues SET wardNumber = ?, corporatorName = COALESCE(corporatorName, ?), mayorName = COALESCE(mayorName, ?), inKakinadaLimits = COALESCE(inKakinadaLimits, 1) WHERE id = ?",
+                (parsed_w, kakinada_gis.KAKINADA_CORPORATORS.get(parsed_w), kakinada_gis.KAKINADA_MAYOR, k_id),
+            )
+    # Activate Quick-Fill Demo accounts cleanly with non-default demo password while keeping unprovisioned wards locked
+    demo_pw_hash = hash_password('KmcDemo@2026')
+    quick_demo_emails = (
+        'citizen@civictech.in',
+        'admin@municipality.gov.in',
+        'fso.officer@foodsafety.gov.in',
+        'worker4@municipality.gov.in',
+        'ward12.corporator@kakinadamc.gov.in',
+        'ward27.corporator@kakinadamc.gov.in',
+        'mayor@kakinadamc.gov.in',
+        'mayor.ward27@kakinadamc.gov.in',
+        'commissioner.kmc@kakinadamc.gov.in',
+    )
+    for dm_email in quick_demo_emails:
+        cursor.execute(
+            "UPDATE users SET password = ?, mustResetPassword = 0, provisionedBy = 'DEMO_QUICKFILL_ACTIVE' WHERE LOWER(TRIM(email)) = ? AND mustResetPassword = 1 AND provisionedBy = 'SYSTEM_PROVISION_PENDING'",
+            (demo_pw_hash, dm_email),
+        )
+    cursor.execute("DELETE FROM sessions WHERE token LIKE 'DEMO_TOKEN_%' OR token LIKE 'test_token_%'")
     conn.commit()
 
     conn.close()
@@ -1261,11 +1347,11 @@ def seed_initial_data(conn):
     seed_issues = [
         # KRISH REPORT 1: Category: Sanitation & Waste Management, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00121', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Canteen Gate Cross',
+            'ISS-2026-00121', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Canteen Gate Cross',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Overflowing Waste Bins Near Canteen Gate',
             'Commercial waste bins overflowing near the canteen entrance causing pedestrian obstruction and hygiene concerns. Bins cleared, sanitized and relocated to designated waste bay.',
-            'Surampalem • Ward 12 (Market Zone), Canteen Gate Cross',
+            'Kakinada • Ward 12 (Market Zone), Canteen Gate Cross',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (30 * 3600 * 1000), now + (18 * 3600 * 1000), 0.0, now - (4 * 3600 * 1000),
@@ -1278,20 +1364,21 @@ def seed_initial_data(conn):
             'Completed & Verified On-Site', 'Compactor Fleet',
             14, json.dumps(['user-101', 'user-102']),
             json.dumps([
-                {'author': 'System Watchdog', 'text': 'Live GPS Geotag logged: 17.0015° N, 81.8042° E. 48h SLA timer active.', 'time': '30h ago'},
+                {'author': 'System Watchdog', 'text': 'Live GPS Geotag logged: 16.9615° N, 82.2412° E. 48h SLA timer active.', 'time': '30h ago'},
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. Heavy hydraulic tipper assigned.', 'time': '28h ago'},
                 {'author': 'Sanitation Rapid Fleet 1', 'text': 'Site cleared and sanitized with lime powder.', 'time': '4h ago'}
             ]),
-            1, 0.0, 17.0015, 81.8042, None, None, None
+            1, 0.0, 16.9615, 82.2412, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
 
         # KRISH REPORT 2: Category: Sanitation & Waste Management, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00128', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Market Road Corner',
+            'ISS-2026-00128', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Road Corner',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Open Garbage Dumping Near Market Road',
             'Illegal dumping of commercial cartons and household solid waste along Market Road corner. Entire stretch cleared, disinfected, and anti-dumping signage erected.',
-            'Surampalem • Ward 12 (Market Zone), Market Road Corner',
+            'Kakinada • Ward 12 (Market Zone), Market Road Corner',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'medium', 'RESOLVED IN 18 HOURS', 'resolved',
             now - (24 * 3600 * 1000), now + (24 * 3600 * 1000), 0.0, now - (6 * 3600 * 1000),
@@ -1307,16 +1394,17 @@ def seed_initial_data(conn):
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Sanitation supervisor notified and squad deployed.', 'time': '22h ago'},
                 {'author': 'Municipal Rapid Squad 4', 'text': 'Waste cleared and bins repositioned.', 'time': '6h ago'}
             ]),
-            1, 0.0, 17.0018, 81.8038, None, None, None
+            1, 0.0, 16.9628, 82.2398, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
 
         # KRISH REPORT 3: Category: Sanitation & Waste Management, Status: IN PROGRESS, SLA: 48-HOUR SLA BREACHED / ESCALATED
         (
-            'ISS-2026-00123', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Gandhi Statue Main Road',
+            'ISS-2026-00123', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Severe Commercial Waste Overflow at Market Gate',
-            'Over 3 tons of rotten municipal and commercial garbage overflowing onto main pedestrian road. Exceeded mandatory 48-Hour SLA period without field clearance. Automatically escalated to Municipal Commissioner Dr. Mahesh Babu & Zonal Health Directorate.',
-            'Surampalem • Ward 12 (Market Zone), Gandhi Statue Main Road',
+            'Over 3 tons of rotten municipal and commercial garbage overflowing onto main pedestrian road. Exceeded mandatory 48-Hour SLA period without field clearance. Automatically escalated to Municipal Commissioner & Zonal Health Directorate.',
+            'Kakinada • Ward 12 (Market Zone), Main Road Junction',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'bulk', 'SLA BREACHED (>48H)', 'in_progress',
             now - (58 * 3600 * 1000), now - (10 * 3600 * 1000), 0.0, None,
@@ -1331,19 +1419,20 @@ def seed_initial_data(conn):
             84, json.dumps(['user-101']),
             json.dumps([
                 {'author': 'System SLA Monitor', 'text': '⏱️ 48-Hour SLA Breached! Grievance unaddressed after 48h limit.', 'time': '10h ago'},
-                {'author': 'Auto-Escalation Gateway', 'text': '🚨 Escalated to Higher Authority: Zonal Municipal Commissioner (Dr. Mahesh Babu) & Urban Health Directorate.', 'time': '10h ago'},
+                {'author': 'Auto-Escalation Gateway', 'text': '🚨 Escalated to Higher Authority: Zonal Municipal Commissioner & Urban Health Directorate.', 'time': '10h ago'},
                 {'author': 'Municipal Commissioner Red Desk', 'text': 'Ticket received with Critical Priority 1. Direct disciplinary summons and immediate heavy squad deployed.', 'time': '8h ago'}
             ]),
-            0, 0.0, 17.0012, 81.8048, None, None, None
+            0, 0.0, 16.9608, 82.2428, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
 
         # KRISH REPORT 4: Category: Smart Electricity Department, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00130', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Gandhi Statue Junction',
+            'ISS-2026-00130', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Gandhi Nagar Junction',
             'electricity', 'Smart Electricity Department', '⚡',
             'Streetlight Failure Near Ward 12',
-            'Twin-arm LED streetlights completely non-operational near Gandhi Statue junction, leading to low visibility at night. Replaced faulty ballast and LED driver unit. Full illumination restored.',
-            'Surampalem • Ward 12 (Market Zone), Gandhi Statue Junction',
+            'Twin-arm LED streetlights completely non-operational near Gandhi Nagar junction, leading to low visibility at night. Replaced faulty ballast and LED driver unit. Full illumination restored.',
+            'Kakinada • Ward 12 (Market Zone), Gandhi Nagar Junction',
             'electricity', 'Smart Electricity Department', '💡',
             'medium', 'RESOLVED IN 28 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0.0, now - (8 * 3600 * 1000),
@@ -1359,16 +1448,17 @@ def seed_initial_data(conn):
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Electrical inspector assigned.', 'time': '34h ago'},
                 {'author': 'Lineman Squad B', 'text': 'Replaced driver unit. All streetlights operational.', 'time': '8h ago'}
             ]),
-            1, 0.0, 17.0022, 81.8035, None, None, None
+            1, 0.0, 16.9642, 82.2385, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
 
         # KRISH REPORT 5: Category: Water Leakage / Water Supply, Status: IN PROGRESS, SLA: Normal / active SLA window
         (
-            'ISS-2026-00131', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Market Road Pavement',
+            'ISS-2026-00131', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Road Pavement',
             'water_supply', 'Water Leakage / Water Supply', '💧',
             'Water Pipeline Leakage Near Ward 12',
             'Pressurized municipal water distribution main leaking clean drinking water onto Market Road pavement. Isolation valve inspection underway.',
-            'Surampalem • Ward 12 (Market Zone), Market Road Pavement',
+            'Kakinada • Ward 12 (Market Zone), Market Road Pavement',
             'water_leakage', 'Water Leakage / Water Supply', '🚰',
             'medium', 'ACTIVE SLA (38H LEFT)', 'in_progress',
             now - (10 * 3600 * 1000), now + (38 * 3600 * 1000), 38.0, None,
@@ -1384,16 +1474,17 @@ def seed_initial_data(conn):
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Water Board division alerted. Utility squad dispatched.', 'time': '8h ago'},
                 {'author': 'Public Works Water Squad 2', 'text': 'Pressure isolated. Excavating service collar for replacement.', 'time': '2h ago'}
             ]),
-            0, 0.0, 17.0016, 81.8040, None, None, None
+            0, 0.0, 16.9616, 82.2405, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
 
         # Other Community & Official Seed Records
         (
-            'ISS-2026-00124', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)', 'Gandhi Statue Main Road',
+            'ISS-2026-00124', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
             'electricity', 'Smart Electricity Department', '⚡',
             '11KV Transformer Sparking & Low Hanging Cable',
             'Dangerous spark discharge observed at 11KV junction pole during wind gust. Risk of electrocution.',
-            'Surampalem • Ward 12 (Market Zone), Gandhi Statue Main Road',
+            'Kakinada • Ward 12 (Market Zone), Main Road Junction',
             'sparking_wire', 'Sparking Cable / Wire', '⚡', 'bulk', 'CRITICAL LIFE HAZARD', 'pending',
             now - (18 * 3600 * 1000), now + (30 * 3600 * 1000), 29.8, None, 0,
             'assets/civic/electric_hazard.jpg', None,
@@ -1404,14 +1495,15 @@ def seed_initial_data(conn):
                 {'author': 'System Watchdog', 'text': 'Critical Priority Alert triggered. Feeder #4 SCADA alert mapped.', 'time': '18h ago'},
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'SCADA auto-tripped feeder. Lineman Suresh Kumar on site with insulated ladder.', 'time': '17h ago'}
             ]),
-            0, 0, 17.0018, 81.8080, None, None, None
+            0, 0, 16.9618, 82.2460, None, None, None,
+            12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
         (
-            'ISS-2026-00125', 'Andhra Pradesh', 'Surampalem', 'Ward 14 (Campus Zone)', 'College Road Food Court',
+            'ISS-2026-00125', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Junction Food Court',
             'food_safety', 'Food Safety Department', '🍲',
             'Swagath Grand: Uncovered Food & High Spoilage Gas',
             'MQ-135 IoT sensor detected 360 PPM ammonia/methane gas near kitchen drain. Food preparation without hairnets.',
-            'Surampalem • Ward 14 (Campus Zone), College Road Food Court Lane 2',
+            'Kakinada • Ward 14 (Bhanugudi Zone), Bhanugudi Junction Food Court',
             'food_hygiene', 'Food Hygiene Violation', '🍲', 'bulk', 'VIOLATION ON NOTICE', 'pending',
             now - (6 * 3600 * 1000), now + (42 * 3600 * 1000), 41.9, None, 0,
             'assets/civic/food_stall.jpg', None,
@@ -1422,14 +1514,15 @@ def seed_initial_data(conn):
                 {'author': 'FoodGuard AI Sensor', 'text': 'Automated IoT Gas Spike: 360 PPM Ammonia detected.', 'time': '6h ago'},
                 {'author': 'Dr. Lakshmi Prasad (FSO)', 'text': 'Notice served under Sec 56 FSS Act. Penalty: ₹2,500. 7 days rectification period.', 'time': '5h ago'}
             ]),
-            0, 2500, 17.0040, 81.8020, 'FSSAI-AP-2026-V09', 'Swagath Grand Fast Food', 360
+            0, 2500, 16.9640, 82.2370, 'FSSAI-AP-2026-V09', 'Swagath Grand Fast Food', 360,
+            14, 'Padmavathi Makireddy', 'Akula Bhavani'
         ),
         (
-            'ISS-2026-00122', 'Andhra Pradesh', 'Surampalem', 'Ward 11 (Lake View Zone)', 'Lake View Road',
+            'ISS-2026-00122', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Water Pipeline Leakage & Pothole Formed',
             'Underground valve burst repaired and blacktop restoration completed.',
-            'Surampalem • Ward 11 (Lake View Zone), Lake View Road',
+            'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
             'pothole', 'Pothole / Road Damage', '🕳️', 'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0, now - (10 * 3600 * 1000), 0,
             'assets/civic/pothole_damage.jpg',
@@ -1440,7 +1533,22 @@ def seed_initial_data(conn):
             json.dumps([
                 {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. PW squad closed repair within 26 hours.', 'time': '10h ago'}
             ]),
-            1, 0, 17.0012, 81.8040, None, None, None
+            1, 0, 16.9612, 82.2400, None, None, None,
+            11, 'Kondra Durga Prasad', 'Akula Bhavani'
+        ),
+        (
+            'ISS-2026-DEL-01', 'Delhi NCR', 'New Delhi', 'Ward 5 (Central)', 'Connaught Place Outer Circle',
+            'sanitation', 'Sanitation & Waste Management', '🏢',
+            'Out-of-Jurisdiction Municipal Complaint (New Delhi)',
+            'Cross-jurisdiction baseline record used to validate municipal boundary isolation.',
+            'New Delhi • Ward 5 (Central), Connaught Place Outer Circle',
+            'garbage_overflow', 'Sanitation & Waste Management', '🗑️', 'medium', 'STANDARD COMPLAINT', 'pending',
+            now - (12 * 3600 * 1000), now + (36 * 3600 * 1000), 36.0, None, 0,
+            'assets/civic/garbage_dump.jpg', None,
+            'Delhi Resident', 'user-delhi-cit', 'Rajesh Sharma (MCD Zonal Head)', now - (10 * 3600 * 1000),
+            None, None, 'Pending Ward Assignment', 'Compactor Fleet', 4, json.dumps([]), json.dumps([]),
+            0, 0, 28.6139, 77.2090, None, None, None,
+            None, None, None
         )
     ]
 
@@ -1452,38 +1560,39 @@ def seed_initial_data(conn):
             isSlaBreached, imageBefore, imageAfter, reportedBy, reportedById, verifiedByOfficer,
             verifiedTimestamp, assignedWorker, assignedTimestamp, workerStatus,
             recommendedResource, upvotes, upvotedBy, comments, rewardIssued, fineLevied,
-            lat, lng, vendorId, vendorName, mq135GasPpm
+            lat, lng, vendorId, vendorName, mq135GasPpm,
+            wardNumber, corporatorName, mayorName
         ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
     ''', seed_issues)
 
     # Initial Vendors
     seed_vendors = [
         (
-            'FSSAI-AP-2026-V01', 'Andhra Pradesh', 'Surampalem', 'Ward 14 (Campus Food Zone)',
-            'Annapurna Tiffin Centre', 'K. Satyanarayana', 'College Road, Ward 14, Surampalem',
+            'FSSAI-AP-2026-V01', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)',
+            'Annapurna Tiffin Centre', 'K. Satyanarayana', 'Bhanugudi Road, Ward 14, Kakinada',
             'A+', '94/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '180 PPM (Safe)', 'All hygiene standards, water potability & hairnet compliance cleared.'
         ),
         (
-            'FSSAI-AP-2026-V04', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)',
-            'Aditya Highway Dhaba & Fast Food', 'R. Koteswara Rao', 'Gandhi Statue Main Road, Surampalem',
+            'FSSAI-AP-2026-V04', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)',
+            'Sri Sai Highway Dhaba & Fast Food', 'R. Koteswara Rao', 'Main Road Junction, Ward 12, Kakinada',
             'F', '24/100', 'SEIZED & SUSPENDED', 'Dr. Lakshmi Prasad (FSO)', 'CRITICAL UNHYGIENIC VIOLATION',
             1, 'Section 59: Rotten Meat Storage, Reheated Stale Oil (TPM >36%) & Drain Adjacent Prep',
             '₹5,000.00', 'Immediate Suspension & Seizure', '580 PPM (Severe Toxic Ammonia Spoilage)',
             'Complete commercial closure order served. Kitchen sealed under FSSAI Section 38. Confiscation of contaminated food inventory.'
         ),
         (
-            'FSSAI-AP-2026-V09', 'Andhra Pradesh', 'Surampalem', 'Ward 14 (Campus Food Zone)',
-            'Swagath Grand Fast Food', 'R. Koteswara Rao', 'College Road Food Court Lane 2, Surampalem',
+            'FSSAI-AP-2026-V09', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)',
+            'Swagath Grand Fast Food', 'R. Koteswara Rao', 'Bhanugudi Food Court Lane 2, Kakinada',
             'C', '45/100', 'Action Required (Statutory Notice)', 'Dr. Lakshmi Prasad (FSO)', 'VIOLATION NOTICE ISSUED',
             1, 'Sec 56 FSS Act - Unhygienic preparation area & elevated organic volatile gases',
             '₹2,500.00', '7 Days from Notice', '360 PPM (High Gas Risk)', 'Immediate installation of insect fly-killers and grease trap cleanup required.'
         ),
         (
-            'FSSAI-AP-2026-V02', 'Andhra Pradesh', 'Surampalem', 'Ward 12 (Market Zone)',
-            'Sri Venkateswara Sweets & Bakers', 'M. Venkatesh', 'Gandhi Statue Main Road, Surampalem',
+            'FSSAI-AP-2026-V02', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)',
+            'Sri Venkateswara Sweets & Bakers', 'M. Venkatesh', 'Main Road, Ward 12, Kakinada',
             'A', '89/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '210 PPM (Safe)', 'Temperature control in dairy display units verified compliant.'
         )
@@ -1493,11 +1602,10 @@ def seed_initial_data(conn):
         INSERT INTO vendors VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', seed_vendors)
 
-    # Initial User & Quota
+    # Initial User & Quota (preserve hashed password and Kakinada jurisdiction)
     today_str = datetime.date.today().isoformat()
     cursor.execute('''
-        INSERT OR REPLACE INTO users (id, name, email, department, roleTitle, officialId, civicCredits, activeStreakWeeks)
-        VALUES ('user-101', 'KRISH', 'citizen@civictech.in', 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 150, 4)
+        UPDATE users SET civicCredits = 150, activeStreakWeeks = 4 WHERE LOWER(email) = 'citizen@civictech.in'
     ''')
 
     cursor.execute('''
@@ -1516,33 +1624,76 @@ class SSEBroadcastHub:
         self.clients = []
         self.lock = threading.Lock()
 
-    def register_client(self, client_writer):
+    def register_client(self, client_writer, auth_user=None):
         with self.lock:
-            self.clients.append(client_writer)
+            self.clients.append({'handler': client_writer, 'user': auth_user})
             print(f'[SSE Hub] Client connected. Active clients: {len(self.clients)}')
 
     def unregister_client(self, client_writer):
         with self.lock:
-            if client_writer in self.clients:
-                self.clients.remove(client_writer)
-                print(f'[SSE Hub] Client disconnected. Active clients: {len(self.clients)}')
+            self.clients = [c for c in self.clients if c.get('handler') is not client_writer]
+            print(f'[SSE Hub] Client disconnected. Active clients: {len(self.clients)}')
+
+    def _permit_event(self, user, event_type, payload):
+        if not user:
+            return False, None
+        dept = str(user.get('department') or '').lower()
+        active_role = str(user.get('activeRole') or '').upper()
+        p = dict(payload) if isinstance(payload, dict) else {}
+
+        if event_type == 'FLEET_GPS_STREAM':
+            if dept == 'citizen':
+                return False, None
+            return True, p
+
+        if event_type in ('FOOD_VIOLATION_LOGGED', 'FOOD_RECTIFIED'):
+            if dept not in ('food', 'food_safety'):
+                return False, None
+            return True, p
+
+        if str(p.get('department') or '').lower() == 'food_safety' and dept not in ('food', 'food_safety'):
+            return False, None
+
+        if dept == 'municipal':
+            if active_role == 'CORPORATOR':
+                aw = user.get('assignedWardNumber')
+                wn = representative_module.issue_kmc_ward_number(p)
+                if aw and wn is not None and int(wn) != int(aw):
+                    return False, None
+            elif active_role == 'MAYOR':
+                if p and not representative_module.is_kmc_issue(p) and 'city' in p:
+                    return False, None
+            else:
+                u_city = str(user.get('jurisdictionCity') or '').lower()
+                p_city = str(p.get('city') or '').lower()
+                if u_city and p_city and u_city != p_city:
+                    return False, None
+
+        if dept == 'citizen':
+            for secret_k in ('supervisorNotes', 'rejectionReason', 'aiRiskScore', 'aiConfidence', 'aiReasoning', 'aiOverrideReason', 'verifiedByOfficer'):
+                p.pop(secret_k, None)
+        return True, p
 
     def broadcast(self, event_type, payload):
-        packet = json.dumps({'type': event_type, 'payload': payload, 'timestamp': int(time.time() * 1000)})
-        msg = f'event: message\ndata: {packet}\n\n'.encode('utf-8')
-
+        ts_now = int(time.time() * 1000)
         with self.lock:
             disconnected = []
-            for client in self.clients:
+            for entry in list(self.clients):
+                client = entry.get('handler')
+                user = entry.get('user')
+                allowed, scoped_payload = self._permit_event(user, event_type, payload)
+                if not allowed:
+                    continue
+                packet = json.dumps({'type': event_type, 'payload': scoped_payload, 'timestamp': ts_now})
+                msg = f'event: message\ndata: {packet}\n\n'.encode('utf-8')
                 try:
                     client.wfile.write(msg)
                     client.wfile.flush()
                 except Exception:
                     disconnected.append(client)
-            
-            for d in disconnected:
-                if d in self.clients:
-                    self.clients.remove(d)
+
+            if disconnected:
+                self.clients = [c for c in self.clients if c.get('handler') not in disconnected]
 
 sse_hub = SSEBroadcastHub()
 
@@ -1553,9 +1704,9 @@ def background_telemetry_loop():
         time.sleep(3.5)
         step = (step + 1) % 360
         fleet_packet = [
-            {'name': 'Collection Truck AP-05-TX (Demo)', 'type': '🚛', 'lat': 17.0035 + (0.0008 * (step % 20 - 10) / 10), 'lng': 81.8025, 'status': 'Simulated Demo GPS (24 km/h)', 'isSimulated': True},
-            {'name': 'Lineman Van AP-05-EB (Demo)', 'type': '⚡', 'lat': 17.0018, 'lng': 81.8080 + (0.0008 * (step % 20 - 10) / 10), 'status': 'Simulated Demo Route (Feeder 4)', 'isSimulated': True},
-            {'name': 'Compactor Tractor AP-05-CT (Demo)', 'type': '🚜', 'lat': 16.9990 + (0.0005 * (step % 15 - 7) / 7), 'lng': 81.8050, 'status': 'Simulated Demo Active', 'isSimulated': True}
+            {'name': 'Collection Truck AP-05-TX (Demo)', 'type': '🚛', 'lat': 16.9635 + (0.0008 * (step % 20 - 10) / 10), 'lng': 82.2385, 'status': 'Simulated Demo GPS (24 km/h)', 'isSimulated': True},
+            {'name': 'Lineman Van AP-05-EB (Demo)', 'type': '⚡', 'lat': 16.9618, 'lng': 82.2450 + (0.0008 * (step % 20 - 10) / 10), 'status': 'Simulated Demo Route (Feeder 4)', 'isSimulated': True},
+            {'name': 'Compactor Tractor AP-05-CT (Demo)', 'type': '🚜', 'lat': 16.9590 + (0.0005 * (step % 15 - 7) / 7), 'lng': 82.2415, 'status': 'Simulated Demo Active', 'isSimulated': True}
         ]
         sse_hub.broadcast('FLEET_GPS_STREAM', {
             'isSimulated': True,
@@ -1569,13 +1720,29 @@ def background_telemetry_loop():
 # ------------------------------------------------------------------------------
 class CivicAppRequestHandler(BaseHTTPRequestHandler):
     def send_cors_headers(self):
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE')
+        origin = (self.headers.get('Origin') or '').strip().rstrip('/')
+        host = (self.headers.get('Host') or '').strip()
+        allowed = set(CORS_ALLOWED_ORIGINS)
+        if host:
+            allowed.add(f'http://{host}')
+            allowed.add(f'https://{host}')
+        if origin and origin in allowed:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
+
+    def send_security_headers(self):
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.send_header('Content-Security-Policy', "frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
 
     def do_OPTIONS(self):
         self.send_response(200)
         self.send_cors_headers()
+        self.send_security_headers()
         self.end_headers()
 
     def do_GET(self):
@@ -1583,13 +1750,21 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         query = parse_qs(parsed.query)
 
-        # 1. SSE Real-Time Stream Endpoint
+        # 1. SSE Real-Time Stream Endpoint (Authenticated & Role/Ward Filtered)
         if path == '/api/stream':
+            conn_sse = get_db_connection()
+            auth_sse = get_authenticated_user(self, conn_sse, allow_query_token=True)
+            conn_sse.close()
+            if not auth_sse:
+                self.send_json_response({'success': False, 'error': 'Authentication required for live event stream.'}, status=401)
+                return
+
             self.send_response(200)
             self.send_header('Content-Type', 'text/event-stream')
             self.send_header('Cache-Control', 'no-cache')
             self.send_header('Connection', 'keep-alive')
             self.send_cors_headers()
+            self.send_security_headers()
             self.end_headers()
 
             welcome_msg = f'event: connected\ndata: {{"status": "online", "timestamp": {int(time.time()*1000)}}}\n\n'.encode('utf-8')
@@ -1599,7 +1774,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             except Exception:
                 return
 
-            sse_hub.register_client(self)
+            sse_hub.register_client(self, auth_sse)
 
             try:
                 while True:
@@ -1608,6 +1783,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     self.wfile.flush()
             except Exception:
                 sse_hub.unregister_client(self)
+            return
+
         # Phase 4/E: Predictive Civic Intelligence Endpoints (GET)
         conn_pred = get_db_connection()
         auth_user_pred = get_authenticated_user(self, conn_pred)
@@ -1622,7 +1799,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             # Authoritative server-side identity & jurisdiction resolution
             auth_user = get_authenticated_user(self, conn)
-            user_dept = auth_user.get('department') if auth_user else None
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to access grievance records.'}, status=401)
+                return
+            user_dept = auth_user.get('department')
 
             where_clauses = []
             params = []
@@ -1641,8 +1822,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         conn.close()
                         self.send_json_response({'success': False, 'error': f'Forbidden: Ward {assigned_ward} corporator cannot access Ward {req_ward} issues.'}, status=403)
                         return
-                    where_clauses.append("(wardNumber = ? OR (LOWER(TRIM(city)) = 'kakinada' AND LOWER(ward) LIKE ?))")
-                    params.extend([int(assigned_ward), f'ward {int(assigned_ward)}%'])
+                    where_clauses.append("(wardNumber = ? OR (LOWER(TRIM(city)) = 'kakinada' AND (LOWER(TRIM(ward)) = ? OR LOWER(TRIM(ward)) LIKE ?)))")
+                    params.extend([int(assigned_ward), f'ward {int(assigned_ward)}', f'ward {int(assigned_ward)} (%'])
                 elif active_role == 'MAYOR':
                     req_city = (query.get('city', [None])[0] or '').strip().lower()
                     req_state = (query.get('state', [None])[0] or '').strip().lower()
@@ -1675,8 +1856,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         where_clauses.append("city = ?")
                         params.append(city)
                     if ward and ward != 'ALL':
-                        where_clauses.append("ward = ?")
-                        params.append(ward)
+                        wn_o = kakinada_gis.parse_ward_number_from_label(ward)
+                        if wn_o is not None:
+                            where_clauses.append("(ward = ? OR wardNumber = ? OR LOWER(TRIM(ward)) = ? OR LOWER(TRIM(ward)) LIKE ?)")
+                            params.extend([ward, int(wn_o), f'ward {int(wn_o)}', f'ward {int(wn_o)} (%'])
+                        else:
+                            where_clauses.append("ward = ?")
+                            params.append(ward)
 
                 # Municipal personnel manage civic infra, sanitation, electricity, water — not food safety
                 where_clauses.append("department != 'food_safety'")
@@ -1695,8 +1881,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     where_clauses.append("city = ?")
                     params.append(city)
                 if ward and ward != 'ALL':
-                    where_clauses.append("ward = ?")
-                    params.append(ward)
+                    wn_f = kakinada_gis.parse_ward_number_from_label(ward)
+                    if wn_f is not None:
+                        where_clauses.append("(ward = ? OR wardNumber = ? OR LOWER(TRIM(ward)) = ? OR LOWER(TRIM(ward)) LIKE ?)")
+                        params.extend([ward, int(wn_f), f'ward {int(wn_f)}', f'ward {int(wn_f)} (%'])
+                    else:
+                        where_clauses.append("ward = ?")
+                        params.append(ward)
 
             # 3. Field Worker: scoped strictly to tasks assigned to this worker or squad
             elif user_dept == 'worker':
@@ -1775,6 +1966,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn = get_db_connection()
             cursor = conn.cursor()
             auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to inspect incident relationships.'}, status=401)
+                return
             
             cursor.execute("SELECT * FROM issues WHERE id = ?", (issue_id,))
             i_row = cursor.fetchone()
@@ -1786,9 +1981,26 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             target_issue = dict(i_row)
             
             # Authoritative Jurisdiction Security Check
-            if auth_user:
-                u_dept = auth_user.get('department')
-                if u_dept == 'municipal':
+            u_dept = auth_user.get('department')
+            active_role = auth_user.get('activeRole') or 'MUNICIPAL_OFFICER'
+            if u_dept == 'municipal':
+                if target_issue.get('department') == 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Municipal personnel cannot view food safety incident relationships.'}, status=403)
+                    return
+                if active_role == 'CORPORATOR':
+                    aw = auth_user.get('assignedWardNumber')
+                    wn = representative_module.issue_kmc_ward_number(target_issue)
+                    if not aw or wn != int(aw):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside assigned ward jurisdiction.'}, status=403)
+                        return
+                elif active_role == 'MAYOR':
+                    if not representative_module.is_kmc_issue(target_issue):
+                        conn.close()
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside Kakinada Municipal Corporation jurisdiction.'}, status=403)
+                        return
+                else:
                     u_state = auth_user.get('jurisdictionState')
                     u_city = auth_user.get('jurisdictionCity')
                     u_ward = auth_user.get('jurisdictionWard')
@@ -1804,20 +2016,16 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         conn.close()
                         self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside authorized ward jurisdiction.'}, status=403)
                         return
-                    if target_issue.get('department') == 'food_safety':
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Municipal officer cannot view food safety incident relationships.'}, status=403)
-                        return
-                elif u_dept in ['food', 'food_safety']:
-                    if target_issue.get('department') != 'food_safety':
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Food safety officers only have access to food safety incidents.'}, status=403)
-                        return
-                elif u_dept == 'worker':
-                    if target_issue.get('assignedWorker') != auth_user.get('name') and target_issue.get('assignedWorkerId') != auth_user.get('userId'):
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Workers may only access assigned tasks.'}, status=403)
-                        return
+            elif u_dept in ['food', 'food_safety']:
+                if target_issue.get('department') != 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Food safety officers only have access to food safety incidents.'}, status=403)
+                    return
+            elif u_dept == 'worker':
+                if target_issue.get('assignedWorker') != auth_user.get('name') and target_issue.get('assignedWorkerId') != auth_user.get('userId'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Workers may only access assigned tasks.'}, status=403)
+                    return
 
             # Fetch relationships from incident_relationships
             cursor.execute("""
@@ -1861,10 +2069,19 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         # 3. REST API: GET /api/vendors
         if path == '/api/vendors':
             conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to view food safety vendor directory.'}, status=401)
+                return
             cursor = conn.cursor()
-            cursor.execute('SELECT * FROM vendors')
-            rows = cursor.fetchall()
-            vendors = [dict(r) for r in rows]
+            u_dept = str(auth_user.get('department') or '').lower()
+            if u_dept in ('food', 'food_safety'):
+                cursor.execute('SELECT * FROM vendors')
+                vendors = [dict(r) for r in cursor.fetchall()]
+            else:
+                cursor.execute('SELECT id, state, city, ward, name, location, hygieneGrade, score, validTill, status FROM vendors')
+                vendors = [dict(r) for r in cursor.fetchall()]
             conn.close()
 
             self.send_json_response({'success': True, 'vendors': vendors})
@@ -1872,10 +2089,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
         # 4. REST API: GET /api/quota
         if path == '/api/quota':
-            user_id = query.get('user_id', ['user-101'])[0]
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            user_id = (auth_user.get('userId') or auth_user.get('id')) if auth_user else query.get('user_id', ['user-101'])[0]
             today_str = datetime.date.today().isoformat()
 
-            conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute('SELECT report_count FROM citizen_quotas WHERE user_id = ? AND date_str = ?', (user_id, today_str))
             row = cursor.fetchone()
@@ -1900,6 +2118,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         # ---------------------------------------------------------------------
         if path == '/api/clusters':
             conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM incident_clusters ORDER BY lastReportedAt DESC')
             rows = [dict(r) for r in cursor.fetchall()]
@@ -1909,6 +2132,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
         if path == '/api/hotspots':
             conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM hotspots ORDER BY predictedRiskPercent DESC')
             rows = [dict(r) for r in cursor.fetchall()]
@@ -1918,9 +2146,30 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
         if path == '/api/workers':
             conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to access field workforce directory.'}, status=401)
+                return
+            u_dept = str(auth_user.get('department') or '').lower()
+            active_role = str(auth_user.get('activeRole') or '').upper()
+            if u_dept not in ('municipal', 'food', 'food_safety', 'worker'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized municipal or workforce personnel required.'}, status=403)
+                return
             cursor = conn.cursor()
-            cursor.execute('SELECT * FROM workers ORDER BY tasksCompleted DESC')
-            rows = [dict(r) for r in cursor.fetchall()]
+            is_officer = (u_dept == 'municipal' and active_role == 'MUNICIPAL_OFFICER') or (u_dept in ('food', 'food_safety'))
+            if is_officer:
+                cursor.execute('SELECT * FROM workers ORDER BY tasksCompleted DESC')
+                rows = [dict(r) for r in cursor.fetchall()]
+            else:
+                # Protect worker phone numbers and personal GPS coordinates from non-dispatching roles
+                cursor.execute('''
+                    SELECT id, name, department, specialization, currentStatus, tasksCompleted,
+                           currentTaskId, operationalState, operationalCity, operationalWards
+                    FROM workers ORDER BY tasksCompleted DESC
+                ''')
+                rows = [dict(r) for r in cursor.fetchall()]
             conn.close()
             self.send_json_response({'success': True, 'workers': rows, 'total': len(rows)})
             return
@@ -2010,19 +2259,19 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 50.02,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
                     'id': 'FEEDER-02',
-                    'name': 'Feeder #2 (Demo: University & Campus Hostels)',
+                    'name': 'Feeder #2 (Demo: Bhanugudi & Residential Zone)',
                     'voltage': 11.1,
                     'current': 98.4,
                     'load': 1.1,
                     'frequency': 50.01,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
@@ -2034,19 +2283,19 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 49.98,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
                     'id': 'FEEDER-04',
-                    'name': 'Feeder #4 (Demo: Ward 12 Residential Gandhi Road)',
+                    'name': 'Feeder #4 (Demo: Ward 12 Residential Main Road)',
                     'voltage': 10.7,
                     'current': 0.0,
                     'load': 0.0,
                     'frequency': 0.0,
                     'status': 'OUTAGE',
                     'breaker': 'TRIPPED',
-                    'substation': 'Surampalem 33/11 KV Central (Simulated)',
+                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
                     'cause': 'Simulated Feeder Outage Demo Scenario',
                     'assignedLineman': 'Lineman Squad B (Suresh Kumar)',
                     'etaMinutes': 35,
@@ -2058,7 +2307,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'isSimulated': True,
                 'dataType': 'SIMULATED_SCADA_DEMO',
                 'disclaimer': 'SIMULATED / DEMONSTRATION DATA ONLY — Representative feeder values; not connected to live utility SCADA meters.',
-                'substation': 'Surampalem Central 33/11 KV Substation (Simulated Demo)',
+                'substation': 'Kakinada Central 33/11 KV Substation (Simulated Demo)',
                 'overallStatus': 'DEMO_SIMULATED_TELEMETRY',
                 'activeFeedersOnline': 3,
                 'totalFeeders': 4,
@@ -2132,33 +2381,28 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response({'success': True, 'user': safe_user})
             return
 
-        # REST API: GET /api/citizen/rewards (Civic Rewards Catalog & Redemptions)
+        # REST API: GET /api/citizen/rewards (Strictly Authenticated & Self-Scoped)
         if path == '/api/citizen/rewards':
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
-            target_email = None
-            if auth_user:
-                target_email = auth_user.get('email')
-            elif 'email' in query:
-                target_email = query['email'][0].strip()
-            elif not target_email:
-                target_email = 'citizen@civictech.in'
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to view citizen rewards.'}, status=401)
+                return
+            if str(auth_user.get('department') or '').lower() != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Citizen account required.'}, status=403)
+                return
 
+            target_email = (auth_user.get('email') or '').strip()
             cursor = conn.cursor()
-            user_points = 250
-            if target_email:
-                cursor.execute('SELECT civicCredits FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (target_email,))
-                row = cursor.fetchone()
-                if row and row['civicCredits'] is not None:
-                    user_points = row['civicCredits']
+            cursor.execute('SELECT civicCredits FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (target_email,))
+            row = cursor.fetchone()
+            user_points = row['civicCredits'] if (row and row['civicCredits'] is not None) else 0
 
-            # Fetch past redemptions
-            if target_email:
-                cursor.execute('SELECT * FROM civic_redemptions WHERE LOWER(TRIM(userEmail)) = LOWER(TRIM(?)) ORDER BY timestamp DESC LIMIT 20', (target_email,))
-                redemptions = [dict(r) for r in cursor.fetchall()]
-            else:
-                cursor.execute('SELECT * FROM civic_redemptions ORDER BY timestamp DESC LIMIT 20')
-                redemptions = [dict(r) for r in cursor.fetchall()]
+            # Fetch only the authenticated citizen's own redemptions
+            cursor.execute('SELECT * FROM civic_redemptions WHERE LOWER(TRIM(userEmail)) = LOWER(TRIM(?)) ORDER BY timestamp DESC LIMIT 20', (target_email,))
+            redemptions = [dict(r) for r in cursor.fetchall()]
 
             formatted_redemptions = []
             for r in redemptions:
@@ -2294,7 +2538,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             if not auth_user:
                 self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
                 return
-            safe_u = {k: v for k, v in auth_user.items() if k not in ('password',)}
+            safe_u = {k: v for k, v in auth_user.items() if k not in ('password', 'passwordSetupTokenHash', 'passwordSetupExpires')}
             self.send_json_response({
                 'success': True,
                 'activeRole': auth_user.get('activeRole'),
@@ -2523,27 +2767,42 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Forbidden.'}, status=403)
                 return
             cur = conn.cursor()
+            u_email = (auth_user.get('email') or '').strip().lower()
             if active_role == 'CORPORATOR':
                 wn = int(auth_user.get('assignedWardNumber') or 0)
                 cur.execute('''
-                    SELECT * FROM notifications
-                    WHERE recipientRole = 'CORPORATOR' AND wardNumber = ?
-                    ORDER BY createdAt DESC LIMIT 80
-                ''', (wn,))
+                    SELECT n.*, CASE WHEN nr.readAt IS NOT NULL THEN 1 ELSE 0 END AS userIsRead,
+                           COALESCE(nr.readAt, n.readAt) AS userReadAt
+                    FROM notifications n
+                    LEFT JOIN notification_reads nr ON nr.notificationId = n.id AND LOWER(TRIM(nr.userEmail)) = ?
+                    WHERE n.recipientRole = 'CORPORATOR' AND n.wardNumber = ?
+                    ORDER BY n.createdAt DESC LIMIT 80
+                ''', (u_email, wn))
             elif active_role == 'MAYOR':
                 cur.execute('''
-                    SELECT * FROM notifications
-                    WHERE recipientRole = 'MAYOR'
-                    ORDER BY createdAt DESC LIMIT 80
-                ''')
+                    SELECT n.*, CASE WHEN nr.readAt IS NOT NULL THEN 1 ELSE 0 END AS userIsRead,
+                           COALESCE(nr.readAt, n.readAt) AS userReadAt
+                    FROM notifications n
+                    LEFT JOIN notification_reads nr ON nr.notificationId = n.id AND LOWER(TRIM(nr.userEmail)) = ?
+                    WHERE n.recipientRole = 'MAYOR'
+                    ORDER BY n.createdAt DESC LIMIT 80
+                ''', (u_email,))
             else:
                 cur.execute('''
-                    SELECT * FROM notifications
-                    WHERE recipientRole = 'MUNICIPAL_OFFICER'
-                    ORDER BY createdAt DESC LIMIT 80
-                ''')
-            notifs = [dict(r) for r in cur.fetchall()]
-            unread_count = sum(1 for n in notifs if int(n.get('isRead') or 0) == 0)
+                    SELECT n.*, CASE WHEN nr.readAt IS NOT NULL THEN 1 ELSE 0 END AS userIsRead,
+                           COALESCE(nr.readAt, n.readAt) AS userReadAt
+                    FROM notifications n
+                    LEFT JOIN notification_reads nr ON nr.notificationId = n.id AND LOWER(TRIM(nr.userEmail)) = ?
+                    WHERE n.recipientRole = 'MUNICIPAL_OFFICER'
+                    ORDER BY n.createdAt DESC LIMIT 80
+                ''', (u_email,))
+            notifs = []
+            for r in cur.fetchall():
+                d = dict(r)
+                d['isRead'] = 1 if int(d.pop('userIsRead', 0) or 0) == 1 else 0
+                d['readAt'] = d.pop('userReadAt', None) if d['isRead'] else None
+                notifs.append(d)
+            unread_count = sum(1 for n in notifs if n['isRead'] == 0)
             conn.close()
             self.send_json_response({'success': True, 'activeRole': active_role, 'unreadCount': unread_count, 'notifications': notifs})
             return
@@ -2555,7 +2814,15 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
-        content_len = int(self.headers.get('Content-Length', 0))
+        raw_len = self.headers.get('Content-Length', '0')
+        try:
+            content_len = int(raw_len)
+        except ValueError:
+            self.send_json_response({'success': False, 'error': 'Invalid Content-Length header.'}, status=400)
+            return
+        if content_len < 0 or content_len > MAX_REQUEST_BYTES:
+            self.send_json_response({'success': False, 'error': f'Request body exceeds maximum allowed size ({MAX_REQUEST_BYTES // (1024 * 1024)} MB).'}, status=413)
+            return
         post_body = self.rfile.read(content_len) if content_len > 0 else b'{}'
         try:
             body = json.loads(post_body.decode('utf-8'))
@@ -2689,13 +2956,12 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 }, status=429)
                 return
 
-            issue_id = (body.get('id') or '').strip()
-            if not issue_id or cursor.execute('SELECT 1 FROM issues WHERE id = ?', (issue_id,)).fetchone():
-                while True:
-                    candidate = f'ISS-2026-{random.randint(10000, 99999)}'
-                    if not cursor.execute('SELECT 1 FROM issues WHERE id = ?', (candidate,)).fetchone():
-                        issue_id = candidate
-                        break
+            # Always generate safe canonical Issue ID server-side (never accept arbitrary client ID)
+            while True:
+                candidate = f'ISS-2026-{secrets.randbelow(90000) + 10000}'
+                if not cursor.execute('SELECT 1 FROM issues WHERE id = ?', (candidate,)).fetchone():
+                    issue_id = candidate
+                    break
 
             now = int(time.time() * 1000)
             deadline = now + (48 * 3600 * 1000)
@@ -2719,7 +2985,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             # Authoritative Kakinada Ward & Corporator Validation / GPS Identification Layer
             raw_state = body.get('state', 'Andhra Pradesh')
-            raw_city = body.get('city', 'Surampalem')
+            raw_city = body.get('city', 'Kakinada')
             raw_ward = body.get('ward', 'Ward 12 (Market Zone)')
             raw_street = body.get('street', 'Main Road')
             raw_gps_denied = bool(body.get('gpsDenied', False))
@@ -2728,8 +2994,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 raw_lat = body.get('lat')
                 raw_lng = body.get('lng')
             else:
-                raw_lat = body.get('lat', 17.0010 if raw_city != 'Kakinada' else None)
-                raw_lng = body.get('lng', 81.8045 if raw_city != 'Kakinada' else None)
+                raw_lat = body.get('lat', 16.9600 if raw_city != 'Kakinada' else None)
+                raw_lng = body.get('lng', 82.2400 if raw_city != 'Kakinada' else None)
 
             raw_acc = body.get('gpsAccuracy')
             try:
@@ -2835,7 +3101,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'slaHoursLeft': 48.0,
                 'resolvedTimestamp': None,
                 'isSlaBreached': 0,
-                'imageBefore': body.get('imageBefore') or pick_real_world_before_image(dept_key, body.get('category', ''), body.get('title', ''), seed_key=issue_id),
+                'imageBefore': _sanitize_image_ref(body.get('imageBefore'), pick_real_world_before_image(dept_key, body.get('category', ''), body.get('title', ''), seed_key=issue_id)),
                 'imageAfter': None,
                 'reportedBy': reporter_actor,
                 'reportedById': user_id,
@@ -2999,10 +3265,21 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn = get_db_connection()
             cursor = conn.cursor()
             auth_user = get_authenticated_user(self, conn)
-            
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to submit an incident follow-up.'}, status=401)
+                return
+
+            u_dept = auth_user.get('department')
+            active_role = auth_user.get('activeRole') or ''
+            if u_dept == 'worker' or (u_dept == 'municipal' and active_role in ('CORPORATOR', 'MAYOR')):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Field squads and representatives cannot alter citizen follow-ups.'}, status=403)
+                return
+
             parent_id = (body.get('parentIssueId') or body.get('issueId') or '').strip()
             reason = (body.get('reason') or body.get('description') or '').strip()
-            image = body.get('image') or body.get('imageBefore') or ''
+            image = _sanitize_image_ref(body.get('image') or body.get('imageBefore') or '', '')
             
             if not parent_id:
                 conn.close()
@@ -3019,32 +3296,26 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             parent_issue = dict(p_row)
             
             # Security & Jurisdiction validation
-            if auth_user:
-                u_dept = auth_user.get('department')
-                if u_dept == 'worker':
+            if u_dept == 'municipal':
+                u_state = auth_user.get('jurisdictionState')
+                u_city = auth_user.get('jurisdictionCity')
+                u_ward = auth_user.get('jurisdictionWard')
+                if u_state and parent_issue.get('state') and u_state.lower() != parent_issue.get('state').lower():
                     conn.close()
-                    self.send_json_response({'success': False, 'error': 'Forbidden: Field workforce squads cannot manipulate citizen follow-ups.'}, status=403)
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized state.'}, status=403)
                     return
-                if u_dept == 'municipal':
-                    u_state = auth_user.get('jurisdictionState')
-                    u_city = auth_user.get('jurisdictionCity')
-                    u_ward = auth_user.get('jurisdictionWard')
-                    if u_state and parent_issue.get('state') and u_state.lower() != parent_issue.get('state').lower():
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized state.'}, status=403)
-                        return
-                    if u_city and parent_issue.get('city') and u_city.lower() != parent_issue.get('city').lower():
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized city.'}, status=403)
-                        return
-                    if u_ward and u_ward != 'ALL' and parent_issue.get('ward') and u_ward.lower() not in parent_issue.get('ward').lower():
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized ward.'}, status=403)
-                        return
+                if u_city and parent_issue.get('city') and u_city.lower() != parent_issue.get('city').lower():
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized city.'}, status=403)
+                    return
+                if u_ward and u_ward != 'ALL' and parent_issue.get('ward') and u_ward.lower() not in parent_issue.get('ward').lower():
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Parent issue is outside your authorized ward.'}, status=403)
+                    return
 
             now_ms = int(time.time() * 1000)
-            citizen_name = (auth_user.get('name') if auth_user else body.get('reportedBy')) or 'Citizen'
-            user_id = (auth_user.get('userId') if auth_user else body.get('reportedById')) or 'user-citizen'
+            citizen_name = auth_user.get('name') or 'Citizen'
+            user_id = auth_user.get('userId') or 'user-citizen'
             
             current_followups = int(parent_issue.get('followUpCount') or 0)
             new_followup_count = current_followups + 1
@@ -3117,14 +3388,48 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn = get_db_connection()
             cursor = conn.cursor()
             auth_user = get_authenticated_user(self, conn)
-            
-            if not auth_user or auth_user.get('department') not in ['municipal', 'food', 'food_safety']:
+            if not auth_user:
                 conn.close()
-                self.send_json_response({'success': False, 'error': 'Unauthorized: Only authorized officers can review incident identity.'}, status=403)
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
                 return
-            
+
+            u_dept = auth_user.get('department')
+            if u_dept not in ['municipal', 'food', 'food_safety'] or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only authorized operational officers may review incident identity.'}, status=403)
+                return
+
             parts = path.split('/')
             issue_id = parts[3] if len(parts) >= 5 else body.get('issueId')
+            cursor.execute('SELECT * FROM issues WHERE id = ?', (issue_id,))
+            i_row = cursor.fetchone()
+            if not i_row:
+                conn.close()
+                self.send_json_response({'success': False, 'error': f'Issue #{issue_id} not found.'}, status=404)
+                return
+            iss_dict = dict(i_row)
+            if u_dept == 'municipal':
+                if iss_dict.get('department') == 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Municipal officers cannot review food safety incident identity.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionState') and auth_user.get('jurisdictionState') != iss_dict.get('state'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside authorized jurisdiction state.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != iss_dict.get('city'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside authorized jurisdiction city.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), iss_dict.get('ward'), iss_dict.get('wardNumber')):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside authorized jurisdiction ward.'}, status=403)
+                    return
+            elif iss_dict.get('department') != 'food_safety':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Food safety officers only review food safety incidents.'}, status=403)
+                return
+
             status_decision = body.get('decision', 'CONFIRMED')
             reason = body.get('reason', '')
             
@@ -3239,7 +3544,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 }, status=403)
                 return
 
-            if officer_ward and officer_ward != 'ALL' and officer_ward != issue_dict.get('ward'):
+            if officer_ward and not _wards_match(officer_ward, issue_dict.get('ward'), issue_dict.get('wardNumber')):
                 conn.close()
                 self.send_json_response({
                     'success': False,
@@ -3481,13 +3786,31 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 }, status=401)
                 return
 
-            if auth_user.get('department') not in ['worker', 'municipal']:
+            if auth_user.get('department') not in ['worker', 'municipal'] or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
                 conn.close()
                 self.send_json_response({
                     'success': False,
                     'error': 'Unauthorized. Only assigned field workers or supervising municipal officers may transition task lifecycle.'
                 }, status=403)
                 return
+
+            if auth_user.get('department') == 'municipal':
+                if issue_dict.get('department') == 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Cross-department operation prohibited for food safety violations.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionState') and auth_user.get('jurisdictionState') != issue_dict.get('state'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction state.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != issue_dict.get('city'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction city.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), issue_dict.get('ward'), issue_dict.get('wardNumber')):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction ward.'}, status=403)
+                    return
 
             # 2. Enforce that Worker is actually assigned to this issue
             if auth_user.get('department') == 'worker':
@@ -3737,11 +4060,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     conn.close()
                     self.send_json_response({'success': False, 'error': 'Resolution rejected: Incident is outside officer jurisdiction city.'}, status=403)
                     return
-                if auth_user.get('jurisdictionWard') and auth_user.get('jurisdictionWard') != 'ALL':
-                    if auth_user.get('jurisdictionWard') != issue_dict.get('ward'):
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Resolution rejected: Incident is outside officer jurisdiction ward.'}, status=403)
-                        return
+                if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), issue_dict.get('ward'), issue_dict.get('wardNumber')):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Resolution rejected: Incident is outside officer jurisdiction ward.'}, status=403)
+                    return
             elif auth_user.get('department') in ['food', 'food_safety']:
                 if auth_user.get('jurisdictionState') and auth_user.get('jurisdictionState') != issue_dict.get('state'):
                     conn.close()
@@ -3751,14 +4073,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     conn.close()
                     self.send_json_response({'success': False, 'error': 'Resolution rejected: Food violation is outside officer jurisdiction city.'}, status=403)
                     return
-                if auth_user.get('jurisdictionWard') and auth_user.get('jurisdictionWard') != 'ALL':
-                    if auth_user.get('jurisdictionWard') != issue_dict.get('ward'):
-                        conn.close()
-                        self.send_json_response({'success': False, 'error': 'Resolution rejected: Food violation is outside officer jurisdiction ward.'}, status=403)
-                        return
+                if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), issue_dict.get('ward'), issue_dict.get('wardNumber')):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Resolution rejected: Food violation is outside officer jurisdiction ward.'}, status=403)
+                    return
 
             notes = (body.get('notes') or body.get('resolutionNotes') or 'Field execution verified and certified closed.').strip()
-            photo_after = body.get('photoAfter') or body.get('imageAfter') or None
+            photo_after = _sanitize_image_ref(body.get('photoAfter') or body.get('imageAfter') or None, None)
             now = int(time.time() * 1000)
             officer_name = auth_user.get('name') or 'Municipal Officer'
 
@@ -3838,6 +4159,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 conn.close()
                 self.send_json_response({'success': False, 'error': 'Unauthorized. Only Municipal Officers may reject resolution and return tasks.'}, status=403)
                 return
+            if issue_dict.get('department') == 'food_safety':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot reject Food Safety resolutions.'}, status=403)
+                return
 
             # 3. Jurisdiction Check
             if auth_user.get('jurisdictionState') and auth_user.get('jurisdictionState') != issue_dict.get('state'):
@@ -3848,11 +4173,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 conn.close()
                 self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction city.'}, status=403)
                 return
-            if auth_user.get('jurisdictionWard') and auth_user.get('jurisdictionWard') != 'ALL':
-                if auth_user.get('jurisdictionWard') != issue_dict.get('ward'):
-                    conn.close()
-                    self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction ward.'}, status=403)
-                    return
+            if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), issue_dict.get('ward'), issue_dict.get('wardNumber')):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Action rejected: Incident is outside officer jurisdiction ward.'}, status=403)
+                return
 
             # 4. Mandatory Justification Check
             justification = (body.get('justification') or body.get('reason') or '').strip()
@@ -3927,7 +4251,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Unauthorized. Only Food Safety Officers may issue statutory notices.'}, status=403)
                 return
 
-            city = body.get('city', 'Surampalem')
+            city = body.get('city', 'Kakinada')
             if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != city:
                 conn.close()
                 self.send_json_response({'success': False, 'error': f"Cross-jurisdiction violation notice rejected. FSO jurisdiction is {auth_user.get('jurisdictionCity')}."}, status=403)
@@ -4055,34 +4379,55 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response({'success': True, 'issueId': issue_id})
             return
 
-        # 5. REST API: POST /api/auth/send-otp (Citizen Registration Verification)
+        # 5. REST API: POST /api/auth/send-otp (Citizen Registration Verification ONLY)
         if path == '/api/auth/send-otp':
             email = (body.get('email') or '').strip().lower()
             if not email or '@' not in email or '.' not in email:
                 self.send_json_response({'success': False, 'error': 'Please enter a valid email address.'}, status=400)
                 return
 
-            otp_code = str(random.randint(100000, 999999))
-            ACTIVE_OTPS[email] = {
-                'otp': otp_code,
-                'expires_at': time.time() + 600
-            }
-            print(f'[OTP Dispatcher] Generated OTP for {email}: {otp_code}')
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f'send_otp:{client_ip}:{email}', max_hits=5, window_seconds=300):
+                self.send_json_response({'success': False, 'error': 'Too many OTP requests. Please wait a few minutes before retrying.'}, status=429)
+                return
 
-            # Dispatch real email to user inbox
+            conn = get_db_connection()
+            cur = conn.cursor()
+            cur.execute('SELECT department FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (email,))
+            existing_u = cur.fetchone()
+            conn.close()
+            if existing_u and str(existing_u['department'] or '').lower() != 'citizen':
+                self.send_json_response({
+                    'success': False,
+                    'error': 'Official government accounts cannot register through the citizen OTP gateway.'
+                }, status=403)
+                return
+
+            otp_code = f"{secrets.randbelow(900000) + 100000}"
+            CITIZEN_REG_OTPS[email] = {
+                'otp': otp_code,
+                'expires_at': time.time() + 600,
+                'attempts': 0,
+                'scope': 'CITIZEN_REGISTRATION',
+            }
+
+            # Dispatch real email to user inbox (never disclose OTP in HTTP response)
             sent, info = dispatch_otp_email(email, otp_code)
 
             self.send_json_response({
                 'success': True,
-                'otp': otp_code,
                 'email': email,
                 'emailDelivered': sent,
                 'expiresIn': 600,
-                'message': f'6-Digit National Citizen Verification OTP generated and sent to {email}.'
+                'message': (
+                    f'6-Digit verification OTP sent to {email}.'
+                    if sent else
+                    'SMTP email delivery is not configured on this server; OTP cannot be delivered without SMTP configuration.'
+                )
             })
             return
 
-        # 6. REST API: POST /api/auth/register (Citizen OTP Verification & Password Creation)
+        # 6. REST API: POST /api/auth/register (Citizen OTP Verification & Password Creation ONLY)
         if path == '/api/auth/register':
             name = (body.get('name') or '').strip()
             email = (body.get('email') or '').strip().lower()
@@ -4097,15 +4442,34 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Please enter your full name.'}, status=400)
                 return
 
-            if not password or len(password) < 4:
-                self.send_json_response({'success': False, 'error': 'Password must be at least 4 characters.'}, status=400)
+            ok_pw, pw_err = representative_module.validate_strong_password(password)
+            if not ok_pw:
+                self.send_json_response({'success': False, 'error': pw_err}, status=400)
                 return
 
-            # Verify OTP
-            cached = ACTIVE_OTPS.get(email)
-            if not cached or cached['otp'] != otp:
-                self.send_json_response({'success': False, 'error': 'Invalid or expired OTP. Please verify the OTP sent to your email.'}, status=400)
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f'register:{client_ip}:{email}', max_hits=10, window_seconds=300):
+                self.send_json_response({'success': False, 'error': 'Too many verification attempts. Please try again later.'}, status=429)
                 return
+
+            # Verify isolated Citizen Registration OTP (single-use + expiry + attempt limit)
+            cached = CITIZEN_REG_OTPS.get(email)
+            if not cached or cached.get('scope') != 'CITIZEN_REGISTRATION':
+                self.send_json_response({'success': False, 'error': 'Invalid or expired OTP. Please request a fresh verification OTP.'}, status=400)
+                return
+            if float(cached.get('expires_at', 0)) < time.time():
+                CITIZEN_REG_OTPS.pop(email, None)
+                self.send_json_response({'success': False, 'error': 'Verification OTP has expired. Please request a new OTP.'}, status=400)
+                return
+            if not hmac.compare_digest(str(cached.get('otp', '')), otp):
+                cached['attempts'] = int(cached.get('attempts', 0)) + 1
+                if cached['attempts'] >= 5:
+                    CITIZEN_REG_OTPS.pop(email, None)
+                self.send_json_response({'success': False, 'error': 'Invalid verification OTP.'}, status=400)
+                return
+
+            # Clear used OTP immediately (single-use)
+            CITIZEN_REG_OTPS.pop(email, None)
 
             # Clean name & avatar
             name_words = [w.capitalize() for w in name.split() if w]
@@ -4117,8 +4481,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             cursor.execute('SELECT * FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (email,))
             existing = cursor.fetchone()
 
-            user_id = existing['id'] if existing else f'user-{int(time.time()) % 90000 + 10000}'
-            official_id = existing['officialId'] if existing else f'CIT-IND-2026-{int(time.time()) % 9000 + 1000}'
+            if existing and str(existing['department'] or '').lower() != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Citizen registration cannot overwrite existing official municipal accounts.'}, status=403)
+                return
+
+            user_id = existing['id'] if existing else f'user-{secrets.randbelow(90000) + 10000}'
+            official_id = existing['officialId'] if existing else f'CIT-IND-2026-{secrets.randbelow(9000) + 1000}'
             credits = existing['civicCredits'] if existing else 20
             streak = existing['activeStreakWeeks'] if existing else 1
             created_at = existing['createdAt'] if (existing and 'createdAt' in existing.keys() and existing['createdAt']) else int(time.time() * 1000)
@@ -4150,18 +4519,21 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'jurisdictionWard': u_ward
             }
 
-            cursor.execute('''
-                INSERT OR REPLACE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, phone, permanentAddress, profileCompleted, jurisdictionState, jurisdictionCity, jurisdictionWard)
-                VALUES (:email, :id, :name, :password, :department, :roleTitle, :officialId, :avatar, :civicCredits, :activeStreakWeeks, :createdAt, :phone, :permanentAddress, :profileCompleted, :jurisdictionState, :jurisdictionCity, :jurisdictionWard)
-            ''', user_data)
+            if existing:
+                cursor.execute('''
+                    UPDATE users
+                    SET name = :name, password = :password, avatar = :avatar, mustResetPassword = 0
+                    WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email)) AND department = 'citizen'
+                ''', user_data)
+            else:
+                cursor.execute('''
+                    INSERT INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, phone, permanentAddress, profileCompleted, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword)
+                    VALUES (:email, :id, :name, :password, :department, :roleTitle, :officialId, :avatar, :civicCredits, :activeStreakWeeks, :createdAt, :phone, :permanentAddress, :profileCompleted, :jurisdictionState, :jurisdictionCity, :jurisdictionWard, 0)
+                ''', user_data)
             token = create_session(user_data, conn)
             conn.close()
 
-            # Clear used OTP
-            if email in ACTIVE_OTPS:
-                del ACTIVE_OTPS[email]
-
-            safe_user = {k: v for k, v in user_data.items() if k != 'password'}
+            safe_user = {k: v for k, v in user_data.items() if k not in ('password', 'passwordSetupTokenHash', 'passwordSetupExpires')}
             safe_user['profileCompleted'] = 1 if safe_user.get('profileCompleted') == 1 else 0
             session_payload = {
                 'success': True,
@@ -4273,17 +4645,27 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
         # REST API: POST /api/citizen/redeem (Dual-path Civic Rewards & Community Impact)
         if path == '/api/citizen/redeem':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to redeem civic rewards.'}, status=401)
+                return
+            if str(auth_user.get('department') or '').lower() != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only verified citizen accounts may redeem citizen rewards.'}, status=403)
+                return
+
             reward_id = body.get('rewardId') or body.get('reward_id')
             reward_item = next((r for r in CIVIC_REWARDS_CATALOG if r['id'] == reward_id or (reward_id and (r['id'].startswith(reward_id) or reward_id.startswith(r['id'])))), None)
             if not reward_item:
+                conn.close()
                 self.send_json_response({'success': False, 'error': f'Invalid reward identifier: {reward_id}'}, status=400)
                 return
 
-            conn = get_db_connection()
-            auth_user = get_authenticated_user(self, conn)
-            user_email = (auth_user['email'] if auth_user else body.get('userEmail') or 'citizen@civictech.in').strip()
-            user_name = auth_user['name'] if auth_user else body.get('userName') or 'KRISH'
-            user_id = auth_user['userId'] if auth_user else body.get('userId') or 'user-101'
+            user_email = str(auth_user['email']).strip()
+            user_name = auth_user.get('name') or 'Verified Citizen'
+            user_id = auth_user.get('userId') or 'user-citizen'
 
             cursor = conn.cursor()
             cursor.execute('SELECT civicCredits FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (user_email,))
@@ -4364,13 +4746,45 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         # PHASE 7 PREPARED ENDPOINTS: CLUSTERS, HOTSPOTS & WORKERS (POST)
         # ---------------------------------------------------------------------
         if path == '/api/clusters/link':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required to link incident clusters.'}, status=401)
+                return
+            u_dept = str(auth_user.get('department') or '').lower()
+            if u_dept not in ('municipal', 'food', 'food_safety') or auth_user.get('activeRole') in ('CORPORATOR', 'MAYOR'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Officer authorization required to link incident clusters.'}, status=403)
+                return
+
             issue_id = body.get('issueId')
             cluster_id = body.get('clusterId')
             if not issue_id or not cluster_id:
+                conn.close()
                 self.send_json_response({'success': False, 'error': 'issueId and clusterId are required.'}, status=400)
                 return
-            conn = get_db_connection()
             cursor = conn.cursor()
+            cursor.execute('SELECT department, state, city, ward FROM issues WHERE id = ?', (issue_id,))
+            i_row = cursor.fetchone()
+            if not i_row:
+                conn.close()
+                self.send_json_response({'success': False, 'error': f'Issue {issue_id} not found.'}, status=404)
+                return
+            iss_d = dict(i_row)
+            if u_dept == 'municipal':
+                if iss_d.get('department') == 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot cluster food safety records.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != iss_d.get('city'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Issue outside authorized city jurisdiction.'}, status=403)
+                    return
+            elif iss_d.get('department') != 'food_safety':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers only cluster food safety records.'}, status=403)
+                return
             cursor.execute('UPDATE issues SET clusterId = ? WHERE id = ?', (cluster_id, issue_id))
             cursor.execute('UPDATE incident_clusters SET reportCount = reportCount + 1, lastReportedAt = ? WHERE id = ?', (int(time.time()*1000), cluster_id))
                         # Audit log persisted AI predictions
@@ -4398,11 +4812,22 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             return
 
         if path == '/api/hotspots/predict':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            u_dept = str(auth_user.get('department') or '').lower()
+            if u_dept not in ('municipal', 'food', 'food_safety'):
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Authorized officer or representative access required.'}, status=403)
+                return
             ward = body.get('ward')
             if not ward:
+                conn.close()
                 self.send_json_response({'success': False, 'error': 'ward is required.'}, status=400)
                 return
-            conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM hotspots WHERE ward = ?', (ward,))
             row = cursor.fetchone()
@@ -4452,17 +4877,33 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 return
 
             conn = get_db_connection()
-            cursor = conn.cursor()
-            cursor.execute("SELECT id, title, department, location, ward, status, assignedWorker FROM issues ORDER BY timestamp DESC LIMIT 25")
-            issues_summary = [dict(r) for r in cursor.fetchall()]
-
             auth_user = get_authenticated_user(self, conn)
+            issues_summary = []
+            if auth_user:
+                cursor = conn.cursor()
+                u_dept = str(auth_user.get('department') or '').lower()
+                active_role = str(auth_user.get('activeRole') or '').upper()
+                if u_dept == 'municipal':
+                    if active_role == 'CORPORATOR' and auth_user.get('assignedWardNumber'):
+                        cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' AND wardNumber = ? ORDER BY timestamp DESC LIMIT 25", (int(auth_user['assignedWardNumber']),))
+                    elif active_role == 'MAYOR':
+                        cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' AND ((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada') ORDER BY timestamp DESC LIMIT 25")
+                    elif auth_user.get('jurisdictionCity'):
+                        cursor.execute("SELECT id, title, department, location, ward, status, assignedWorker FROM issues WHERE department != 'food_safety' AND city = ? ORDER BY timestamp DESC LIMIT 25", (auth_user['jurisdictionCity'],))
+                    else:
+                        cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' ORDER BY timestamp DESC LIMIT 25")
+                elif u_dept in ('food', 'food_safety'):
+                    cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department = 'food_safety' ORDER BY timestamp DESC LIMIT 25")
+                else:
+                    cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE reportedById = ? ORDER BY timestamp DESC LIMIT 15", (auth_user.get('userId'),))
+                issues_summary = [dict(r) for r in cursor.fetchall()]
+
             context_data = {
                 'issues': issues_summary,
-                'department': dept,
-                'userName': auth_user.get('name') if auth_user else 'Citizen User'
+                'department': auth_user.get('department') if auth_user else dept,
+                'userName': auth_user.get('name') if auth_user else 'Citizen Visitor'
             }
-            res = ai_engine.call_gemini_chat(user_msg, dept, context_data, conn)
+            res = ai_engine.call_gemini_chat(user_msg, context_data['department'], context_data, conn)
             conn.close()
             self.send_json_response(res)
             return
@@ -5181,12 +5622,35 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             officer_verified_val = 1 if verified else -1
 
             cursor = conn.cursor()
-            cursor.execute('SELECT id, status, imageAiHazard FROM issues WHERE id = ?', (issue_id,))
+            cursor.execute('SELECT id, status, imageAiHazard, department, state, city, ward FROM issues WHERE id = ?', (issue_id,))
             issue_row = cursor.fetchone()
 
             if not issue_row:
                 conn.close()
                 self.send_json_response({'success': False, 'error': f'Issue {issue_id} not found.'}, status=404)
+                return
+
+            issue_d = dict(issue_row)
+            if u_dept == 'municipal':
+                if issue_d.get('department') == 'food_safety':
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Municipal Officers cannot verify Food Safety evidence.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionState') and auth_user.get('jurisdictionState') != issue_d.get('state'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident is outside officer jurisdiction state.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != issue_d.get('city'):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident is outside officer jurisdiction city.'}, status=403)
+                    return
+                if auth_user.get('jurisdictionWard') and not _wards_match(auth_user.get('jurisdictionWard'), issue_d.get('ward'), issue_d.get('wardNumber')):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Forbidden: Incident is outside officer jurisdiction ward.'}, status=403)
+                    return
+            elif issue_d.get('department') != 'food_safety':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Food Safety Officers only verify food safety evidence.'}, status=403)
                 return
 
             cursor.execute('''
@@ -5305,6 +5769,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Please enter your password.'}, status=400)
                 return
 
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f'login:{client_ip}:{email}', max_hits=15, window_seconds=300):
+                self.send_json_response({'success': False, 'error': 'Too many login attempts. Please wait a few minutes and try again.'}, status=429)
+                return
+
             conn = get_db_connection()
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (email,))
@@ -5414,6 +5883,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             if not req_email or '@' not in req_email:
                 self.send_json_response({'success': False, 'error': 'Valid email is required.'}, status=400)
                 return
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f'pw_setup_req:{client_ip}:{req_email}', max_hits=5, window_seconds=300):
+                self.send_json_response({'success': False, 'error': 'Too many password setup requests. Please wait before retrying.'}, status=429)
+                return
             conn = get_db_connection()
             cur = conn.cursor()
             cur.execute('SELECT email, name FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(?))', (req_email,))
@@ -5489,7 +5962,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             if not ok:
                 self.send_json_response({'success': False, 'error': msg}, status=403)
                 return
-            safe_u = {k: v for k, v in updated_user.items() if k not in ('password',)}
+            safe_u = {k: v for k, v in updated_user.items() if k not in ('password', 'passwordSetupTokenHash', 'passwordSetupExpires')}
             self.send_json_response({
                 'success': True,
                 'message': msg,
@@ -5565,16 +6038,29 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             mark_all = bool(body.get('markAll'))
             cur = conn.cursor()
             ts_read = int(time.time() * 1000)
+            u_email = (auth_user.get('email') or '').strip().lower()
             if mark_all:
                 if active_role == 'CORPORATOR':
-                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = 'CORPORATOR' AND wardNumber = ? AND isRead = 0", (ts_read, int(auth_user.get('assignedWardNumber') or 0)))
+                    cur.execute("SELECT id FROM notifications WHERE recipientRole = 'CORPORATOR' AND wardNumber = ?", (int(auth_user.get('assignedWardNumber') or 0),))
                 else:
-                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = ? AND isRead = 0", (ts_read, active_role))
+                    cur.execute("SELECT id FROM notifications WHERE recipientRole = ?", (active_role,))
+                target_ids = [r[0] for r in cur.fetchall()]
+                for tid in target_ids:
+                    cur.execute('INSERT OR IGNORE INTO notification_reads (userEmail, notificationId, readAt) VALUES (?, ?, ?)', (u_email, tid, ts_read))
+                if active_role in ('CORPORATOR', 'MAYOR'):
+                    if active_role == 'CORPORATOR':
+                        cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = 'CORPORATOR' AND wardNumber = ? AND isRead = 0", (ts_read, int(auth_user.get('assignedWardNumber') or 0)))
+                    else:
+                        cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE recipientRole = ? AND isRead = 0", (ts_read, active_role))
             elif notif_id:
                 if active_role == 'CORPORATOR':
-                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE id = ? AND recipientRole = 'CORPORATOR' AND wardNumber = ?", (ts_read, notif_id, int(auth_user.get('assignedWardNumber') or 0)))
+                    cur.execute("SELECT id FROM notifications WHERE id = ? AND recipientRole = 'CORPORATOR' AND wardNumber = ?", (notif_id, int(auth_user.get('assignedWardNumber') or 0)))
                 else:
-                    cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE id = ? AND recipientRole = ?", (ts_read, notif_id, active_role))
+                    cur.execute("SELECT id FROM notifications WHERE id = ? AND recipientRole = ?", (notif_id, active_role))
+                if cur.fetchone():
+                    cur.execute('INSERT OR IGNORE INTO notification_reads (userEmail, notificationId, readAt) VALUES (?, ?, ?)', (u_email, notif_id, ts_read))
+                    if active_role in ('CORPORATOR', 'MAYOR'):
+                        cur.execute("UPDATE notifications SET isRead = 1, readAt = ? WHERE id = ?", (ts_read, notif_id))
             conn.commit()
             conn.close()
             self.send_json_response({'success': True})
@@ -5590,6 +6076,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(body)))
             self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
             self.send_cors_headers()
+            self.send_security_headers()
             self.end_headers()
             self.wfile.write(body)
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
@@ -5598,14 +6085,59 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             print(f"[send_json_response Error]: {e}")
 
     def serve_static_file(self, req_path):
-        if req_path == '/' or req_path == '':
-            req_path = '/index.html'
+        decoded_path = unquote(req_path or '').split('?', 1)[0].split('#', 1)[0]
+        if '\x00' in decoded_path or '\\' in decoded_path or '..' in decoded_path:
+            self.send_json_response({'success': False, 'error': 'Forbidden: Invalid static path.'}, status=403)
+            return
 
-        rel_path = req_path.lstrip('/')
-        file_path = os.path.join(BASE_DIR, rel_path)
+        if decoded_path in ('/', '', '/index.html'):
+            norm_rel = 'index.html'
+        else:
+            norm_rel = decoded_path.lstrip('/')
 
-        if not os.path.exists(file_path) or os.path.isdir(file_path):
-            file_path = os.path.join(BASE_DIR, 'index.html')
+        parts = [p for p in norm_rel.split('/') if p]
+        lower_rel = norm_rel.lower()
+        _, ext = os.path.splitext(lower_rel)
+
+        blocked_exts = {'.db', '.db-wal', '.db-shm', '.sqlite', '.sqlite3', '.sql', '.bak', '.py', '.pyc', '.pyo', '.env', '.rules', '.yaml', '.yml', '.bat', '.sh', '.md', '.log', '.txt', '.csv'}
+        blocked_prefixes = ('.git', '.env', 'data', 'scratch', '__pycache__', '.gemini')
+        if (
+            not parts
+            or any(p.startswith('.') for p in parts)
+            or parts[0].lower() in blocked_prefixes
+            or ext in blocked_exts
+            or lower_rel in ('procfile', 'requirements.txt')
+            or '.db' in lower_rel
+        ):
+            self.send_json_response({'success': False, 'error': 'Forbidden: Protected server resource.'}, status=403)
+            return
+
+        allowed_root_files = {'index.html', 'manifest.json', 'sw.js', 'favicon.ico'}
+        allowed_asset_dirs = {'js', 'css', 'assets', 'images'}
+        allowed_asset_exts = {'.js', '.css', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif', '.ico', '.woff', '.woff2', '.ttf', '.map'}
+
+        base_real = os.path.realpath(BASE_DIR)
+        file_path = None
+
+        if len(parts) == 1 and parts[0] in allowed_root_files:
+            candidate = os.path.realpath(os.path.join(base_real, parts[0]))
+            if os.path.dirname(candidate) == base_real:
+                file_path = candidate
+        elif parts[0] in allowed_asset_dirs and ext in allowed_asset_exts:
+            dir_real = os.path.realpath(os.path.join(base_real, parts[0]))
+            candidate = os.path.realpath(os.path.join(base_real, *parts))
+            if candidate == dir_real or candidate.startswith(dir_real + os.sep):
+                file_path = candidate
+        elif '.' not in parts[-1] and len(parts) == 1:
+            # Clean extensionless SPA entry route only
+            file_path = os.path.realpath(os.path.join(base_real, 'index.html'))
+        else:
+            self.send_json_response({'success': False, 'error': 'Forbidden: Resource outside public asset allowlist.'}, status=403)
+            return
+
+        if not file_path or not os.path.exists(file_path) or os.path.isdir(file_path):
+            self.send_json_response({'success': False, 'error': 'Not Found'}, status=404)
+            return
 
         try:
             with open(file_path, 'rb') as f:
@@ -5622,12 +6154,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_header('Pragma', 'no-cache')
             self.send_header('Expires', '0')
             self.send_cors_headers()
+            self.send_security_headers()
             self.end_headers()
             self.wfile.write(content)
-        except Exception as e:
-            self.send_response(500)
-            self.end_headers()
-            self.wfile.write(str(e).encode('utf-8'))
+        except Exception:
+            self.send_json_response({'success': False, 'error': 'Static asset read error.'}, status=500)
 
 # ------------------------------------------------------------------------------
 # 4. ENTRY POINT

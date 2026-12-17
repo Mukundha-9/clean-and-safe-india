@@ -9,7 +9,7 @@ class MapManager {
     this.pickerMap = null;
     this.markers = [];
     this.pickerMarker = null;
-    this.defaultCenter = [17.0005, 81.8040]; // Surampalem / Rajahmundry central coordinates
+    this.defaultCenter = [16.9600, 82.2400]; // Kakinada Municipal Corporation central coordinates
     this.defaultZoom = 14;
   }
 
@@ -178,13 +178,13 @@ class MapManager {
         (error) => {
           console.warn("GPS Geolocation error/declined, using default local coordinates:", error);
           if (callback) {
-            callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Surampalem");
+            callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Kakinada");
           }
         }
       );
     } else {
       if (callback) {
-        callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Surampalem");
+        callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Kakinada");
       }
     }
   }

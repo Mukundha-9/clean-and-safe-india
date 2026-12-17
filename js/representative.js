@@ -56,6 +56,16 @@
     if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
   };
 
+  window.fillMunicipalRoleCreds = function(email) {
+    const emailInput = document.getElementById('authEmailInput');
+    const passInput = document.getElementById('authPasswordInput');
+    if (emailInput) emailInput.value = email;
+    if (passInput) passInput.value = 'KmcDemo@2026';
+    if (typeof window.showToast === 'function') {
+      window.showToast(`Loaded Municipal credentials for ${email}`, 'info', '🔑');
+    }
+  };
+
   window.requestPasswordSetupOtp = async function() {
     const email = (document.getElementById('pwSetupEmail')?.value || '').trim();
     if (!email) {
