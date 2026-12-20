@@ -81,8 +81,8 @@ class OfficialBrandingHeaderTests(unittest.TestCase):
         self.assertEqual(html.count('scc-official-banner'), 6)
         self.assertNotIn('ap_govt_logo.jpg', html)
         self.assertNotIn('aditya_university_logo.jpg', html)
-        self.assertIn('js/branding-header.js?v=57.1.0', html)
-        self.assertIn('css/theme.css?v=57.1.0', html)
+        self.assertIn('js/branding-header.js?v=58.0.0', html)
+        self.assertIn('css/theme.css?v=58.0.0', html)
 
     def test_no_visible_kakinada_word_in_ui_and_translations(self):
         for rel in (

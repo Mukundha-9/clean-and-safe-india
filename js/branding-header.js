@@ -32,8 +32,8 @@
 
   var PORTAL_LABELS = {
     gateway: {
-      en: 'Unified Civic Governance & Login Portal',
-      te: 'సమీకృత పౌర పరిపాలన మరియు లాగిన్ పోర్టల్',
+      en: 'AI-Powered Smart Civic Management Platform',
+      te: 'AI ఆధారిత స్మార్ట్ సివిక్ మేనేజ్‌మెంట్ ప్లాట్‌ఫారమ్',
       subEn: 'Municipal Corporation • Public Grievance & Departmental Access',
       subTe: 'మున్సిపల్ కార్పొరేషన్ • ప్రజా ఫిర్యాదుల మరియు విభాగాల పోర్టల్'
     },

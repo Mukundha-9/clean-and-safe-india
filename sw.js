@@ -3,7 +3,7 @@
    Provides Offline Support, Asset Caching, Push Notifications & Background Sync
    ========================================================================== */
 
-const CACHE_NAME = 'clean-safe-india-v57.1.0';
+const CACHE_NAME = 'clean-safe-india-v58.0.0';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
@@ -11,6 +11,7 @@ const STATIC_ASSETS = [
   './translations/te.json',
   './js/i18n.js',
   './js/branding-header.js',
+  './js/public-portal.js',
   './js/bundle.js',
   './js/representative.js',
   './js/electricity.js',
@@ -21,6 +22,20 @@ const STATIC_ASSETS = [
   './assets/branding/southern_power_ap_logo.jpg',
   './assets/branding/food_ministry_logo.jpg',
   './assets/branding/aditya_university_logo.jpg',
+  './assets/gallery/gallery_01.jpg',
+  './assets/gallery/gallery_02.jpg',
+  './assets/gallery/gallery_03.jpg',
+  './assets/gallery/gallery_04.jpg',
+  './assets/gallery/gallery_05.jpg',
+  './assets/gallery/gallery_06.jpg',
+  './assets/gallery/gallery_07.jpg',
+  './assets/gallery/gallery_08.jpg',
+  './assets/gallery/gallery_09.jpg',
+  './assets/gallery/gallery_10.jpg',
+  './assets/gallery/gallery_11.jpg',
+  './assets/gallery/gallery_12.jpg',
+  './assets/gallery/gallery_13.jpg',
+  './assets/gallery/gallery_14.jpg',
   './css/main.css',
   './css/responsive.css',
   './css/components.css',

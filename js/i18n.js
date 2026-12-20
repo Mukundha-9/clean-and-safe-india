@@ -481,6 +481,10 @@
       if (typeof window.renderOfficialBrandingHeaders === 'function') {
         window.renderOfficialBrandingHeaders();
       }
+      // Refresh public Gallery captions and Feedback rating label in active language
+      if (typeof window.refreshPublicPortalLanguage === 'function') {
+        window.refreshPublicPortalLanguage();
+      }
     } catch (e) {
       console.warn('[CivicI18n] Dynamic refresh notice:', e);
     }

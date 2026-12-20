@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=57.1.0">
+  <link rel="stylesheet" href="css/theme.css?v=58.0.0">
   <link rel="stylesheet" href="css/civic-chatbot.css?v=51.0.0">
 
   <script>
@@ -122,6 +122,15 @@
        ========================================================================= -->
   <div id="authGatewayView" class="master-dashboard-view active auth-hero-wrapper" style="position: relative;">
     <div class="scc-official-banner" data-portal-key="gateway"></div>
+    <!-- Slim Government-Style Public Navigation Bar -->
+    <nav class="scc-public-navbar" id="sccPublicNavbar" aria-label="Public Portal Navigation">
+      <div class="scc-public-navbar-inner">
+        <button type="button" class="scc-public-nav-link active" data-public-nav="home" aria-current="page" onclick="window.switchPublicNavSection('home')" data-i18n="publicPortal.navHome">Home</button>
+        <button type="button" class="scc-public-nav-link" data-public-nav="gallery" aria-current="false" onclick="window.switchPublicNavSection('gallery')" data-i18n="publicPortal.navGallery">Gallery</button>
+        <button type="button" class="scc-public-nav-link" data-public-nav="feedback" aria-current="false" onclick="window.switchPublicNavSection('feedback')" data-i18n="publicPortal.navFeedback">Feedback</button>
+        <button type="button" class="scc-public-nav-link" data-public-nav="contact" aria-current="false" onclick="window.switchPublicNavSection('contact')" data-i18n="publicPortal.navContact">Contact Us</button>
+      </div>
+    </nav>
     <!-- Official Government Top Masthead Bar -->
     <header class="gov-masthead-bar">
       <div class="gov-masthead-brand">
@@ -151,6 +160,7 @@
     </header>
 
     <!-- Two-Column Executive Overview + Portal Login Gateway -->
+    <div id="publicHomeSection">
     <div class="auth-gateway-container">
       <!-- Left Column: Government Presentation & Architecture Overview -->
       <section class="gov-overview-column" aria-label="Platform Overview">
@@ -412,6 +422,115 @@
         <span>🔒</span> 256-Bit Encrypted Municipal &amp; Citizen Civic Network
       </div>
     </div>
+    </div>
+    </div>
+
+    <!-- Public Gallery Section -->
+    <section id="publicGallerySection" class="scc-public-section" style="display: none;" aria-labelledby="pubGalleryHeading">
+      <div class="scc-public-container">
+        <div class="scc-public-section-header">
+          <h2 id="pubGalleryHeading" data-i18n="publicPortal.galleryTitle">Project &amp; Field Survey Gallery</h2>
+          <p data-i18n="publicPortal.gallerySubtitle">Photographs from Smart Civic Connect project reviews, Ward Sachivalayam consultations, and on-ground sanitation surveys.</p>
+          <span class="scc-gallery-hint" data-i18n="publicPortal.galleryHint">Click any photograph to view full size.</span>
+        </div>
+        <div id="sccPublicGalleryGrid" class="scc-gallery-grid"></div>
+      </div>
+    </section>
+
+    <!-- Public Feedback Section -->
+    <section id="publicFeedbackSection" class="scc-public-section" style="display: none;" aria-labelledby="pubFeedbackHeading">
+      <div class="scc-public-container scc-public-narrow">
+        <div class="scc-public-card">
+          <div class="scc-public-section-header">
+            <h2 id="pubFeedbackHeading" data-i18n="publicPortal.fbTitle">Public Feedback Form</h2>
+            <p data-i18n="publicPortal.fbSubtitle">Share your suggestions, service experience, or portal feedback with the Smart Civic Connect team.</p>
+          </div>
+          <form id="publicFeedbackForm" onsubmit="window.submitPublicFeedback(event)" novalidate>
+            <div class="scc-fb-grid">
+              <div class="scc-fb-field">
+                <label for="pubFbName" data-i18n="publicPortal.fbNameLabel">Full Name *</label>
+                <input type="text" id="pubFbName" class="form-input" maxlength="100" required data-i18n-placeholder="publicPortal.fbNamePh" placeholder="Enter your full name">
+              </div>
+              <div class="scc-fb-field">
+                <label for="pubFbEmail" data-i18n="publicPortal.fbEmailLabel">Email Address (Optional)</label>
+                <input type="email" id="pubFbEmail" class="form-input" maxlength="160" data-i18n-placeholder="publicPortal.fbEmailPh" placeholder="Enter your email address">
+              </div>
+            </div>
+            <div class="scc-fb-grid">
+              <div class="scc-fb-field">
+                <label for="pubFbCategory" data-i18n="publicPortal.fbCategoryLabel">Feedback Category *</label>
+                <select id="pubFbCategory" class="form-input">
+                  <option value="General" data-i18n="publicPortal.fbCatGeneral">General Feedback</option>
+                  <option value="Citizen Services" data-i18n="publicPortal.fbCatCivic">Citizen Grievance Services</option>
+                  <option value="Municipal Services" data-i18n="publicPortal.fbCatMunicipal">Municipal Services</option>
+                  <option value="Electricity Services" data-i18n="publicPortal.fbCatElectricity">Electricity Services</option>
+                  <option value="Website Usability" data-i18n="publicPortal.fbCatWebsite">Website / App Usability</option>
+                  <option value="Suggestion" data-i18n="publicPortal.fbCatSuggestion">Feature Suggestion</option>
+                </select>
+              </div>
+              <div class="scc-fb-field">
+                <label data-i18n="publicPortal.fbRatingLabel">Overall Rating *</label>
+                <input type="hidden" id="pubFbRatingValue" value="5">
+                <div class="scc-fb-stars-wrap">
+                  <div class="scc-fb-stars" role="group" aria-label="Rating 1 to 5 stars">
+                    <button type="button" class="scc-fb-star-btn is-active" data-star="1" aria-label="1 star" aria-pressed="true" onclick="window.setPublicFeedbackRating(1)">★</button>
+                    <button type="button" class="scc-fb-star-btn is-active" data-star="2" aria-label="2 stars" aria-pressed="true" onclick="window.setPublicFeedbackRating(2)">★</button>
+                    <button type="button" class="scc-fb-star-btn is-active" data-star="3" aria-label="3 stars" aria-pressed="true" onclick="window.setPublicFeedbackRating(3)">★</button>
+                    <button type="button" class="scc-fb-star-btn is-active" data-star="4" aria-label="4 stars" aria-pressed="true" onclick="window.setPublicFeedbackRating(4)">★</button>
+                    <button type="button" class="scc-fb-star-btn is-active" data-star="5" aria-label="5 stars" aria-pressed="true" onclick="window.setPublicFeedbackRating(5)">★</button>
+                  </div>
+                  <span id="pubFbRatingLabel" class="scc-fb-rating-text">5 / 5 Stars</span>
+                </div>
+              </div>
+            </div>
+            <div class="scc-fb-field">
+              <label for="pubFbMessage" data-i18n="publicPortal.fbMessageLabel">Feedback Message *</label>
+              <textarea id="pubFbMessage" class="form-textarea" rows="4" maxlength="2000" required data-i18n-placeholder="publicPortal.fbMessagePh" placeholder="Write your feedback or suggestion here..."></textarea>
+            </div>
+            <div id="pubFbStatusMsg" class="scc-fb-status" style="display: none;" role="status" aria-live="polite"></div>
+            <div class="scc-fb-actions">
+              <button type="submit" id="pubFbSubmitBtn" class="btn btn-primary" data-i18n="publicPortal.fbSubmitBtn">Submit Feedback</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Public Contact Us Section -->
+    <section id="publicContactSection" class="scc-public-section" style="display: none;" aria-labelledby="pubContactHeading">
+      <div class="scc-public-container scc-public-narrow">
+        <div class="scc-public-card scc-contact-card">
+          <div class="scc-public-section-header">
+            <h2 id="pubContactHeading" data-i18n="publicPortal.contactTitle">Contact Us</h2>
+          </div>
+          <div class="scc-contact-box">
+            <h3 class="scc-contact-title" data-i18n="publicPortal.contactCardTitle">Smart Civic Connect Helpdesk</h3>
+            <p class="scc-contact-desc" data-i18n="publicPortal.contactDesc">For assistance with complaint registration, tracking, portal access, or technical support, please reach out to our Helpdesk using the email address below.</p>
+            <div class="scc-contact-email-row">
+              <span class="scc-contact-email-label" data-i18n="publicPortal.contactEmailLabel">Helpdesk Email Address</span>
+              <a class="scc-contact-email-link" href="mailto:helpdesk.smartcivicconnect@gmail.com">helpdesk.smartcivicconnect@gmail.com</a>
+            </div>
+            <a class="btn btn-primary scc-contact-mail-btn" href="mailto:helpdesk.smartcivicconnect@gmail.com?subject=Smart%20Civic%20Connect%20Helpdesk%20Inquiry">
+              <span>✉️</span> <span data-i18n="publicPortal.contactMailBtn">Send Email to Helpdesk</span>
+            </a>
+            <p class="scc-contact-note" data-i18n="publicPortal.contactHoursNote">Please include your grievance ticket ID or registered portal name when writing for faster assistance.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Size Gallery Lightbox Modal -->
+    <div id="sccGalleryLightbox" class="scc-lightbox-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Image Preview">
+      <button type="button" class="scc-lightbox-close" aria-label="Close preview" onclick="window.closeGalleryLightbox()">×</button>
+      <button type="button" class="scc-lightbox-nav scc-lightbox-prev" aria-label="Previous image" onclick="window.stepGalleryLightbox(-1)">‹</button>
+      <div class="scc-lightbox-content">
+        <img id="sccLightboxImg" src="" alt="" class="scc-lightbox-img">
+        <div class="scc-lightbox-meta">
+          <span id="sccLightboxCaption"></span>
+          <span id="sccLightboxCounter" class="scc-lightbox-counter"></span>
+        </div>
+      </div>
+      <button type="button" class="scc-lightbox-nav scc-lightbox-next" aria-label="Next image" onclick="window.stepGalleryLightbox(1)">›</button>
     </div>
   </div>
 
@@ -4262,7 +4381,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v57.1.0') {
+            if (name !== 'clean-safe-india-v58.0.0') {
               caches.delete(name);
             }
           });
@@ -4272,11 +4391,12 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=57.1.0"></script>
-  <script src="js/branding-header.js?v=57.1.0"></script>
-  <script src="js/bundle.js?v=57.1.0"></script>
-  <script src="js/representative.js?v=57.1.0"></script>
-  <script src="js/electricity.js?v=57.1.0"></script>
-  <script src="js/civic-chatbot.js?v=57.1.0"></script>
+  <script src="js/i18n.js?v=58.0.0"></script>
+  <script src="js/branding-header.js?v=58.0.0"></script>
+  <script src="js/public-portal.js?v=58.0.0"></script>
+  <script src="js/bundle.js?v=58.0.0"></script>
+  <script src="js/representative.js?v=58.0.0"></script>
+  <script src="js/electricity.js?v=58.0.0"></script>
+  <script src="js/civic-chatbot.js?v=58.0.0"></script>
 </body>
 </html>

@@ -1019,6 +1019,18 @@ def init_database():
             createdAt INTEGER NOT NULL
         )
     ''')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS public_feedback (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT,
+            category TEXT NOT NULL,
+            message TEXT NOT NULL,
+            rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+            language TEXT DEFAULT 'en',
+            createdAt INTEGER NOT NULL
+        )
+    ''')
 
     # Additive Citizen Notification & Resolution Rating Tables (Zero schema changes to existing tables)
     cursor.execute('''
@@ -3819,6 +3831,50 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn.commit()
             conn.close()
             self.send_json_response({'success': True, 'feedbackId': fb_id, 'rating': rating})
+            return
+
+        if path == '/api/public/feedback':
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f"public_feedback:{client_ip}", 20, 600):
+                self.send_json_response({'success': False, 'error': 'Too many feedback submissions. Please try again later.'}, status=429)
+                return
+            name = str(body.get('name') or '').strip()[:100]
+            email = str(body.get('email') or '').strip()[:160]
+            category = str(body.get('category') or 'General').strip()[:80]
+            message = str(body.get('message') or '').strip()[:2000]
+            lang = 'te' if str(body.get('language') or '').strip().lower() == 'te' else 'en'
+            try:
+                rating = int(body.get('rating'))
+            except (TypeError, ValueError):
+                rating = 0
+
+            if not name:
+                self.send_json_response({'success': False, 'error': 'Please enter your name.'}, status=400)
+                return
+            if email and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
+                self.send_json_response({'success': False, 'error': 'Please enter a valid email address or leave it blank.'}, status=400)
+                return
+            if not message or len(message) < 5:
+                self.send_json_response({'success': False, 'error': 'Please enter a feedback message (at least 5 characters).'}, status=400)
+                return
+            if not (1 <= rating <= 5):
+                self.send_json_response({'success': False, 'error': 'Please select a star rating from 1 to 5.'}, status=400)
+                return
+
+            fb_id = f"PFB-{int(time.time() * 1000)}-{secrets.randbelow(900) + 100}"
+            conn = get_db_connection()
+            conn.execute(
+                'INSERT INTO public_feedback (id, name, email, category, message, rating, language, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                (fb_id, name, email or None, category, message, rating, lang, int(time.time() * 1000)),
+            )
+            conn.commit()
+            conn.close()
+            self.send_json_response({
+                'success': True,
+                'feedbackId': fb_id,
+                'rating': rating,
+                'message': 'Thank you! Your feedback has been submitted successfully.'
+            })
             return
 
         # 0b. REST API: POST /api/kakinada/identify-ward (GPS Point-in-Polygon & Boundary Accuracy Engine)
