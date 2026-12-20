@@ -426,6 +426,11 @@
     "citViewOutagesBtn": "View Ward Outages & Schedule",
     "citEmergencyReportBtn": "Report Fallen Wire / Pole Hazard",
     "citModalTitle": "Ward Power Outages & Scheduled Maintenance",
-    "citModalSub": "Public electricity outage advisories, restoration updates & safety warnings"
+    "citModalSub": "Public electricity outage advisories, restoration updates & safety warnings",
+    "navAudit": "Audit & Compliance",
+    "auditTitle": "Electricity Department Audit & Compliance Ledger",
+    "auditDesc": "Chronological governance trail across pole inspections, lineman dispatches, verified repairs, outages, and citizen intimations.",
+    "exportAuditBtn": "Export Audit CSV",
+    "btnIntimateCitizens": "📢 Intimate Citizens"
   }
 }

@@ -2750,6 +2750,33 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response(payload)
             return
 
+        if path == '/api/electricity/audit-export':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'electricity':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Electricity Department access required.'}, status=403)
+                return
+            csv_text, err = electricity_module.export_electricity_audit_csv(conn, auth_user)
+            conn.close()
+            if csv_text == 'FORBIDDEN':
+                self.send_json_response({'success': False, 'error': err}, status=403)
+                return
+            raw_b = csv_text.encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/csv; charset=utf-8')
+            self.send_header('Content-Disposition', 'attachment; filename="kakinada_electricity_audit_log.csv"')
+            self.send_header('Content-Length', str(len(raw_b)))
+            self.send_cors_headers()
+            self.send_security_headers()
+            self.end_headers()
+            self.wfile.write(raw_b)
+            return
+
         if path.startswith('/api/electricity/poles/'):
             pole_ref = unquote(path[len('/api/electricity/poles/'):]).strip('/')
             conn = get_db_connection()

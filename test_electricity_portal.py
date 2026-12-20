@@ -85,7 +85,10 @@ class TestElectricityPortal(unittest.TestCase):
         try:
             with urllib.request.urlopen(req, timeout=8) as r:
                 raw = r.read().decode("utf-8", errors="replace")
-                return r.status, json.loads(raw)
+                ctype = r.headers.get("Content-Type", "")
+                if "application/json" in ctype:
+                    return r.status, json.loads(raw)
+                return r.status, raw
         except urllib.error.HTTPError as e:
             raw = e.read().decode("utf-8", errors="replace")
             code = e.code
@@ -433,6 +436,59 @@ class TestElectricityPortal(unittest.TestCase):
         # Single-role lineman account cannot elevate to ELEC_ADMIN via switch-role (403)
         _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
         self.assertEqual(self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_ADMIN"}, token=r_lm1["token"])[0], 403)
+
+    def test_08_real_world_seed_audit_tab_and_quick_citizen_intimation(self):
+        _, r_adm = self._login("elec.admin@kakinadamc.gov.in")
+        _, r_mo = self._login("admin@municipality.gov.in", "KmcDemo@2026", "municipal")
+        _, r_cit = self._login("citizen@civictech.in", "KmcDemo@2026", "citizen")
+        tok = r_adm["token"]
+
+        # Real-world operational dataset scale inside Electricity Portal
+        c_d, d = self._req("GET", "/api/electricity/dashboard", token=tok)
+        self.assertEqual(c_d, 200)
+        self.assertGreaterEqual(len(d["sections"]), 6)
+        self.assertGreaterEqual(len(d["feeders"]), 8)
+        self.assertGreaterEqual(len(d["transformers"]), 12)
+        self.assertGreaterEqual(len(d["poles"]), 20)
+        self.assertGreaterEqual(len(d["tasks"]), 8)
+        self.assertGreaterEqual(len(d["outages"]), 6)
+        self.assertGreaterEqual(len(d["outageNotifications"]), 5)
+        self.assertGreaterEqual(len(d["auditLogs"]), 12)
+        self.assertIn("taskSlaCompliancePct", d["auditSummary"])
+
+        # Integrated Electricity Audit CSV export works for Electricity and rejects Municipal (403)
+        c_csv, r_csv = self._req("GET", "/api/electricity/audit-export", token=tok)
+        self.assertEqual(c_csv, 200)
+        self.assertIn("Audit Event ID", r_csv)
+        self.assertEqual(self._req("GET", "/api/electricity/audit-export", token=r_mo["token"])[0], 403)
+
+        # Quick 1-click bilingual Citizen Power Outage Intimation broadcast
+        c_qb, r_qb = self._req("POST", "/api/electricity/notifications/publish", {
+            "outageId": "__QUICK_BROADCAST__",
+            "wardNumber": 22,
+            "category": "Planned maintenance",
+            "isPlanned": True,
+            "affectedArea": "Bhanugudi Flyover Lanes (Demo)",
+            "estimatedHours": 2.5,
+            "latestUpdate": "Scheduled transformer jumper check from 10 AM to 12:30 PM.",
+            "messageTe": "భానుగుడి ఫ్లైఓవర్ పరిసరాల్లో ఉదయం 10 నుండి 12:30 వరకు ముందస్తు విద్యుత్ నిర్వహణ ఉంటుంది.",
+            "channels": ["IN_APP", "EMAIL", "SMS_DEMO", "WHATSAPP_DEMO"]
+        }, token=tok)
+        self.assertEqual(c_qb, 200, r_qb)
+        self.assertIn("outageRef", r_qb)
+
+        # Citizen Notification Bell & Public Advisories receive bilingual intimation cleanly
+        _, r_cn = self._req("GET", "/api/citizen/notifications", token=r_cit["token"])
+        matched = [n for n in r_cn["notifications"] if n.get("relatedIssueId") == r_qb["outageRef"]]
+        self.assertGreaterEqual(len(matched), 1)
+        self.assertIn("భానుగుడి ఫ్లైఓవర్", matched[0].get("messageTe", ""))
+
+        # Audit UI tab markup exists inside #electricityMasterView
+        with open(os.path.join(ROOT, "index.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn('id="elecTab_audit"', html)
+        self.assertIn('data-elec-tab="audit"', html)
+        self.assertIn('openElecQuickIntimationModal()', html)
 
 
 if __name__ == "__main__":

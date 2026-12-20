@@ -1963,6 +1963,9 @@
         <li class="dash-nav-pill elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">
           <span>📈</span> <span data-i18n="elec.navAnalytics">Outage Analytics</span>
         </li>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">
+          <span>📋</span> <span data-i18n="elec.navAudit">Audit &amp; Compliance</span>
+        </li>
       </ul>
 
       <div class="elec-topbar-actions">
@@ -1991,6 +1994,7 @@
         <button type="button" class="elec-nav-btn" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">🔋 <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span></button>
         <button type="button" class="elec-nav-btn" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">⚡ <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span></button>
         <button type="button" class="elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">📈 <span data-i18n="elec.navAnalytics">Outage Analytics</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">📋 <span data-i18n="elec.navAudit">Audit &amp; Compliance</span></button>
       </div>
       <div class="rep-hero-banner rep-banner-corporator" style="margin-bottom: 1.15rem;">
         <div>
@@ -2002,7 +2006,8 @@
           <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshElectricityDashboard()" data-i18n="common.refresh">Refresh</button>
           <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openModal('elecRegisterPoleModal')" data-i18n="elec.btnRegisterPole">+ Register Pole</button>
           <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openElecAssignModal('')" data-i18n="elec.btnAssignLineman">+ Assign Lineman</button>
-          <button type="button" class="btn btn-sm btn-primary elec-outage-writer" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" style="background:#b45309; border-color:#b45309;" onclick="window.openElecQuickIntimationModal()" data-i18n="elec.btnIntimateCitizens">📢 Intimate Citizens</button>
         </div>
       </div>
 
@@ -2163,7 +2168,7 @@
               <h3 data-i18n="elec.outagesTitle">Power Outage Register (Planned Maintenance vs Emergency Failures)</h3>
               <p data-i18n="elec.outagesDesc">Track active power failures, scheduled maintenance windows, restoration status, and notify affected households.</p>
             </div>
-            <button type="button" class="btn btn-sm btn-primary elec-outage-writer" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+            <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
           </div>
           <div id="elecOutagesList" class="rep-card-list"></div>
         </div>
@@ -2189,6 +2194,44 @@
             </div>
           </div>
           <div id="elecAnalyticsContainer"></div>
+        </div>
+      </div>
+
+      <!-- Tab 7: Integrated Electricity Audit & Compliance -->
+      <div id="elecTab_audit" class="elec-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.auditTitle">Electricity Department Audit &amp; Compliance Ledger</h3>
+              <p data-i18n="elec.auditDesc">Chronological governance trail across pole inspections, lineman dispatches, verified repairs, outages, and citizen intimations.</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+              <input type="text" id="elecAuditSearchInput" class="form-input form-input-sm" style="max-width: 220px;" placeholder="Filter actor, pole, ward..." oninput="window.filterElectricityAudit()">
+              <select id="elecAuditActionFilter" class="form-select form-input-sm" onchange="window.filterElectricityAudit()">
+                <option value="">All Audit Actions</option>
+                <option value="OUTAGE">Outages &amp; Restoration</option>
+                <option value="HOUSEHOLD_NOTIF">Citizen Intimations</option>
+                <option value="TASK">Lineman Tasks &amp; Verification</option>
+                <option value="POLE">Pole Inspections &amp; Registry</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" onclick="window.exportElectricityAuditCsv()" data-i18n="elec.exportAuditBtn">Export Audit CSV</button>
+            </div>
+          </div>
+          <div id="elecAuditKpiRow" class="rep-kpi-grid" style="margin-bottom: 1rem;"></div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th>Event ID &amp; Time</th>
+                  <th>Entity / Ward</th>
+                  <th>Action</th>
+                  <th>Actor &amp; Role</th>
+                  <th>Audit Details</th>
+                </tr>
+              </thead>
+              <tbody id="elecAuditTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </main>
@@ -4303,7 +4346,7 @@
   </div>
 
   <div class="modal-overlay" id="elecPublishNotifModal">
-    <div class="modal-box" style="max-width: 540px;">
+    <div class="modal-box" style="max-width: 580px;">
       <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
         <div>
           <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="elec.pubNotifTitle">Publish Household Power Notification</h3>
@@ -4311,22 +4354,65 @@
         </div>
         <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecPublishNotifModal')">✕</button>
       </div>
-      <form onsubmit="window.submitElecPublishNotif(event)">
-        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+      <form onsubmit="window.submitElecPublishNotif(event)" style="display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem; overflow-y: auto; flex: 1;">
           <input type="hidden" id="elecPubOutageId">
+          <div id="elecPubOutagePickerWrap">
+            <label class="form-label">Select Outage or New Citizen Broadcast *</label>
+            <select id="elecPubOutageSelect" class="form-select" onchange="window.handleElecPubOutageSelectChange()">
+              <option value="__QUICK_BROADCAST__">📢 Quick Broadcast: New Citizen Power Outage Notice</option>
+            </select>
+          </div>
           <div id="elecPubOutageInfo" style="font-size: 0.82rem; font-weight: 700; color: var(--text-bright);"></div>
+          <div id="elecPubAdHocFields" style="display: none; background: rgba(15, 41, 74, 0.05); border: 1px solid var(--border); padding: 0.7rem; border-radius: 8px;">
+            <div class="grid-2" style="gap: 0.6rem;">
+              <div>
+                <label class="form-label">Affected Ward (1–66) *</label>
+                <input type="number" id="elecPubWard" class="form-input form-input-sm" min="1" max="66" value="12">
+              </div>
+              <div>
+                <label class="form-label">Outage Type *</label>
+                <select id="elecPubCategory" class="form-select form-select-sm">
+                  <option value="Emergency power failure">Emergency power failure</option>
+                  <option value="Planned maintenance">Planned maintenance</option>
+                  <option value="Transformer fault">Transformer fault</option>
+                  <option value="Distribution line fault">Distribution line fault</option>
+                  <option value="Cable fault">Cable fault</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2" style="gap: 0.6rem; margin-top: 0.5rem;">
+              <div>
+                <label class="form-label">Affected Area / Streets *</label>
+                <input type="text" id="elecPubArea" class="form-input form-input-sm" placeholder="e.g. Market Gate & Suryaraopeta">
+              </div>
+              <div>
+                <label class="form-label">Est. Duration (Hours)</label>
+                <input type="number" id="elecPubHours" class="form-input form-input-sm" step="0.5" min="0.5" max="48" value="2">
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="window.applyElecPubTemplate('emergency')">⚡ Emergency Crew Dispatched</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="window.applyElecPubTemplate('planned')">🗓️ Planned Maintenance Notice</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="window.applyElecPubTemplate('restored')">✅ Power Supply Restored</button>
+          </div>
           <div>
-            <label class="form-label">Latest Household Advisory Message *</label>
-            <textarea id="elecPubMessage" class="form-textarea" rows="3" required placeholder="e.g. Feeder isolation active for repair. Expected supply restoration by 05:30 PM IST."></textarea>
+            <label class="form-label">Citizen Advisory Message (English) *</label>
+            <textarea id="elecPubMessage" class="form-textarea" rows="2" required placeholder="e.g. Feeder isolation active for repair. Expected supply restoration by 05:30 PM IST."></textarea>
+          </div>
+          <div>
+            <label class="form-label">Citizen Advisory Message (తెలుగు - Optional)</label>
+            <textarea id="elecPubMessageTe" class="form-textarea" rows="2" placeholder="ఉదా. మరమ్మతుల కారణంగా విద్యుత్ నిలిపివేయబడింది; 2 గంటల్లో పునరుద్ధరించబడుతుంది."></textarea>
           </div>
           <div style="font-size: 0.76rem; color: var(--text-secondary); background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.6rem 0.75rem; border-radius: 8px;">
-            <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="IN_APP" checked> In-App (LIVE)</label>
+            <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="IN_APP" checked> In-App Citizen Bell (LIVE)</label>
             <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="EMAIL"> Email</label>
             <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="SMS_DEMO" checked> SMS (DEMO)</label>
             <label style="display:inline-flex; align-items:center; gap:0.3rem;"><input type="checkbox" class="elec-chan-chk" value="WHATSAPP_DEMO" checked> WhatsApp (DEMO)</label>
           </div>
         </div>
-        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem; position: relative; z-index: 20;">
           <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecPublishNotifModal')" data-i18n="common.cancel">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm" data-i18n="elec.pubNotifBtn">Publish Household Alert</button>
         </div>
@@ -4369,10 +4455,10 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=55.0.3"></script>
-  <script src="js/bundle.js?v=55.0.3"></script>
-  <script src="js/representative.js?v=55.0.3"></script>
-  <script src="js/electricity.js?v=55.0.3"></script>
-  <script src="js/civic-chatbot.js?v=55.0.3"></script>
+  <script src="js/i18n.js?v=55.0.4"></script>
+  <script src="js/bundle.js?v=55.0.4"></script>
+  <script src="js/representative.js?v=55.0.4"></script>
+  <script src="js/electricity.js?v=55.0.4"></script>
+  <script src="js/civic-chatbot.js?v=55.0.4"></script>
 </body>
 </html>

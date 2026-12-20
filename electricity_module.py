@@ -17,6 +17,8 @@ Implements:
 5. Outage Analytics computed directly from SQLite operational & demonstration records.
 """
 
+import csv
+import io
 import json
 import os
 import secrets
@@ -393,12 +395,14 @@ def seed_electricity_data(conn, hash_password_fn):
             VALUES (?, ?, ?, 'Kakinada', ?, ?, 1, ?)
         ''', (did, dname, dte, head, wrange, ts))
 
-    # Sections
+    # Sections (Real-World Kakinada 66-Ward Coverage)
     sections = [
         ('SEC-KKD-SARP', 'DIV-KKD-NORTH', 'Sarpavaram Junction Section (Demo)', 'సర్పవరం సెక్షన్', list(range(1, 11)), 'K. Subba Rao (AE)', '33/11 KV Sarpavaram SS (Demo)'),
         ('SEC-KKD-MKT', 'DIV-KKD-NORTH', 'Market & Gandhi Nagar Section (Demo)', 'మార్కెట్ & గాంధీ నగర్ సెక్షన్', list(range(11, 21)), 'V. Satyanarayana (AE)', '33/11 KV Kakinada Main SS (Demo)'),
-        ('SEC-KKD-BHN', 'DIV-KKD-NORTH', 'Bhanugudi & Suryaraopet Section (Demo)', 'భానుగుడి సెక్షన్', list(range(21, 34)), 'R. Sireesha (AE)', '33/11 KV Bhanugudi SS (Demo)'),
-        ('SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'Jagannaickpur & Port Section (Demo)', 'జగన్నాథపురం & పోర్ట్ సెక్షన్', list(range(34, 67)), 'D. Prasad (AE)', '33/11 KV Port Feeder SS (Demo)'),
+        ('SEC-KKD-BHN', 'DIV-KKD-NORTH', 'Bhanugudi & Cinema Road Section (Demo)', 'భానుగుడి సెక్షన్', list(range(21, 28)), 'R. Sireesha (AE)', '33/11 KV Bhanugudi SS (Demo)'),
+        ('SEC-KKD-SUR', 'DIV-KKD-NORTH', 'Suryaraopeta & Boat Club Section (Demo)', 'సూర్యారావుపేట సెక్షన్', list(range(28, 34)), 'M. Venkateswarlu (AE)', '33/11 KV Suryaraopet SS (Demo)'),
+        ('SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'Jagannaickpur & Port Section (Demo)', 'జగన్నాథపురం & పోర్ట్ సెక్షన్', list(range(34, 51)), 'D. Prasad (AE)', '33/11 KV Port Feeder SS (Demo)'),
+        ('SEC-KKD-TUR', 'DIV-KKD-SOUTH', 'Turangi & Indrapalem Coastal Section (Demo)', 'తురంగి & ఇంద్రపాలెం సెక్షన్', list(range(51, 67)), 'S. Lakshmi Narayana (AE)', '33/11 KV Turangi Ring Main SS (Demo)'),
     ]
     for sid, did, sname, ste, wnums, sofficer, ss in sections:
         cur.execute('''
@@ -406,12 +410,16 @@ def seed_electricity_data(conn, hash_password_fn):
             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
         ''', (sid, did, sname, ste, json.dumps(wnums), sofficer, ss, ts))
 
-    # Feeders
+    # Feeders (Real-World Substation Express & Ring Main Feeders)
     feeders = [
         ('FDR-KKD-01', 'KKD-F11-SARP', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', '33/11 KV Sarpavaram SS (Demo)', 'Feeder 01 — Sarpavaram Residential (Demo)', '11 KV', 'ACTIVE'),
         ('FDR-KKD-02', 'KKD-F12-MKT', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', '33/11 KV Kakinada Main SS (Demo)', 'Feeder 02 — Main Road & Market Zone (Demo)', '11 KV', 'FAULT_REPORTED'),
         ('FDR-KKD-03', 'KKD-F14-BHN', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', '33/11 KV Bhanugudi SS (Demo)', 'Feeder 03 — Bhanugudi & College Corridor (Demo)', '11 KV', 'ACTIVE'),
         ('FDR-KKD-04', 'KKD-F36-PORT', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', '33/11 KV Port Feeder SS (Demo)', 'Feeder 04 — Jagannaickpur & Industrial (Demo)', '11 KV', 'ACTIVE'),
+        ('FDR-KKD-05', 'KKD-F05-RAMN', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', '33/11 KV Sarpavaram SS (Demo)', 'Feeder 05 — Ramanayyapeta APSEB Colony (Demo)', '11 KV', 'ACTIVE'),
+        ('FDR-KKD-06', 'KKD-F28-SURY', 'SEC-KKD-SUR', 'DIV-KKD-NORTH', '33/11 KV Suryaraopet SS (Demo)', 'Feeder 06 — Suryaraopeta & Collectorate Spur (Demo)', '11 KV', 'MAINTENANCE_SCHEDULED'),
+        ('FDR-KKD-07', 'KKD-F42-JAG', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', '33/11 KV Port Feeder SS (Demo)', 'Feeder 07 — Salt Creek & Fisheries Jetty (Demo)', '11 KV', 'ACTIVE'),
+        ('FDR-KKD-08', 'KKD-F58-TUR', 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', '33/11 KV Turangi Ring Main SS (Demo)', 'Feeder 08 — Turangi & NH-216 Bypass (Demo)', '33/11 KV', 'FAULT_REPORTED'),
     ]
     for fid, fcode, sid, did, ss, fname, kv, st in feeders:
         cur.execute('''
@@ -419,14 +427,20 @@ def seed_electricity_data(conn, hash_password_fn):
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         ''', (fid, fcode, sid, did, ss, fname, kv, st, ts))
 
-    # Transformers (NO fabricated live electrical readings!)
+    # Transformers (Real-World Kakinada Distribution Inventory - NO fabricated SCADA readings)
     transformers = [
         ('TRF-KKD-W01-01', 'DTR-KKD-W01-01', 'FDR-KKD-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 1, 'Ward 1 Sarpavaram Main Line (Demo Record)', 250, 0, 'Operational', 'Scheduled preventive inspection due this month', ts - 35 * 86400 * 1000),
-        ('TRF-KKD-W02-01', 'DTR-KKD-W02-01', 'FDR-KKD-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 2, 'Ward 2 Ramanayyapeta Cross (Demo Record)', 160, 0, 'Operational', 'Standard distribution unit', ts - 22 * 86400 * 1000),
+        ('TRF-KKD-W02-01', 'DTR-KKD-W02-01', 'FDR-KKD-05', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 2, 'Ward 2 Ramanayyapeta Cross (Demo Record)', 160, 0, 'Operational', 'Standard distribution unit', ts - 22 * 86400 * 1000),
+        ('TRF-KKD-W05-01', 'DTR-KKD-W05-01', 'FDR-KKD-05', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 5, 'Ward 5 Madhava Nagar Park Transformer (Demo Record)', 250, 1, 'Operational', 'Silica gel breather refreshed', ts - 14 * 86400 * 1000),
         ('TRF-KKD-W12-01', 'DTR-KKD-W12-01', 'FDR-KKD-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Market Commercial Gate (Demo Record)', 315, 2, 'Inspection Required', 'Repeated spark & jumper wear logged', ts - 12 * 86400 * 1000),
         ('TRF-KKD-W12-02', 'DTR-KKD-W12-02', 'FDR-KKD-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Gandhi Nagar Junction (Demo Record)', 250, 1, 'Operational', 'Driver relay replaced cleanly', ts - 5 * 86400 * 1000),
         ('TRF-KKD-W14-01', 'DTR-KKD-W14-01', 'FDR-KKD-03', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 14, 'Ward 14 College Gate Road (Demo Record)', 250, 1, 'Maintenance Completed', 'Bushing oil topped up during shutdown', ts - 3 * 86400 * 1000),
+        ('TRF-KKD-W22-01', 'DTR-KKD-W22-01', 'FDR-KKD-03', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 22, 'Ward 22 Bhanugudi Flyover South (Demo Record)', 500, 1, 'Operational', 'Commercial load bank balanced', ts - 9 * 86400 * 1000),
+        ('TRF-KKD-W28-01', 'DTR-KKD-W28-01', 'FDR-KKD-06', 'SEC-KKD-SUR', 'DIV-KKD-NORTH', 28, 'Ward 28 Suryaraopeta Boat Club Gate (Demo Record)', 315, 1, 'Inspection Required', 'HT bushing insulator cleaning scheduled', ts - 28 * 86400 * 1000),
         ('TRF-KKD-W36-01', 'DTR-KKD-W36-01', 'FDR-KKD-04', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 36, 'Ward 36 Jagannaickpur Bridge Approach (Demo Record)', 315, 0, 'Operational', 'Routine coastal corrosion check passed', ts - 18 * 86400 * 1000),
+        ('TRF-KKD-W42-01', 'DTR-KKD-W42-01', 'FDR-KKD-07', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 42, 'Ward 42 Fisheries Harbour Road (Demo Record)', 250, 2, 'Maintenance Required', 'Saline rust inhibitor coating needed on AB switch', ts - 41 * 86400 * 1000),
+        ('TRF-KKD-W58-01', 'DTR-KKD-W58-01', 'FDR-KKD-08', 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 58, 'Ward 58 Turangi Bypass Commercial Yard (Demo Record)', 500, 2, 'Critical', 'LT underground cable riser sleeve overheating reported', ts - 6 * 86400 * 1000),
+        ('TRF-KKD-W62-01', 'DTR-KKD-W62-01', 'FDR-KKD-08', 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 62, 'Ward 62 Indrapalem Lock Road (Demo Record)', 160, 0, 'Operational', 'Healthy pole-mounted DTR', ts - 20 * 86400 * 1000),
     ]
     for tid, tcode, fid, sid, did, wno, loc, kva, fcnt, opst, cnotes, lm_at in transformers:
         cur.execute('''
@@ -436,18 +450,28 @@ def seed_electricity_data(conn, hash_password_fn):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         ''', (tid, tcode, fid, sid, did, wno, loc, kva, fcnt, opst, cnotes, lm_at, ts))
 
-    # Electricity Poles with unique IDs (KKD-WXX-PXXX)
+    # Electricity Poles with unique IDs (KKD-WXX-PXXX) across Kakinada Wards 1-66
     poles = [
         ('POLE-KKD-W01-P001', 'KKD-W01-P001', 1, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'Sarpavaram Junction Road (Demo Pole)', 16.9891, 82.2475, 'Inspection Required', 'Planned insulator preventive inspection', ts - 45 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W01-A'),
         ('POLE-KKD-W01-P002', 'KKD-W01-P002', 1, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'Sarpavaram Temple Lane (Demo Pole)', 16.9882, 82.2461, 'Healthy', 'No Active Fault', ts - 15 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W01-B'),
-        ('POLE-KKD-W02-P001', 'KKD-W02-P001', 2, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W02-01', 'Ramanayyapeta Cross Street (Demo Pole)', 16.9810, 82.2389, 'Healthy', 'No Active Fault', ts - 20 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W02-A'),
+        ('POLE-KKD-W02-P001', 'KKD-W02-P001', 2, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-05', 'TRF-KKD-W02-01', 'Ramanayyapeta Cross Street (Demo Pole)', 16.9810, 82.2389, 'Healthy', 'No Active Fault', ts - 20 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W02-A'),
+        ('POLE-KKD-W05-P001', 'KKD-W05-P001', 5, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-05', 'TRF-KKD-W05-01', 'Madhava Nagar Main Gate (Demo Pole)', 16.9762, 82.2405, 'Healthy', 'No Active Fault', ts - 14 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W05-A'),
         ('POLE-KKD-W11-P001', 'KKD-W11-P001', 11, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'Lake View East Avenue (Demo Pole)', 16.9665, 82.2442, 'Healthy', 'No Active Fault', ts - 10 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W11-A'),
         ('POLE-KKD-W12-P001', 'KKD-W12-P001', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'Ward 12 Market Gate Corner (Demo Pole)', 16.9608, 82.2428, 'Critical', 'Low-hanging conductor & jumper flashover', ts - 60 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-MKT'),
         ('POLE-KKD-W12-P002', 'KKD-W12-P002', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-02', 'Gandhi Nagar Junction Lamp Post (Demo Pole)', 16.9642, 82.2385, 'Healthy', 'LED luminaire restored cleanly', ts - 1 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-GND'),
         ('POLE-KKD-W12-P003', 'KKD-W12-P003', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-02', 'Market Road North Sub-span (Demo Pole)', 16.9621, 82.2412, 'Maintenance Required', 'Bracket loosening & stay-wire tension low', ts - 40 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-MKT'),
         ('POLE-KKD-W14-P001', 'KKD-W14-P001', 14, 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'Bhanugudi College Road Span (Demo Pole)', 16.9531, 82.2348, 'Under Repair', 'Replacing cracked porcelain pin insulator', ts - 8 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W14-A'),
+        ('POLE-KKD-W18-P001', 'KKD-W18-P001', 18, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-02', 'Main Road Municipal Complex Post (Demo Pole)', 16.9598, 82.2401, 'Healthy', 'No Active Fault', ts - 11 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W18-A'),
+        ('POLE-KKD-W22-P001', 'KKD-W22-P001', 22, 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 'FDR-KKD-03', 'TRF-KKD-W22-01', 'Bhanugudi Junction North Tower (Demo Pole)', 16.9554, 82.2369, 'Healthy', 'No Active Fault', ts - 9 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W22-A'),
         ('POLE-KKD-W27-P001', 'KKD-W27-P001', 27, 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'Cinema Road Ward 27 Feeder Pole (Demo Pole)', 16.9482, 82.2321, 'Healthy', 'No Active Fault', ts - 12 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W27-A'),
+        ('POLE-KKD-W28-P001', 'KKD-W28-P001', 28, 'SEC-KKD-SUR', 'DIV-KKD-NORTH', 'FDR-KKD-06', 'TRF-KKD-W28-01', 'Suryaraopeta Park Corner Pole (Demo Pole)', 16.9502, 82.2451, 'Inspection Required', 'Insulator dust & earthing check pending', ts - 30 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W28-A'),
+        ('POLE-KKD-W33-P001', 'KKD-W33-P001', 33, 'SEC-KKD-SUR', 'DIV-KKD-NORTH', 'FDR-KKD-06', 'TRF-KKD-W28-01', 'Collectorate South Boundary Pole (Demo Pole)', 16.9465, 82.2419, 'Healthy', 'No Active Fault', ts - 17 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W33-A'),
         ('POLE-KKD-W36-P001', 'KKD-W36-P001', 36, 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'FDR-KKD-04', 'TRF-KKD-W36-01', 'Jagannaickpur Canal Bank Span (Demo Pole)', 16.9355, 82.2280, 'Healthy', 'No Active Fault', ts - 18 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W36-A'),
+        ('POLE-KKD-W42-P001', 'KKD-W42-P001', 42, 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'FDR-KKD-07', 'TRF-KKD-W42-01', 'Port Gate Coastal High-Mast Pole (Demo Pole)', 16.9312, 82.2535, 'Maintenance Required', 'Coastal cross-arm hardware oxidation detected', ts - 38 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W42-A'),
+        ('POLE-KKD-W50-P001', 'KKD-W50-P001', 50, 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'FDR-KKD-07', 'TRF-KKD-W42-01', 'Chinthaluru Bridge Road Span (Demo Pole)', 16.9295, 82.2388, 'Healthy', 'No Active Fault', ts - 16 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W50-A'),
+        ('POLE-KKD-W58-P001', 'KKD-W58-P001', 58, 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 'FDR-KKD-08', 'TRF-KKD-W58-01', 'Turangi Bypass Commercial Sub-Pole (Demo Pole)', 16.9244, 82.2141, 'Critical', 'UG cable riser lug overheating & phase drop', ts - 6 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W58-A'),
+        ('POLE-KKD-W62-P001', 'KKD-W62-P001', 62, 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 'FDR-KKD-08', 'TRF-KKD-W62-01', 'Indrapalem Bridge Approach Pole (Demo Pole)', 16.9390, 82.2102, 'Healthy', 'No Active Fault', ts - 20 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W62-A'),
+        ('POLE-KKD-W66-P001', 'KKD-W66-P001', 66, 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 'FDR-KKD-08', 'TRF-KKD-W62-01', 'Vakalapudi Industrial Corner Post (Demo Pole)', 16.9941, 82.2591, 'Healthy', 'No Active Fault', ts - 21 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W66-A'),
     ]
     for p in poles:
         cur.execute('''
@@ -458,12 +482,16 @@ def seed_electricity_data(conn, hash_password_fn):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         ''', (*p, ts))
 
-    # Lineman Assignments
+    # Lineman Assignments (Real-World Kakinada Field Operations)
     tasks = [
         ('ETSK-2026-001', 'POLE-KKD-W12-P001', 'KKD-W12-P001', 'TRF-KKD-W12-01', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Market Gate Corner (Demo Pole)', 'Replace arcing jumper & elevate 11KV span on KKD-W12-P001', 'Isolate 11KV jumper arc hazard at Ward 12 Market Gate Corner pole and secure conductor.', 'Broken Wire / Arcing Span', 'critical', 'IN_PROGRESS', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 5 * 3600 * 1000, ts - 4 * 3600 * 1000, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 6 * 3600 * 1000),
         ('ETSK-2026-002', 'POLE-KKD-W12-P003', 'KKD-W12-P003', 'TRF-KKD-W12-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Market Road North Sub-span (Demo Pole)', 'Tighten stay-wire and inspect cross-arm clamp on KKD-W12-P003', 'Tighten loose pole stay-wire and inspect cross-arm clamp stability on KKD-W12-P003.', 'Damaged Pole / Bracket Hardware', 'high', 'ASSIGNED', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 2 * 3600 * 1000, None, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 18 * 3600 * 1000),
         ('ETSK-2026-003', 'POLE-KKD-W01-P001', 'KKD-W01-P001', 'TRF-KKD-W01-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 1, 'Sarpavaram Junction Road (Demo Pole)', 'Preventive insulator cleaning and earthing resistance test on KKD-W01-P001', 'Clean porcelain pin insulators and verify earthing rod continuity at Sarpavaram Junction pole.', 'Preventive Maintenance', 'medium', 'ACCEPTED', 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'elec.admin@kakinadamc.gov.in', 'K. Narasimha Murthy (Electricity Admin)', ts - 12 * 3600 * 1000, ts - 10 * 3600 * 1000, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 24 * 3600 * 1000),
         ('ETSK-2026-004', 'POLE-KKD-W12-P002', 'KKD-W12-P002', 'TRF-KKD-W12-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Gandhi Nagar Junction Lamp Post (Demo Pole)', 'Replaced twin-arm LED driver and tested feeder circuit', 'Completed LED fixture driver swap and restored Ward 12 Gandhi Nagar streetlight illumination.', 'Streetlight / Fixture Fault', 'medium', 'VERIFIED', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 32 * 3600 * 1000, ts - 31 * 3600 * 1000, ts - 10 * 3600 * 1000, ts - 8 * 3600 * 1000, 'assets/civic/electric_hazard.jpg', 'assets/civic/streetlight_fixed.jpg', ts + 16 * 3600 * 1000),
+        ('ETSK-2026-005', 'POLE-KKD-W58-P001', 'KKD-W58-P001', 'TRF-KKD-W58-01', 'SEC-KKD-TUR', 'DIV-KKD-SOUTH', 58, 'Turangi Bypass Commercial Sub-Pole (Demo Pole)', 'Replace overheated UG riser lug & balance R-Y-B load on KKD-W58-P001', 'Thermal hotspots spotted on 11KV UG cable riser terminal lug; crimping new bi-metallic lug.', 'Transformer / Cable Fault', 'critical', 'SUPPORT_REQUESTED', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.admin@kakinadamc.gov.in', 'K. Narasimha Murthy (Electricity Admin)', ts - 9 * 3600 * 1000, ts - 8 * 3600 * 1000, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 4 * 3600 * 1000),
+        ('ETSK-2026-006', 'POLE-KKD-W14-P001', 'KKD-W14-P001', 'TRF-KKD-W14-01', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 14, 'Bhanugudi College Road Span (Demo Pole)', 'Replace cracked 11KV porcelain pin insulator on KKD-W14-P001', 'Replaced flashover-damaged pin insulator and verified 11KV feeder clearance.', 'Broken Wire / Arcing Span', 'high', 'WORK_COMPLETED', 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'elec.div1@kakinadamc.gov.in', 'M. Padmavathi (Division 1 Officer)', ts - 18 * 3600 * 1000, ts - 17 * 3600 * 1000, ts - 3 * 3600 * 1000, None, 'assets/civic/electric_hazard.jpg', 'assets/civic/streetlight_fixed.jpg', ts + 6 * 3600 * 1000),
+        ('ETSK-2026-007', 'POLE-KKD-W42-P001', 'KKD-W42-P001', 'TRF-KKD-W42-01', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 42, 'Port Gate Coastal High-Mast Pole (Demo Pole)', 'Anti-corrosion clamp treatment & AB switch alignment on KKD-W42-P001', 'Apply zinc-rich primer to saline-oxidized cross-arm brackets and tighten AB horn gap.', 'Preventive Maintenance', 'medium', 'ASSIGNED', 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'elec.admin@kakinadamc.gov.in', 'K. Narasimha Murthy (Electricity Admin)', ts - 4 * 3600 * 1000, None, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 20 * 3600 * 1000),
+        ('ETSK-2026-008', 'POLE-KKD-W27-P001', 'KKD-W27-P001', 'TRF-KKD-W14-01', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 27, 'Cinema Road Ward 27 Feeder Pole (Demo Pole)', 'Pre-monsoon tree trimming & spacer installation on KKD-W27-P001', 'Installed polycarbonate line spacers along Cinema Road LT ABC span and verified earth continuity.', 'Preventive Maintenance', 'low', 'VERIFIED', 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'elec.div1@kakinadamc.gov.in', 'M. Padmavathi (Division 1 Officer)', ts - 64 * 3600 * 1000, ts - 63 * 3600 * 1000, ts - 58 * 3600 * 1000, ts - 52 * 3600 * 1000, 'assets/civic/electric_hazard.jpg', 'assets/civic/streetlight_fixed.jpg', ts - 16 * 3600 * 1000),
     ]
     for tk in tasks:
         cur.execute('''
@@ -475,25 +503,31 @@ def seed_electricity_data(conn, hash_password_fn):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (*tk, tk[17]))
 
-    # Seed Maintenance History
-    cur.execute('''
-        INSERT OR IGNORE INTO electricity_maintenance_history (
-            id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
-            conditionBefore, conditionAfter, performedBy, notes, photoUrl, createdAt
-        ) VALUES
-        ('EMH-2026-001', 'POLE-KKD-W12-P002', 'KKD-W12-P002', 'TRF-KKD-W12-02', 'ETSK-2026-004', 12,
-         'TASK_VERIFIED', 'Maintenance Required', 'Healthy', 'V. Satyanarayana (Section 12 Officer)',
-         'LED driver unit replaced and verified illuminated.', 'assets/civic/streetlight_fixed.jpg', ?),
-        ('EMH-2026-002', 'POLE-KKD-W12-P001', 'KKD-W12-P001', 'TRF-KKD-W12-01', 'ETSK-2026-001', 12,
-         'FAULT_DISPATCHED', 'Inspection Required', 'Critical', 'V. Satyanarayana (Section 12 Officer)',
-         'Assigned Lineman L1 to isolate jumper spark at Market Gate.', 'assets/civic/electric_hazard.jpg', ?)
-    ''', (ts - 8 * 3600 * 1000, ts - 5 * 3600 * 1000))
+    # Seed Maintenance History (Real-World Pole Lifecycle Trail)
+    maint_rows = [
+        ('EMH-2026-001', 'POLE-KKD-W12-P002', 'KKD-W12-P002', 'TRF-KKD-W12-02', 'ETSK-2026-004', 12, 'TASK_VERIFIED', 'Maintenance Required', 'Healthy', 'V. Satyanarayana (Section 12 Officer)', 'LED driver unit replaced and verified illuminated.', 'assets/civic/streetlight_fixed.jpg', ts - 8 * 3600 * 1000),
+        ('EMH-2026-002', 'POLE-KKD-W12-P001', 'KKD-W12-P001', 'TRF-KKD-W12-01', 'ETSK-2026-001', 12, 'FAULT_DISPATCHED', 'Inspection Required', 'Critical', 'V. Satyanarayana (Section 12 Officer)', 'Assigned Lineman L1 to isolate jumper spark at Market Gate.', 'assets/civic/electric_hazard.jpg', ts - 5 * 3600 * 1000),
+        ('EMH-2026-003', 'POLE-KKD-W27-P001', 'KKD-W27-P001', 'TRF-KKD-W14-01', 'ETSK-2026-008', 27, 'PREVENTIVE_VERIFIED', 'Inspection Required', 'Healthy', 'M. Padmavathi (Division 1 Officer)', 'Polycarbonate LT spacers mounted along Cinema Road commercial stretch.', 'assets/civic/streetlight_fixed.jpg', ts - 52 * 3600 * 1000),
+        ('EMH-2026-004', 'POLE-KKD-W14-P001', 'KKD-W14-P001', 'TRF-KKD-W14-01', 'ETSK-2026-006', 14, 'WORK_COMPLETED', 'Critical', 'Under Repair', 'P. Suresh Babu (Lineman L2)', '11KV cracked pin insulator replaced; awaiting AE verification.', 'assets/civic/streetlight_fixed.jpg', ts - 3 * 3600 * 1000),
+        ('EMH-2026-005', 'POLE-KKD-W58-P001', 'KKD-W58-P001', 'TRF-KKD-W58-01', 'ETSK-2026-005', 58, 'SUPPORT_REQUESTED', 'Critical', 'Critical', 'R. Ramesh Kumar (Lineman L1)', 'Requested 300A hydraulic crimping kit & replacement cable lug at Turangi Bypass.', 'assets/civic/electric_hazard.jpg', ts - 7 * 3600 * 1000),
+        ('EMH-2026-006', 'POLE-KKD-W28-P001', 'KKD-W28-P001', 'TRF-KKD-W28-01', None, 28, 'ROUTINE_INSPECTION', 'Healthy', 'Inspection Required', 'M. Venkateswarlu (AE)', 'Scheduled bushing dust cleaning and earth pit watering ahead of maintenance shutdown.', None, ts - 24 * 3600 * 1000),
+    ]
+    for mr in maint_rows:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_maintenance_history (
+                id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+                conditionBefore, conditionAfter, performedBy, notes, photoUrl, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', mr)
 
-    # Power Outages (Planned vs Unexpected)
+    # Power Outages (Real-World Mix of Active, Restoration, Planned Maintenance, and Restored)
     outages = [
         ('OUT-KKD-2026-001', 'KKD-OUT-2026-001', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', 12, 'Market Gate Road & Gandhi Road Lanes (Demo)', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'KKD-W12-P001', 'Emergency line isolation to replace arcing jumper on pole KKD-W12-P001', 'Distribution line fault', 0, ts - 2 * 3600 * 1000, ts + 2 * 3600 * 1000, None, 'V. Satyanarayana (Section 12 Officer)', 'R. Ramesh Kumar (Lineman L1)', 'RESTORATION_IN_PROGRESS', 'elec.control@kakinadamc.gov.in'),
         ('OUT-KKD-2026-002', 'KKD-OUT-2026-002', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', 1, 'Sarpavaram Junction & Temple Lane (Demo)', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'KKD-W01-P001, KKD-W01-P002', 'Scheduled preventive transformer bushing & insulator maintenance', 'Planned maintenance', 1, ts + 18 * 3600 * 1000, ts + 21 * 3600 * 1000, None, 'K. Subba Rao (AE)', 'P. Suresh Babu (Lineman L2)', 'SCHEDULED', 'elec.admin@kakinadamc.gov.in'),
         ('OUT-KKD-2026-003', 'KKD-OUT-2026-003', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 14, 'College Gate Feeder Spur (Demo)', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'KKD-W14-P001', 'Transformer fuse blown and restored after bushing oil top-up', 'Transformer fault', 0, ts - 72 * 3600 * 1000, ts - 68 * 3600 * 1000, ts - 69 * 3600 * 1000, 'R. Sireesha (AE)', 'P. Suresh Babu (Lineman L2)', 'RESOLVED', 'elec.control@kakinadamc.gov.in'),
+        ('OUT-KKD-2026-004', 'KKD-OUT-2026-004', 'DIV-KKD-SOUTH', 'SEC-KKD-TUR', 58, 'Turangi Bypass & Dairy Farm Commercial Stretch (Demo)', 'FDR-KKD-08', 'TRF-KKD-W58-01', 'KKD-W58-P001', 'UG cable riser lug overheating causing R-phase feeder trip; crew crimping bi-metallic lug', 'Cable fault', 0, ts - 3 * 3600 * 1000, ts + 90 * 60 * 1000, None, 'S. Lakshmi Narayana (AE)', 'R. Ramesh Kumar (Lineman L1)', 'ACTIVE', 'elec.control@kakinadamc.gov.in'),
+        ('OUT-KKD-2026-005', 'KKD-OUT-2026-005', 'DIV-KKD-NORTH', 'SEC-KKD-SUR', 28, 'Suryaraopeta Boat Club & Collectorate Lanes (Demo)', 'FDR-KKD-06', 'TRF-KKD-W28-01', 'KKD-W28-P001, KKD-W33-P001', 'Planned tree-branch clearance and HT AB switch servicing (10:00 AM - 01:00 PM)', 'Planned maintenance', 1, ts + 26 * 3600 * 1000, ts + 29 * 3600 * 1000, None, 'M. Venkateswarlu (AE)', 'Suryaraopeta Crew B', 'SCHEDULED', 'elec.div1@kakinadamc.gov.in'),
+        ('OUT-KKD-2026-006', 'KKD-OUT-2026-006', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 27, 'Cinema Road & Balaji Cheruvu Feeder Loop (Demo)', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'KKD-W27-P001', 'LT ABC spacer installation and phase balancing completed ahead of window', 'Planned maintenance', 1, ts - 62 * 3600 * 1000, ts - 58 * 3600 * 1000, ts - 59 * 3600 * 1000, 'R. Sireesha (AE)', 'P. Suresh Babu (Lineman L2)', 'RESOLVED', 'elec.admin@kakinadamc.gov.in'),
     ]
     for o in outages:
         cur.execute('''
@@ -504,12 +538,17 @@ def seed_electricity_data(conn, hash_password_fn):
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         ''', (*o, ts))
 
-    # Household Service Areas (Demo aggregates only; zero PII exposed)
+    # Household Service Areas (Demo aggregates across Kakinada wards; zero PII exposed)
     households = [
-        ('HH-KKD-W01-A', 'SA-KKD-W01-A', 1, 'SEC-KKD-SARP', 'POLE-KKD-W01-P001', 42),
-        ('HH-KKD-W12-MKT', 'SA-KKD-W12-MKT', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P001', 118),
-        ('HH-KKD-W12-GND', 'SA-KKD-W12-GND', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P002', 94),
-        ('HH-KKD-W14-A', 'SA-KKD-W14-A', 14, 'SEC-KKD-BHN', 'POLE-KKD-W14-P001', 65),
+        ('HH-KKD-W01-A', 'SA-KKD-W01-A', 1, 'SEC-KKD-SARP', 'POLE-KKD-W01-P001', 142),
+        ('HH-KKD-W05-A', 'SA-KKD-W05-A', 5, 'SEC-KKD-SARP', 'POLE-KKD-W05-P001', 186),
+        ('HH-KKD-W12-MKT', 'SA-KKD-W12-MKT', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P001', 318),
+        ('HH-KKD-W12-GND', 'SA-KKD-W12-GND', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P002', 240),
+        ('HH-KKD-W14-A', 'SA-KKD-W14-A', 14, 'SEC-KKD-BHN', 'POLE-KKD-W14-P001', 195),
+        ('HH-KKD-W27-A', 'SA-KKD-W27-A', 27, 'SEC-KKD-BHN', 'POLE-KKD-W27-P001', 264),
+        ('HH-KKD-W28-A', 'SA-KKD-W28-A', 28, 'SEC-KKD-SUR', 'POLE-KKD-W28-P001', 210),
+        ('HH-KKD-W42-A', 'SA-KKD-W42-A', 42, 'SEC-KKD-JAG', 'POLE-KKD-W42-P001', 175),
+        ('HH-KKD-W58-A', 'SA-KKD-W58-A', 58, 'SEC-KKD-TUR', 'POLE-KKD-W58-P001', 290),
     ]
     for hid, sa, wno, sid, pid, cnt in households:
         cur.execute('''
@@ -517,26 +556,88 @@ def seed_electricity_data(conn, hash_password_fn):
             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
         ''', (hid, sa, wno, sid, pid, cnt, json.dumps(['IN_APP', 'SMS_DEMO', 'EMAIL', 'WHATSAPP_DEMO']), ts))
 
-    # Seed initial Household Notification for Ward 12 active outage
-    cur.execute('''
-        INSERT OR IGNORE INTO electricity_outage_notifications (
-            id, outageId, outageRef, wardNumber, affectedArea, outageType, reason,
-            startTime, expectedRestoration, latestUpdate, complaintRef, channelsJson,
-            deliverySummaryJson, isSimulatedDemo, createdByName, createdAt
-        ) VALUES (
-            'ENOTIF-2026-001', 'OUT-KKD-2026-001', 'KKD-OUT-2026-001', 12,
-            'Market Gate Road & Gandhi Road Lanes (Demo)', 'Emergency / Distribution line fault',
-            'Emergency line isolation to replace arcing jumper on pole KKD-W12-P001',
-            ?, ?, 'Lineman L1 on site replacing jumper clamp; isolation active.', 'KKD-OUT-2026-001',
-            ?, ?, 1, 'A. Swathi (24x7 Control Room Operator)', ?
-        )
-    ''', (
-        ts - 2 * 3600 * 1000,
-        ts + 2 * 3600 * 1000,
-        json.dumps(['IN_APP', 'SMS_DEMO', 'EMAIL_DEMO', 'WHATSAPP_DEMO']),
-        json.dumps({'affectedHouseholdsDemoCount': 212, 'inApp': 'LIVE_DELIVERED', 'sms': 'SIMULATED_DEMO_PREVIEW', 'email': 'READY_REQUIRES_SMTP', 'whatsapp': 'SIMULATED_DEMO_PREVIEW'}),
-        ts - 90 * 60 * 1000
-    ))
+    # Seed Household Outage Intimations + Corresponding Live Citizen Public Alerts
+    seeded_notifs = [
+        ('ENOTIF-2026-001', 'OUT-KKD-2026-001', 'KKD-OUT-2026-001', 12, 'Market Gate Road & Gandhi Road Lanes (Demo)', 'Emergency / Distribution line fault', 'Emergency line isolation to replace arcing jumper on pole KKD-W12-P001', ts - 2 * 3600 * 1000, ts + 2 * 3600 * 1000, 'Lineman L1 on site replacing jumper clamp; supply expected to resume cleanly within 2 hours.', 'లిన్‌మన్ క్షేత్రంలో 11KV జంపర్ క్లాంప్ మరమ్మతు చేస్తున్నారు; 2 గంటల్లో విద్యుత్ సరఫరా పునరుద్ధరించబడుతుంది.', 558, ts - 90 * 60 * 1000),
+        ('ENOTIF-2026-002', 'OUT-KKD-2026-004', 'KKD-OUT-2026-004', 58, 'Turangi Bypass & Dairy Farm Commercial Stretch (Demo)', 'Emergency / Cable fault', 'UG cable riser lug overheating causing R-phase feeder trip; crew crimping bi-metallic lug', ts - 3 * 3600 * 1000, ts + 90 * 60 * 1000, 'UG cable riser replacement underway at Turangi Bypass Feeder 08. Please keep clear of feeder pillar.', 'తురంగి బైపాస్ ఫీడర్ 08 వద్ద కేబుల్ మరమ్మతు జరుగుతోంది. దయచేసి ట్రాన్స్‌ఫార్మర్/ఫీడర్ పిల్లర్‌కు దూరంగా ఉండండి.', 290, ts - 60 * 60 * 1000),
+        ('ENOTIF-2026-003', 'OUT-KKD-2026-002', 'KKD-OUT-2026-002', 1, 'Sarpavaram Junction & Temple Lane (Demo)', 'Planned / Planned maintenance', 'Scheduled preventive transformer bushing & insulator maintenance', ts + 18 * 3600 * 1000, ts + 21 * 3600 * 1000, 'Advance Notice: Scheduled maintenance window tomorrow for DTR-KKD-W01-01 bushing cleaning (3 hrs).', 'ముందస్తు సమాచారం: రేపు సర్పవరం జంక్షన్ ట్రాన్స్‌ఫార్మర్ నిర్వహణ కారణంగా 3 గంటలు విద్యుత్ అంతరాయం ఉంటుంది.', 142, ts - 4 * 3600 * 1000),
+        ('ENOTIF-2026-004', 'OUT-KKD-2026-005', 'KKD-OUT-2026-005', 28, 'Suryaraopeta Boat Club & Collectorate Lanes (Demo)', 'Planned / Planned maintenance', 'Planned tree-branch clearance and HT AB switch servicing (10:00 AM - 01:00 PM)', ts + 26 * 3600 * 1000, ts + 29 * 3600 * 1000, 'Planned tree-trimming shutdown announced for Suryaraopeta & Collectorate lanes. Store water/charge devices.', 'సూర్యారావుపేటలో ముందస్తు చెట్ల కొమ్మల తొలగింపు పనుల కారణంగా షెడ్యూల్డ్ విద్యుత్ అంతరాయం ప్రకటించబడింది.', 210, ts - 5 * 3600 * 1000),
+        ('ENOTIF-2026-005', 'OUT-KKD-2026-003', 'KKD-OUT-2026-003', 14, 'College Gate Feeder Spur (Demo)', 'Emergency / Transformer fault', 'Transformer fuse blown and restored after bushing oil top-up', ts - 72 * 3600 * 1000, ts - 68 * 3600 * 1000, 'Supply fully restored cleanly after transformer oil top-up & DO fuse replacement.', 'కళాశాల గేటు ఫీడర్ మరమ్మతు పూర్తయింది; విద్యుత్ సరఫరా పూర్తిగా పునరుద్ధరించబడింది.', 195, ts - 69 * 3600 * 1000),
+    ]
+    # Check if citizen_notifications table already exists so initial demo alerts appear inside Citizen Bell too
+    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='citizen_notifications'")
+    has_cit_notif_tbl = cur.fetchone() is not None
+
+    for enid, oid, oref, wno, area, otype, rsn, st_t, est_t, upd_en, upd_te, hcnt, cat_t in seeded_notifs:
+        ds_json = json.dumps({
+            'affectedHouseholdsDemoCount': hcnt,
+            'inApp': 'LIVE_DELIVERED',
+            'sms': 'SIMULATED_DEMO_PREVIEW (No SMS gateway configured)',
+            'whatsapp': 'SIMULATED_DEMO_PREVIEW (No WhatsApp Business API configured)',
+            'email': 'REQUIRES_SMTP_CONFIG'
+        })
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_outage_notifications (
+                id, outageId, outageRef, wardNumber, affectedArea, outageType, reason,
+                startTime, expectedRestoration, latestUpdate, complaintRef, channelsJson,
+                deliverySummaryJson, isSimulatedDemo, createdByName, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'A. Swathi (24x7 Control Room Operator)', ?)
+        ''', (
+            enid, oid, oref, wno, area, otype, rsn, st_t, est_t, upd_en, oref,
+            json.dumps(['IN_APP', 'SMS_DEMO', 'EMAIL', 'WHATSAPP_DEMO']), ds_json, cat_t
+        ))
+        if has_cit_notif_tbl:
+            c_id = f"CNOTIF-{enid}"
+            c_dedup = f"ELEC_OUT_NOTIF:{enid}"
+            meta_j = json.dumps({
+                'outageRef': oref,
+                'wardNumber': wno,
+                'affectedArea': area,
+                'outageType': otype,
+                'reason': rsn,
+                'startTime': st_t,
+                'expectedRestoration': est_t,
+                'latestUpdate': upd_en,
+                'isSimulatedSmsWhatsappDemo': True
+            })
+            cur.execute('''
+                INSERT OR IGNORE INTO citizen_notifications (
+                    id, recipientUserId, recipientEmail, recipientName, category, notificationType,
+                    relatedIssueId, relatedVendorId, wardNumber, stallOrTitle,
+                    titleEn, titleTe, messageEn, messageTe, actionType, actionLabelEn, actionLabelTe,
+                    metaJson, isPublicAlert, isRead, readAt, createdAt, dedupKey
+                ) VALUES (?, NULL, NULL, NULL, 'civic', 'ELECTRICITY_OUTAGE_ALERT', ?, NULL, ?, ?, ?, ?, ?, ?, 'VIEW_OUTAGE_UPDATE', 'View Ward Outage Status', 'వార్డు విద్యుత్ స్థితి చూడండి', ?, 1, 0, NULL, ?, ?)
+            ''', (
+                c_id, oref, wno, f"Ward {wno} Power Outage Notice",
+                f"Power Update — Ward {wno} ({'Planned' if 'Planned' in otype else 'Emergency'})",
+                f"విద్యుత్ సమాచారం — వార్డు {wno} ({'ముందస్తు నిర్వహణ' if 'Planned' in otype else 'అత్యవసర అంతరాయం'})",
+                f"{area}: {upd_en} Start: {fmt_ist(st_t)} • Est. Restoration: {fmt_ist(est_t)}. Ref: {oref}",
+                f"{area}: {upd_te} ప్రారంభం: {fmt_ist(st_t)} • పునరుద్ధరణ అంచనా: {fmt_ist(est_t)}. రిఫరెన్స్: {oref}",
+                meta_j, cat_t, c_dedup
+            ))
+
+    # Seed Electricity Department Audit Ledger (Verifiable Real-World Governance Trail)
+    audit_seeds = [
+        ('EAUD-2026-001', 'TASK', 'ETSK-2026-004', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', 12, 'elec.sec12@kakinadamc.gov.in', 'ELEC_SECTION_OFFICER', 'TASK_VERIFIED', 'Verified twin-arm LED driver repair on pole KKD-W12-P002 with photo evidence.', ts - 8 * 3600 * 1000),
+        ('EAUD-2026-002', 'TASK', 'ETSK-2026-008', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 27, 'elec.div1@kakinadamc.gov.in', 'ELEC_DIVISION_OFFICER', 'TASK_VERIFIED', 'Signed off pre-monsoon spacer installation on pole KKD-W27-P001 within 11h SLA.', ts - 52 * 3600 * 1000),
+        ('EAUD-2026-003', 'OUTAGE', 'OUT-KKD-2026-003', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 14, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'OUTAGE_RESOLVED', 'KKD-OUT-2026-003 restored in 3.0 hrs (1 hr faster than estimated window).', ts - 69 * 3600 * 1000),
+        ('EAUD-2026-004', 'OUTAGE_NOTIFICATION', 'ENOTIF-2026-005', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 14, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'HOUSEHOLD_NOTIF_PUBLISHED', 'Intimated ~195 demo households in Ward 14 of restoration completion.', ts - 68 * 3600 * 1000),
+        ('EAUD-2026-005', 'POLE', 'POLE-KKD-W28-P001', 'DIV-KKD-NORTH', 'SEC-KKD-SUR', 28, 'elec.div1@kakinadamc.gov.in', 'ELEC_DIVISION_OFFICER', 'POLE_INSPECTED', 'Flagged KKD-W28-P001 for preventive HT insulator cleaning & earthing test.', ts - 24 * 3600 * 1000),
+        ('EAUD-2026-006', 'TASK', 'ETSK-2026-006', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 14, 'lineman.suresh@kakinadamc.gov.in', 'ELEC_LINEMAN', 'WORK_COMPLETED', 'Lineman L2 uploaded completion photos for KKD-W14-P001 pin insulator replacement.', ts - 3 * 3600 * 1000),
+        ('EAUD-2026-007', 'OUTAGE', 'OUT-KKD-2026-002', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', 1, 'elec.admin@kakinadamc.gov.in', 'ELEC_ADMIN', 'OUTAGE_REGISTERED', 'Scheduled planned maintenance window KKD-OUT-2026-002 for Sarpavaram DTR-KKD-W01-01.', ts - 4 * 3600 * 1000),
+        ('EAUD-2026-008', 'OUTAGE_NOTIFICATION', 'ENOTIF-2026-003', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', 1, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'HOUSEHOLD_NOTIF_PUBLISHED', 'Advance planned maintenance intimation published to ~142 households in Ward 1.', ts - 4 * 3600 * 1000 + 60000),
+        ('EAUD-2026-009', 'TASK', 'ETSK-2026-005', 'DIV-KKD-SOUTH', 'SEC-KKD-TUR', 58, 'lineman.ramesh@kakinadamc.gov.in', 'ELEC_LINEMAN', 'SUPPORT_REQUESTED', 'Lineman L1 requested 300A hydraulic crimping kit at Turangi Bypass KKD-W58-P001.', ts - 7 * 3600 * 1000),
+        ('EAUD-2026-010', 'OUTAGE', 'OUT-KKD-2026-004', 'DIV-KKD-SOUTH', 'SEC-KKD-TUR', 58, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'OUTAGE_REGISTERED', 'Logged emergency UG cable fault KKD-OUT-2026-004 in Ward 58 Turangi Bypass.', ts - 3 * 3600 * 1000),
+        ('EAUD-2026-011', 'OUTAGE', 'OUT-KKD-2026-001', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', 12, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'OUTAGE_RESTORATION_IN_PROGRESS', 'Authorized emergency 11KV isolation on Market Gate KKD-OUT-2026-001 for jumper clamp repair.', ts - 2 * 3600 * 1000),
+        ('EAUD-2026-012', 'OUTAGE_NOTIFICATION', 'ENOTIF-2026-001', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', 12, 'elec.control@kakinadamc.gov.in', 'ELEC_CONTROL_OP', 'HOUSEHOLD_NOTIF_PUBLISHED', 'Live In-App + DEMO SMS/WhatsApp outage alert broadcast to ~558 households in Ward 12.', ts - 90 * 60 * 1000),
+    ]
+    for aud in audit_seeds:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_audit_logs (
+                id, entityType, entityId, divisionId, sectionId, wardNumber,
+                actorEmail, actorRole, actionType, details, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', aud)
 
     conn.commit()
 
@@ -855,6 +956,56 @@ def get_electricity_dashboard_data(conn, auth_user, query=None):
     cur.execute('SELECT SUM(consumerCount) FROM electricity_households')
     hh_total_demo = int((cur.fetchone()[0]) or 0)
 
+    # Integrated Electricity Audit & Compliance Ledger (within Electricity Portal)
+    aud_clauses, aud_params = [], []
+    if role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        aud_clauses.append('(divisionId = ? OR divisionId IS NULL)')
+        aud_params.append(prof['divisionId'])
+    elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        aud_clauses.append('(sectionId = ? OR sectionId IS NULL)')
+        aud_params.append(prof['sectionId'])
+    elif role == 'ELEC_LINEMAN':
+        aud_clauses.append('LOWER(TRIM(actorEmail)) = ?')
+        aud_params.append(str(prof.get('effectiveLinemanEmail') or prof.get('userEmail') or '').strip().lower())
+    if req_ward.isdigit():
+        aud_clauses.append('wardNumber = ?')
+        aud_params.append(int(req_ward))
+    aud_where = ('WHERE ' + ' AND '.join(aud_clauses)) if aud_clauses else ''
+    cur.execute(f'SELECT * FROM electricity_audit_logs {aud_where} ORDER BY createdAt DESC LIMIT 100', aud_params)
+    audit_logs = [dict(r) for r in cur.fetchall()]
+
+    # Merge any electricity-department operational_audit_logs (citizen electrical issues)
+    if role != 'ELEC_LINEMAN':
+        try:
+            cur.execute('''
+                SELECT oal.id, 'CITIZEN_ISSUE' as entityType, oal.issueId as entityId,
+                       NULL as divisionId, NULL as sectionId, i.wardNumber as wardNumber,
+                       oal.officer as actorEmail, 'FIELD_OPERATIONS' as actorRole,
+                       oal.actionType, COALESCE(NULLIF(oal.supervisorNotes, ''), oal.actionType || ' • ' || i.title) as details,
+                       oal.timestamp as createdAt
+                FROM operational_audit_logs oal
+                JOIN issues i ON oal.issueId = i.id
+                WHERE i.department = 'electricity'
+                ORDER BY oal.timestamp DESC LIMIT 30
+            ''')
+            audit_logs.extend(dict(r) for r in cur.fetchall())
+        except Exception:
+            pass
+    audit_logs.sort(key=lambda x: int(x.get('createdAt') or 0), reverse=True)
+
+    verified_cnt = sum(1 for t in tasks if t['status'] == 'VERIFIED')
+    total_tasks_cnt = len(tasks)
+    on_time_cnt = sum(1 for t in tasks if not t.get('slaDeadlineAt') or (t.get('verifiedAt') or t.get('completedAt') or now_t) <= t['slaDeadlineAt'])
+    sla_pct = round((on_time_cnt / total_tasks_cnt) * 100, 1) if total_tasks_cnt else 100.0
+    audit_summary = {
+        'totalAuditEvents': len(audit_logs),
+        'verifiedRepairs': verified_cnt,
+        'outagesLogged': len(outages),
+        'citizenIntimationsSent': len(outage_notifications),
+        'taskSlaCompliancePct': sla_pct,
+        'delayedTasks': total_tasks_cnt - on_time_cnt,
+    }
+
     kpis = {
         'totalPoles': len(poles),
         'healthyPoles': sum(1 for p in poles if p['conditionStatus'] == 'Healthy'),
@@ -867,6 +1018,8 @@ def get_electricity_dashboard_data(conn, auth_user, query=None):
         'awaitingVerification': sum(1 for t in tasks if t['status'] == 'WORK_COMPLETED'),
         'transformersCount': len(transformers),
         'householdsCoveredDemo': hh_total_demo,
+        'auditEventsCount': len(audit_logs),
+        'citizenIntimationsCount': len(outage_notifications),
     }
 
     return {
@@ -883,6 +1036,8 @@ def get_electricity_dashboard_data(conn, auth_user, query=None):
         'tasks': tasks,
         'outages': outages,
         'outageNotifications': outage_notifications,
+        'auditLogs': audit_logs,
+        'auditSummary': audit_summary,
         'linemen': linemen,
         'linemanWorkload': workload,
         'preventiveCandidates': preventive_candidates,
@@ -1305,13 +1460,31 @@ def publish_household_outage_notification(conn, auth_user, body, citizen_notif_i
 
     outage_id = (body.get('outageId') or '').strip()
     latest_update = str(body.get('latestUpdate') or '').strip()
+    latest_update_te = str(body.get('messageTe') or '').strip()
     channels = body.get('channels') or ['IN_APP', 'SMS_DEMO', 'EMAIL', 'WHATSAPP_DEMO']
     if not isinstance(channels, list) or not channels:
         channels = ['IN_APP']
-    if not outage_id or not latest_update:
-        return 400, {'success': False, 'error': 'Outage reference and latest update message are required.'}, []
+    if not latest_update:
+        return 400, {'success': False, 'error': 'Latest update message is required to intimate citizens.'}, []
 
     cur = conn.cursor()
+    if not outage_id or outage_id == '__QUICK_BROADCAST__':
+        # Fast direct Citizen Power Outage Intimation: create matching outage record seamlessly
+        c_code, c_res = create_or_update_outage(conn, auth_user, {
+            'wardNumber': body.get('wardNumber') or 12,
+            'sectionId': body.get('sectionId') or prof.get('sectionId') or 'SEC-KKD-MKT',
+            'category': body.get('category') or 'Emergency power failure',
+            'isPlanned': bool(body.get('isPlanned')),
+            'affectedArea': body.get('affectedArea') or f"Ward {body.get('wardNumber') or 12} Distribution Zone",
+            'relatedPoleCodes': body.get('relatedPoleCodes') or '',
+            'reason': latest_update,
+            'estimatedHours': float(body.get('estimatedHours') or 2.0),
+            'startTime': body.get('startTime') or now_ms(),
+        })
+        if c_code != 200:
+            return c_code, c_res, []
+        outage_id = c_res['outageId']
+
     cur.execute('SELECT * FROM electricity_outages WHERE id = ? OR outageRef = ?', (outage_id, outage_id))
     orow = cur.fetchone()
     if not orow:
@@ -1356,6 +1529,7 @@ def publish_household_outage_notification(conn, auth_user, body, citizen_notif_i
     if callable(citizen_notif_inserter) and 'IN_APP' in channels:
         est_str = fmt_ist(o['estimatedRestoration'])
         start_str = fmt_ist(o['startTime'])
+        msg_te_body = latest_update_te or latest_update
         citem = citizen_notif_inserter(
             cur,
             recipient_user_id=None,
@@ -1369,7 +1543,7 @@ def publish_household_outage_notification(conn, auth_user, body, citizen_notif_i
             title_en=f"Power Update — Ward {o['wardNumber']} ({'Planned' if o['isPlanned'] else 'Emergency'})",
             title_te=f"విద్యుత్ సరఫరా సమాచారం — వార్డు {o['wardNumber']} ({'ముందస్తు నిర్వహణ' if o['isPlanned'] else 'అత్యవసర అంతరాయం'})",
             message_en=f"{o['affectedArea']}: {latest_update} Start: {start_str} • Est. Restoration: {est_str}. Ref: {o['outageRef']}",
-            message_te=f"{o['affectedArea']}: {latest_update} ప్రారంభం: {start_str} • పునరుద్ధరణ అంచనా: {est_str}. రిఫరెన్స్: {o['outageRef']}",
+            message_te=f"{o['affectedArea']}: {msg_te_body} ప్రారంభం: {start_str} • పునరుద్ధరణ అంచనా: {est_str}. రిఫరెన్స్: {o['outageRef']}",
             action_type='VIEW_OUTAGE_UPDATE',
             action_label_en='View Ward Outage Status',
             action_label_te='వార్డు విద్యుత్ స్థితి చూడండి',
@@ -1382,6 +1556,7 @@ def publish_household_outage_notification(conn, auth_user, body, citizen_notif_i
                 'startTime': o['startTime'],
                 'expectedRestoration': o['estimatedRestoration'],
                 'latestUpdate': latest_update,
+                'latestUpdateTe': msg_te_body,
                 'isSimulatedSmsWhatsappDemo': True,
                 'deliverySummary': del_summary
             },
@@ -1392,9 +1567,32 @@ def publish_household_outage_notification(conn, auth_user, body, citizen_notif_i
         if citem:
             emitted_cit_notifs.append(citem)
 
-    _log_elec_audit(cur, 'OUTAGE_NOTIFICATION', nid, prof, auth_user.get('email'), 'HOUSEHOLD_NOTIF_PUBLISHED', f"Published to ~{hh_cnt} demo households in Ward {o['wardNumber']}", o['divisionId'], o['sectionId'], o['wardNumber'])
+    _log_elec_audit(cur, 'OUTAGE_NOTIFICATION', nid, prof, auth_user.get('email'), 'HOUSEHOLD_NOTIF_PUBLISHED', f"Intimated ~{hh_cnt} demo households in Ward {o['wardNumber']} ({o['affectedArea']})", o['divisionId'], o['sectionId'], o['wardNumber'])
     conn.commit()
-    return 200, {'success': True, 'notificationId': nid, 'deliverySummary': del_summary, 'isSimulatedDemo': True}, emitted_cit_notifs
+    return 200, {'success': True, 'notificationId': nid, 'outageRef': o['outageRef'], 'deliverySummary': del_summary, 'isSimulatedDemo': True}, emitted_cit_notifs
+
+
+def export_electricity_audit_csv(conn, auth_user):
+    """Exports role-scoped Electricity Department Audit Trail as CSV."""
+    payload, err = get_electricity_dashboard_data(conn, auth_user, {})
+    if payload == 'FORBIDDEN':
+        return 'FORBIDDEN', err
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['Audit Event ID', 'Timestamp (IST)', 'Entity Type', 'Entity ID', 'Ward', 'Action Type', 'Actor', 'Role', 'Details'])
+    for row in payload.get('auditLogs', []):
+        writer.writerow([
+            row.get('id', ''),
+            fmt_ist(row.get('createdAt')),
+            row.get('entityType', ''),
+            row.get('entityId', ''),
+            row.get('wardNumber') or '',
+            row.get('actionType', ''),
+            row.get('actorEmail', ''),
+            row.get('actorRole', ''),
+            row.get('details', ''),
+        ])
+    return buf.getvalue(), None
 
 
 def get_public_outage_summary(conn, ward_number=None):

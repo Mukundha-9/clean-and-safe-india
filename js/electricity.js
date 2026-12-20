@@ -273,7 +273,9 @@
       { lbl: te ? 'షెడ్యూల్ నిర్వహణ' : 'Scheduled Maint.', val: k.scheduledOutages || 0, tone: '' },
       { lbl: te ? 'తెరిచి ఉన్న లైన్‌మన్ పనులు' : 'Open Lineman Jobs', val: k.openTasks || 0, tone: '' },
       { lbl: te ? 'ధృవీకరణ పెండింగ్' : 'Awaiting Verification', val: k.awaitingVerification || 0, tone: (k.awaitingVerification || 0) > 0 ? 'warn' : '' },
-      { lbl: te ? 'అనుసంధాన గృహాలు (DEMO)' : 'Households Covered (DEMO)', val: k.householdsCoveredDemo || 0, tone: '' }
+      { lbl: te ? 'అనుసంధాన గృహాలు (DEMO)' : 'Households Covered (DEMO)', val: k.householdsCoveredDemo || 0, tone: '' },
+      { lbl: te ? 'పౌర హెచ్చరికలు' : 'Citizen Outage Alerts', val: k.citizenIntimationsCount || 0, tone: '' },
+      { lbl: te ? 'ఆడిట్ రికార్డులు' : 'Audit Events Logged', val: k.auditEventsCount || 0, tone: '' }
     ];
     el.innerHTML = cards.map(function (c) {
       var cls = c.tone === 'danger' ? 'is-danger' : c.tone === 'warn' ? 'is-warn' : c.tone === 'ok' ? 'is-ok' : '';
@@ -542,6 +544,77 @@
       '</div>';
   }
 
+  function renderAuditTab(data) {
+    var te = isTe();
+    var kpiEl = document.getElementById('elecAuditKpiRow');
+    var sum = data.auditSummary || {};
+    if (kpiEl) {
+      var tiles = [
+        { lbl: te ? 'మొత్తం ఆడిట్ అంశాలు' : 'Total Audited Events', val: sum.totalAuditEvents || 0, tone: '' },
+        { lbl: te ? 'SLA ప్రమాణాల రేటు' : 'Task SLA Compliance', val: (sum.taskSlaCompliancePct != null ? sum.taskSlaCompliancePct : 100) + '%', tone: 'ok' },
+        { lbl: te ? 'ధృవీకరించబడిన మరమ్మతులు' : 'Verified Repairs', val: sum.verifiedRepairs || 0, tone: 'ok' },
+        { lbl: te ? 'పౌరులకు పంపిన హెచ్చరికలు' : 'Citizen Intimations Sent', val: sum.citizenIntimationsSent || 0, tone: '' }
+      ];
+      kpiEl.innerHTML = tiles.map(function (c) {
+        return '<div class="rep-kpi-card ' + (c.tone === 'ok' ? 'is-ok' : '') + '">' +
+          '<div class="rep-kpi-val">' + escHtml(c.val) + '</div>' +
+          '<div class="rep-kpi-lbl">' + escHtml(c.lbl) + '</div></div>';
+      }).join('');
+    }
+    var tbody = document.getElementById('elecAuditTableBody');
+    if (!tbody) return;
+    var q = (document.getElementById('elecAuditSearchInput') && document.getElementById('elecAuditSearchInput').value || '').trim().toLowerCase();
+    var af = (document.getElementById('elecAuditActionFilter') && document.getElementById('elecAuditActionFilter').value || '').trim().toUpperCase();
+    var rows = (data.auditLogs || []).filter(function (r) {
+      if (af && String(r.actionType || '').toUpperCase().indexOf(af) < 0 && String(r.entityType || '').toUpperCase().indexOf(af) < 0) return false;
+      if (!q) return true;
+      return String(r.actorEmail || '').toLowerCase().indexOf(q) >= 0 ||
+        String(r.entityId || '').toLowerCase().indexOf(q) >= 0 ||
+        String(r.details || '').toLowerCase().indexOf(q) >= 0 ||
+        String(r.wardNumber || '').indexOf(q) >= 0;
+    });
+    tbody.innerHTML = rows.length ? rows.map(function (r) {
+      return '<tr>' +
+        '<td><strong style="font-family:var(--font-mono); font-size:0.76rem;">' + escHtml(r.id) + '</strong><div style="font-size:0.72rem; color:var(--text-secondary);">' + fmtDate(r.createdAt) + '</div></td>' +
+        '<td><strong>' + escHtml(r.entityType) + '</strong><div style="font-size:0.72rem; color:var(--text-secondary);">' + escHtml(r.entityId) + (r.wardNumber ? (' • ' + escHtml(t('common.ward', 'Ward')) + ' ' + escHtml(r.wardNumber)) : '') + '</div></td>' +
+        '<td><span class="badge badge-assigned">' + escHtml(r.actionType) + '</span></td>' +
+        '<td style="font-size:0.76rem;"><div>' + escHtml(r.actorEmail || '—') + '</div><div style="color:var(--text-secondary);">' + escHtml(r.actorRole || '') + '</div></td>' +
+        '<td style="font-size:0.78rem;">' + escHtml(r.details || '') + '</td>' +
+        '</tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center; padding:1.2rem;">' + escHtml(te ? 'ఆడిట్ రికార్డులు కనుగొనబడలేదు.' : 'No electricity audit events match filter.') + '</td></tr>';
+  }
+
+  window.filterElectricityAudit = function () {
+    if (cachedElecData) renderAuditTab(cachedElecData);
+  };
+
+  window.exportElectricityAuditCsv = async function () {
+    var token = getAuthToken();
+    if (!token) return;
+    try {
+      var resp = await fetch('/api/electricity/audit-export', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!resp.ok) {
+        notify('Audit export failed', 'error', '⚠️');
+        return;
+      }
+      var csv = await resp.text();
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'kakinada_electricity_audit_log.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      notify('Exported Electricity Audit CSV', 'success', '📋');
+    } catch (e) {
+      notify('Export failed', 'error', '⚠️');
+    }
+  };
+
   window.switchElectricityRole = async function (requestedRole) {
     var token = getAuthToken();
     if (!token || !requestedRole) return;
@@ -640,6 +713,7 @@
       renderTransformers(data);
       renderOutagesAndNotifications(data);
       renderAnalytics(data);
+      renderAuditTab(data);
     } catch (e) {
       console.warn('Electricity dashboard error:', e);
     }
@@ -827,13 +901,67 @@
     window.refreshElectricityDashboard();
   };
 
-  window.openElecPublishNotifModal = function (outageId, infoText) {
+  function populatePubOutagePicker(selectedOutageId) {
+    var sel = document.getElementById('elecPubOutageSelect');
+    if (!sel) return;
+    var outages = (cachedElecData && cachedElecData.outages) ? cachedElecData.outages : [];
+    sel.innerHTML = '<option value="__QUICK_BROADCAST__">📢 Quick Broadcast: New Citizen Power Outage Notice</option>' +
+      outages.filter(function (o) { return o.status !== 'RESOLVED'; }).map(function (o) {
+        return '<option value="' + escHtml(o.id) + '">' + escHtml(o.outageRef + ' — Ward ' + o.wardNumber + ' (' + o.affectedArea + ') [' + o.status + ']') + '</option>';
+      }).join('');
+    if (selectedOutageId) sel.value = selectedOutageId;
+    window.handleElecPubOutageSelectChange();
+  }
+
+  window.handleElecPubOutageSelectChange = function () {
+    var sel = document.getElementById('elecPubOutageSelect');
     var oid = document.getElementById('elecPubOutageId');
     var info = document.getElementById('elecPubOutageInfo');
+    var adhoc = document.getElementById('elecPubAdHocFields');
+    var val = sel ? sel.value : '__QUICK_BROADCAST__';
+    if (oid) oid.value = val;
+    if (val === '__QUICK_BROADCAST__') {
+      if (adhoc) adhoc.style.display = 'block';
+      if (info) info.textContent = isTe() ? 'వార్డు పౌరులకు తక్షణ విద్యుత్ అంతరాయ సమాచారం పంపండి' : 'Creates outage advisory & intimates Ward Citizens immediately';
+    } else {
+      if (adhoc) adhoc.style.display = 'none';
+      if (info && sel) info.textContent = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : val;
+    }
+  };
+
+  window.applyElecPubTemplate = function (tplKey) {
+    var msgEn = document.getElementById('elecPubMessage');
+    var msgTe = document.getElementById('elecPubMessageTe');
+    if (!msgEn) return;
+    if (tplKey === 'emergency') {
+      msgEn.value = 'Emergency feeder isolation active for repair. Electricity Lineman crew dispatched on site; restoration expected within 2 hours.';
+      if (msgTe) msgTe.value = 'అత్యవసర మరమ్మతుల కారణంగా ఫీడర్ నిలిపివేయబడింది. లైన్‌మన్ బృందం క్షేత్రంలో ఉంది; 2 గంటల్లో విద్యుత్ పునరుద్ధరించబడుతుంది.';
+    } else if (tplKey === 'planned') {
+      msgEn.value = 'Planned preventive maintenance shutdown scheduled. Please complete pumping & device charging ahead of window.';
+      if (msgTe) msgTe.value = 'ముందస్తు నిర్వహణ కారణంగా విద్యుత్ అంతరాయం ఉంటుంది. దయచేసి ముందే అవసరమైన ఏర్పాట్లు చేసుకోండి.';
+    } else if (tplKey === 'restored') {
+      msgEn.value = 'Power supply has been safely restored to all affected transformers and households in the ward.';
+      if (msgTe) msgTe.value = 'వార్డులోని అన్ని ట్రాన్స్‌ఫార్మర్లు మరియు గృహాలకు విద్యుత్ సరఫరా సురక్షితంగా పునరుద్ధరించబడింది.';
+    }
+  };
+
+  window.openElecQuickIntimationModal = function () {
+    populatePubOutagePicker('__QUICK_BROADCAST__');
     var msg = document.getElementById('elecPubMessage');
-    if (oid) oid.value = outageId;
-    if (info) info.textContent = infoText || outageId;
+    var msgTe = document.getElementById('elecPubMessageTe');
     if (msg) msg.value = '';
+    if (msgTe) msgTe.value = '';
+    if (typeof window.openModal === 'function') window.openModal('elecPublishNotifModal');
+  };
+
+  window.openElecPublishNotifModal = function (outageId, infoText) {
+    populatePubOutagePicker(outageId || '__QUICK_BROADCAST__');
+    var info = document.getElementById('elecPubOutageInfo');
+    var msg = document.getElementById('elecPubMessage');
+    var msgTe = document.getElementById('elecPubMessageTe');
+    if (info && infoText) info.textContent = infoText;
+    if (msg) msg.value = '';
+    if (msgTe) msgTe.value = '';
     if (typeof window.openModal === 'function') window.openModal('elecPublishNotifModal');
   };
 
@@ -841,21 +969,38 @@
     if (e) e.preventDefault();
     var token = getAuthToken();
     if (!token) return;
-    var outageId = document.getElementById('elecPubOutageId') && document.getElementById('elecPubOutageId').value;
+    var sel = document.getElementById('elecPubOutageSelect');
+    var outageId = (sel && sel.value) || (document.getElementById('elecPubOutageId') && document.getElementById('elecPubOutageId').value) || '__QUICK_BROADCAST__';
     var latestUpdate = document.getElementById('elecPubMessage') && document.getElementById('elecPubMessage').value;
+    var messageTe = document.getElementById('elecPubMessageTe') && document.getElementById('elecPubMessageTe').value;
     var channels = [];
-    document.querySelectorAll('.elec-pub-ch:checked').forEach(function (cb) { channels.push(cb.value); });
+    document.querySelectorAll('.elec-chan-chk:checked').forEach(function (cb) { channels.push(cb.value); });
+    if (!channels.length) channels = ['IN_APP'];
+    var cat = document.getElementById('elecPubCategory') && document.getElementById('elecPubCategory').value;
+    var bodyPayload = {
+      outageId: outageId,
+      latestUpdate: latestUpdate,
+      messageTe: messageTe,
+      channels: channels
+    };
+    if (outageId === '__QUICK_BROADCAST__') {
+      bodyPayload.wardNumber = Number(document.getElementById('elecPubWard') && document.getElementById('elecPubWard').value || 12);
+      bodyPayload.category = cat || 'Emergency power failure';
+      bodyPayload.isPlanned = cat === 'Planned maintenance';
+      bodyPayload.affectedArea = (document.getElementById('elecPubArea') && document.getElementById('elecPubArea').value || '').trim() || ('Ward ' + bodyPayload.wardNumber + ' Distribution Feeder Area');
+      bodyPayload.estimatedHours = Number(document.getElementById('elecPubHours') && document.getElementById('elecPubHours').value || 2);
+    }
     var resp = await fetch('/api/electricity/notifications/publish', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ outageId: outageId, latestUpdate: latestUpdate, channels: channels })
+      body: JSON.stringify(bodyPayload)
     });
     var data = await resp.json();
     if (!resp.ok || !data.success) {
       notify(data.error || 'Failed to publish household notification', 'error', '⚠️');
       return;
     }
-    notify('Household outage advisory published (In-App Live + SMS/WhatsApp DEMO Preview)', 'success', '📣');
+    notify('Citizen outage intimation sent (In-App Live + SMS/WhatsApp DEMO Preview)', 'success', '📣');
     if (typeof window.closeModal === 'function') window.closeModal('elecPublishNotifModal');
     window.refreshElectricityDashboard();
   };
@@ -871,10 +1016,12 @@
       if (!data.success) return;
       var actCnt = (data.activeOutages || []).length;
       var planCnt = (data.plannedMaintenance || []).length;
+      var latestNotif = (data.notifications || [])[0];
       var te = isTe();
+      var extra = latestNotif ? (' • 📣 W' + latestNotif.wardNumber + ': ' + String(latestNotif.latestUpdate || '').slice(0, 72)) : '';
       sumEl.textContent = te
-        ? (actCnt + ' ప్రస్తుత విద్యుత్ అంతరాయాలు • ' + planCnt + ' షెడ్యూల్ నిర్వహణలు (కాకినాడ DEMO)')
-        : (actCnt + ' active outage(s) • ' + planCnt + ' scheduled maintenance notice(s) across Kakinada (DEMO)');
+        ? (actCnt + ' ప్రస్తుత విద్యుత్ అంతరాయాలు • ' + planCnt + ' షెడ్యూల్ నిర్వహణలు' + extra)
+        : (actCnt + ' active outage(s) • ' + planCnt + ' scheduled maintenance notice(s)' + extra);
     } catch (e) {}
   };
 
@@ -888,6 +1035,14 @@
       if (!body || !data.success) return;
       var te = isTe();
       var safety = te ? data.safetyNoticeTe : data.safetyNoticeEn;
+      var notifHtml = (data.notifications || []).map(function (n) {
+        return '<div class="rep-item-card" style="border-left:4px solid #b45309;">' +
+          '<strong>📣 ' + escHtml(t('common.ward', 'Ward')) + ' ' + escHtml(n.wardNumber) + ' (' + escHtml(n.affectedArea) + ') • ' + escHtml(n.outageRef) + '</strong>' +
+          '<div style="font-size:0.82rem; margin:0.25rem 0; font-weight:600;">' + escHtml(n.latestUpdate) + '</div>' +
+          '<div style="font-size:0.74rem; color:var(--text-secondary);">' + escHtml(n.outageType) + ' • ' + escHtml(te ? 'పునరుద్ధరణ అంచనా' : 'Est. Restoration') + ': ' + fmtDate(n.expectedRestoration) + '</div>' +
+          '</div>';
+      }).join('') || '<div class="rep-empty-box">' + escHtml(te ? 'పౌర హెచ్చరికలు లేవు.' : 'No recent outage advisories.') + '</div>';
+
       var activeHtml = (data.activeOutages || []).map(function (o) {
         return '<div class="rep-item-card" style="border-left:4px solid #dc2626;">' +
           '<strong>⚡ ' + escHtml(o.outageRef) + ' — ' + escHtml(t('common.ward', 'Ward')) + ' ' + escHtml(o.wardNumber) + ' (' + escHtml(o.affectedArea) + ')</strong>' +
@@ -906,6 +1061,8 @@
 
       body.innerHTML =
         '<div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:0.75rem; border-radius:8px; font-size:0.8rem; font-weight:700; margin-bottom:0.9rem;">⚠️ ' + escHtml(safety) + '</div>' +
+        '<h4 style="margin:0 0 0.5rem;">' + escHtml(te ? 'తాజా పౌర విద్యుత్ హెచ్చరికలు' : 'Latest Citizen Power Intimations') + '</h4>' +
+        '<div class="rep-card-list" style="margin-bottom:0.9rem;">' + notifHtml + '</div>' +
         '<h4 style="margin:0 0 0.5rem;">' + escHtml(te ? 'ప్రస్తుత విద్యుత్ అంతరాయాలు' : 'Active Power Outages') + '</h4>' +
         '<div class="rep-card-list">' + activeHtml + '</div>' +
         '<h4 style="margin:1rem 0 0.5rem;">' + escHtml(te ? 'షెడ్యూల్ చేసిన నిర్వహణ' : 'Scheduled Maintenance') + '</h4>' +
