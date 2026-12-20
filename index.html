@@ -61,6 +61,8 @@
     }
     #citizenMasterView.active,
     #municipalMasterView.active,
+    #auditMasterView.active,
+    #gridMasterView.active,
     #foodSafetyMasterView.active,
     #workerMasterView.active {
       display: block !important;
@@ -208,18 +210,26 @@
             <p data-i18n="auth.portalSub">Kakinada Municipal Portal • Secure Sign-In</p>
           </div>
         </div>
-      <!-- Department Selector Tabs -->
-      <div class="auth-dept-tabs">
+      <!-- Department Selector Tabs (Separated Citizen, Municipal, Audit, Grid, Food Safety) -->
+      <div class="auth-dept-tabs auth-dept-tabs-5">
         <button class="auth-tab-btn active" data-dept="citizen" onclick="window.switchAuthDeptTab('citizen')">
-          <span style="font-size: 1.25rem;">📱</span>
+          <span style="font-size: 1.15rem;">📱</span>
           <span data-i18n="auth.tabCitizen">Citizen Portal</span>
         </button>
         <button class="auth-tab-btn" data-dept="municipal" onclick="window.switchAuthDeptTab('municipal')">
-          <span style="font-size: 1.25rem;">🏛️</span>
+          <span style="font-size: 1.15rem;">🏛️</span>
           <span data-i18n="auth.tabMunicipal">Municipal Admin</span>
         </button>
+        <button class="auth-tab-btn" data-dept="audit" onclick="window.switchAuthDeptTab('audit')">
+          <span style="font-size: 1.15rem;">📋</span>
+          <span data-i18n="auth.tabAudit">Audit Portal</span>
+        </button>
+        <button class="auth-tab-btn" data-dept="grid" onclick="window.switchAuthDeptTab('grid')">
+          <span style="font-size: 1.15rem;">⚡</span>
+          <span data-i18n="auth.tabGrid">Grid Portal</span>
+        </button>
         <button class="auth-tab-btn" data-dept="food" onclick="window.switchAuthDeptTab('food')">
-          <span style="font-size: 1.25rem;">🍲</span>
+          <span style="font-size: 1.15rem;">🍲</span>
           <span data-i18n="auth.tabFood">Food Safety</span>
         </button>
       </div>
@@ -498,8 +508,20 @@
     </header>
 
     <main class="app-container">
-      <!-- Subview 1: Streamlined Citizen Command Hub (3-4 Reports Focus) -->
+      <!-- Subview 1: Streamlined Citizen Command Hub -->
       <div id="citizenTab_feed" class="citizen-subview">
+        <div class="gov-pgrs-guide-strip" aria-label="Citizen Grievance Workflow Steps">
+          <div class="gov-guide-title" data-i18n="citizen.guideTitle">How to Resolve a Civic Issue</div>
+          <div class="gov-guide-steps">
+            <span class="gov-guide-pill" data-i18n="citizen.guideStep1">1. Register Complaint</span>
+            <span class="gov-guide-arrow">→</span>
+            <span class="gov-guide-pill" data-i18n="citizen.guideStep2">2. Add Location &amp; Photo</span>
+            <span class="gov-guide-arrow">→</span>
+            <span class="gov-guide-pill" data-i18n="citizen.guideStep3">3. Track 48h SLA</span>
+            <span class="gov-guide-arrow">→</span>
+            <span class="gov-guide-pill" data-i18n="citizen.guideStep4">4. Verify Proof / Rate or Reopen</span>
+          </div>
+        </div>
         <!-- Clean Segmented View Controller -->
         <div class="feed-control-bar">
           <div class="feed-segments">
@@ -801,25 +823,22 @@
         </div>
       </div>
 
-      <!-- Sub-tabs (Municipal Shallow Nav: Overview, Issues, Hotspots, Map, Audit & Grid) -->
+      <!-- Sub-tabs (Municipal Shallow Nav: Overview, Issues, Priority Zones, Map, 66 Wards) -->
       <ul id="munDeptNavPills" class="dashboard-nav-pills">
         <li class="dash-nav-pill municipal-nav-btn active" data-tab="overview" onclick="window.switchMunicipalSubTab('overview')">
-          <span>📊</span> Overview
+          <span>📊</span> <span data-i18n="municipal.navOverview">Overview</span>
         </li>
         <li class="dash-nav-pill municipal-nav-btn" data-tab="incidents" onclick="window.switchMunicipalSubTab('incidents')">
-          <span>🛡️</span> Issues Queue
+          <span>🛡️</span> <span data-i18n="municipal.navIssues">Issues Queue</span>
         </li>
         <li class="dash-nav-pill municipal-nav-btn" data-tab="hotspots" onclick="window.switchMunicipalSubTab('hotspots')">
-          <span>📍</span> High Priority Zones
+          <span>📍</span> <span data-i18n="municipal.navHotspots">High Priority Zones</span>
         </li>
         <li class="dash-nav-pill municipal-nav-btn" data-tab="heatmap" onclick="window.switchMunicipalSubTab('heatmap')">
-          <span>🗺️</span> GIS Map
-        </li>
-        <li class="dash-nav-pill municipal-nav-btn" data-tab="electricity" onclick="window.switchMunicipalSubTab('electricity')">
-          <span>⚡</span> Audit & Grid
+          <span>🗺️</span> <span data-i18n="municipal.navMap">GIS Map</span>
         </li>
         <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View Kakinada 66-Ward Corporators & Mayor Directory">
-          <span>🏛️</span> KMC 66 Wards
+          <span>🏛️</span> <span data-i18n="common.kmc66Wards">KMC 66 Wards</span>
         </li>
       </ul>
 
@@ -1143,41 +1162,7 @@
               </div>
             </div>
 
-            <!-- 2. SCADA POWER GRID & FEEDER TELEMETRY -->
-            <div class="cmd-overview-panel">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                <div style="display: flex; align-items: center; gap: 0.5rem;">
-                  <span style="font-size: 1.2rem;">⚡</span>
-                  <div>
-                    <h4 style="color: var(--text-bright); font-size: 0.95rem; margin: 0; font-weight: 800;">
-                      SCADA Power Grid Status
-                    </h4>
-                    <span style="font-size: 0.7rem; color: var(--text-muted);">33/11 KV Substation Feeder Monitor</span>
-                  </div>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline" onclick="window.switchMunicipalSubTab('electricity')" style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-color: var(--accent-warning); color: var(--accent-warning);">
-                  Audit Ledger &rarr;
-                </button>
-              </div>
-
-              <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 8px; padding: 0.75rem;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-                  <span style="font-weight: 800; font-size: 0.82rem; color: #fbbf24;">⚡ Feeder #4 - Substation Transformer</span>
-                  <span class="badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; font-size: 0.65rem;">
-                    ACTIVE OUTAGE
-                  </span>
-                </div>
-                <div style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 0.4rem;">
-                  Area: <strong>Ward 12 Gandhi Road</strong> • Affected: <strong>~450 Homes</strong>
-                </div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--text-muted); border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 0.35rem;">
-                  <span>ETA to Restore: <strong style="color: #34d399;">45 Mins</strong></span>
-                  <span>Lineman: <strong style="color: #38bdf8;">Suresh Kumar</strong></span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. PREVENTIVE CIVIC ACTIONS (Officer Approvals) -->
+            <!-- 2. PREVENTIVE CIVIC ACTIONS (Officer Approvals) -->
             <div class="cmd-overview-panel">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -1382,120 +1367,6 @@
         </div>
       </div>
 
-
-      <!-- Subview 2: Electricity Grid & Ultrasonic Smart Bins -->
-      <!-- Subview 5: Municipal Audit & SCADA Power Grid -->
-      <div id="munTab_electricity" class="municipal-subview" style="display: none;">
-        <!-- Top Banner: SCADA Telemetry Header -->
-        <div class="power-grid-banner">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-            <div>
-              <span class="power-status-pill power-status-online" id="scadaFeederStatusPill">⚠️ SIMULATED / DEMO TELEMETRY — NOT LIVE SCADA</span>
-              <h2 style="color: white; font-size: 1.35rem; margin-top: 0.5rem;" id="scadaSubstationTitle">Substation 33/11 KV Concept View (Simulated Demo Data)</h2>
-              <p style="color: #c7d2fe; font-size: 0.82rem;">Demonstration-only simulated feeder metrics alongside real database electrical grievance tickets.</p>
-            </div>
-            <div style="text-align: right;">
-              <div style="font-size: 1.35rem; font-weight: 900; font-family: var(--font-mono); color: #facc15;" id="scadaOutageCount">SIMULATED DEMO FEED</div>
-              <div style="font-size: 0.78rem; color: #c7d2fe;">No live utility DISCOM / SCADA feed connected</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1. SCADA Feeder Grid -->
-        <div style="margin: 1.5rem 0 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-          <h3 style="color: white; font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span>⚡</span> 33/11 KV Primary Distribution Feeders
-          </h3>
-          <span style="font-size: 0.75rem; color: #38bdf8; font-family: var(--font-mono); font-weight: 700;">KAKINADA ELECTRICITY SUB-GRID</span>
-        </div>
-        <div class="grid-4" id="munScadaFeederGrid" style="gap: 1rem; margin-bottom: 2rem;"></div>
-
-        <!-- 2. Active Power Outages & Restoration Status -->
-        <h3 style="color: white; margin-bottom: 0.75rem; font-size: 1.15rem;">🚨 Live Outage Redirection &amp; Squad Action</h3>
-        <div class="outage-board-grid" id="munPowerOutageGrid" style="margin-bottom: 2rem;"></div>
-
-        <!-- 3. AUTHORITATIVE OPERATIONAL GOVERNANCE AUDIT LEDGER (THE AUDIT COMPONENT) -->
-        <div class="audit-ledger-section" style="margin-bottom: 2rem; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; padding: 1.25rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
-            <div>
-              <h3 style="color: white; font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                <span>🏛️</span> Operational Governance &amp; Squad Audit Ledger
-              </h3>
-              <p style="color: #94a3b8; font-size: 0.78rem; margin: 3px 0 0 0;">
-                Immutable database-backed audit trail: officer assignments, worker dispatch &amp; arrival verifications.
-              </p>
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.6rem;">
-              <span class="badge badge-assigned" id="munAuditLogCountBadge" style="font-family: var(--font-mono); font-weight: 700;">0 AUDIT EVENTS</span>
-              <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshAuditLedger()" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; border-color: #38bdf8; color: #38bdf8;">
-                🔄 Refresh Ledger
-              </button>
-            </div>
-          </div>
-
-          <div class="cmd-table-container">
-            <table class="cmd-table">
-              <thead>
-                <tr>
-                  <th>Timestamp</th>
-                  <th>Audit Event ID</th>
-                  <th>Ticket / Subject</th>
-                  <th>Actor / Officer</th>
-                  <th>Action Type</th>
-                  <th>Operational Notes / Instructions</th>
-                </tr>
-              </thead>
-              <tbody id="munAuditLedgerTableBody">
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 2rem; color: #94a3b8;">Loading official operational audit records from server...</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- 4. Smart Ultrasonic Bins Section -->
-        <h3 style="color: white; margin: 1.5rem 0 1rem; font-size: 1.15rem;">🗑️ Ultrasonic IoT Smart Waste Bin Telemetry (Auto-Dispatch &gt;80%)</h3>
-        <div class="smart-bin-grid">
-          <div class="smart-bin-card critical-fill">
-            <div class="bin-fill-ring-wrapper">
-              <div>
-                <span class="badge badge-escalated">🚨 88% CRITICAL</span>
-                <h4 style="color: white; font-size: 1rem; margin-top: 0.3rem;">Ward 12 - Market Bin #101</h4>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">Sensor: HC-SR04 Ultrasonic Telemetry</div>
-              </div>
-              <div class="bin-fill-percent critical">88%</div>
-            </div>
-            <div style="background: rgba(244, 63, 94, 0.15); padding: 6px 10px; border-radius: 6px; font-size: 0.78rem; color: #fda4af;">
-              ⚡ <strong>Auto-Dispatch:</strong> Truck #AP-05-TX rerouted to prevent overflow.
-            </div>
-          </div>
-
-          <div class="smart-bin-card">
-            <div class="bin-fill-ring-wrapper">
-              <div>
-                <span class="badge badge-resolved">🟢 42% NORMAL</span>
-                <h4 style="color: white; font-size: 1rem; margin-top: 0.3rem;">Ward 11 - Lake View Bin #102</h4>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">Sensor: HC-SR04 Ultrasonic Telemetry</div>
-              </div>
-              <div class="bin-fill-percent" style="color: #10b981;">42%</div>
-            </div>
-            <div style="font-size: 0.78rem; color: #94a3b8;">Normal fill rate. Next scheduled pickup: 06:00 AM.</div>
-          </div>
-
-          <div class="smart-bin-card">
-            <div class="bin-fill-ring-wrapper">
-              <div>
-                <span class="badge badge-pending">🟡 65% MODERATE</span>
-                <h4 style="color: white; font-size: 1rem; margin-top: 0.3rem;">Ward 14 - College Gate Bin #103</h4>
-                <div style="font-size: 0.75rem; color: var(--text-muted);">Sensor: HC-SR04 Ultrasonic Telemetry</div>
-              </div>
-              <div class="bin-fill-percent" style="color: #f59e0b;">65%</div>
-            </div>
-            <div style="font-size: 0.78rem; color: #94a3b8;">Threshold alert triggers at 80%.</div>
-          </div>
-        </div>
-      </div>
 
       <!-- Subview 3: Heatmap & Live Fleet GPS Tracking -->
       <div id="munTab_heatmap" class="municipal-subview" style="display: none;">
@@ -1857,11 +1728,304 @@
         <span class="mobile-nav-icon">🗺️</span>
         <span class="mobile-nav-label">Map</span>
       </button>
-      <button class="mobile-nav-tab" data-tab="electricity" onclick="window.switchMunicipalSubTab('electricity')">
-        <span class="mobile-nav-icon">⚡</span>
-        <span class="mobile-nav-label">Audit</span>
+      <button class="mobile-nav-tab" onclick="window.openKmcDirectoryModal()">
+        <span class="mobile-nav-icon">🏛️</span>
+        <span class="mobile-nav-label" data-i18n="common.kmc66Wards">66 Wards</span>
       </button>
     </nav>
+  </div>
+
+
+  <!-- =========================================================================
+       SECTOR 2B: INDEPENDENT CIVIC AUDIT DIRECTORATE PORTAL (READ-ONLY)
+       ========================================================================= -->
+  <div id="auditMasterView" class="master-dashboard-view">
+    <header class="dashboard-topbar topbar-audit">
+      <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+        <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
+        <div style="min-width: 0;">
+          <div class="topbar-brand-title" data-i18n="audit.brandTitle">Civic Audit Directorate</div>
+          <div class="topbar-brand-subtitle" id="auditTopbarSub" data-i18n="audit.brandSub">Read-Only Compliance &amp; Accountability Portal</div>
+        </div>
+      </div>
+
+      <ul class="dashboard-nav-pills">
+        <li class="dash-nav-pill audit-nav-btn active" data-audit-tab="overview" onclick="window.switchAuditSubTab('overview')">
+          <span>📊</span> <span data-i18n="audit.navOverview">SLA Compliance</span>
+        </li>
+        <li class="dash-nav-pill audit-nav-btn" data-audit-tab="history" onclick="window.switchAuditSubTab('history')">
+          <span>📜</span> <span data-i18n="audit.navHistory">Audit Ledger</span>
+        </li>
+        <li class="dash-nav-pill audit-nav-btn" data-audit-tab="delayed" onclick="window.switchAuditSubTab('delayed')">
+          <span>⏱️</span> <span data-i18n="audit.navDelayed">Delayed (&gt;48h)</span>
+        </li>
+        <li class="dash-nav-pill audit-nav-btn" data-audit-tab="officers" onclick="window.switchAuditSubTab('officers')">
+          <span>🛡️</span> <span data-i18n="audit.navOfficers">Officer Accountability</span>
+        </li>
+      </ul>
+
+      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <span class="rep-role-static-pill" style="background: rgba(15, 118, 110, 0.12); border-color: rgba(15, 118, 110, 0.35); color: #0f766e;" data-i18n="audit.readOnlyBadge">READ-ONLY AUDIT ACCESS</span>
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
+        <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
+          <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
+          <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
+          <span class="theme-label">Dark</span>
+        </button>
+        <button type="button" class="btn-switch-portal" onclick="window.handleLogout()">
+          <span>🔒</span> <span data-i18n="common.logout">Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-container">
+      <div class="rep-hero-banner rep-banner-corporator" style="margin-bottom: 1.25rem;">
+        <div>
+          <div class="rep-eyebrow" data-i18n="audit.eyebrow">Kakinada Municipal Corporation • Independent Audit Oversight</div>
+          <h2 class="rep-banner-title" data-i18n="audit.heroTitle">Municipal Grievance &amp; SLA Compliance Audit</h2>
+          <p class="rep-banner-sub" data-i18n="audit.heroDesc">Read-only verification of complaint handling, response times, delayed grievances, evidence checks, and officer accountability. Audit accounts cannot modify complaints or override routing.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshDedicatedAuditDashboard()" data-i18n="common.refresh">Refresh</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="window.exportAuditCsv()" data-i18n="audit.exportCsvBtn">Export CSV Report</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.printAuditSummaryReport()" data-i18n="audit.printReportBtn">Print Bilingual Summary</button>
+        </div>
+      </div>
+
+      <div id="auditKpiGrid" class="rep-kpi-grid"></div>
+
+      <!-- Audit Tab 1: Overview & Department Response Monitoring -->
+      <div id="auditTab_overview" class="audit-subtab-pane">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="audit.deptComplianceTitle">Department Response &amp; 48h SLA Compliance</h3>
+              <p data-i18n="audit.deptComplianceDesc">Computed live from authoritative SQLite complaint and resolution records.</p>
+            </div>
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="common.department">Department</th>
+                  <th data-i18n="kpi.totalComplaints">Total Complaints</th>
+                  <th data-i18n="kpi.resolved">Resolved</th>
+                  <th data-i18n="kpi.pending">Pending</th>
+                  <th data-i18n="audit.delayedCountCol">Delayed (&gt;48h)</th>
+                  <th data-i18n="audit.avgResponseCol">Avg Resolution</th>
+                  <th data-i18n="audit.slaComplianceCol">SLA Compliance</th>
+                </tr>
+              </thead>
+              <tbody id="auditDeptComplianceBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rep-panel" style="margin-top: 1.25rem;">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="audit.evidenceEscTitle">48h Escalation &amp; Verification History</h3>
+              <p data-i18n="audit.evidenceEscDesc">Chronological escalation triggers and officer evidence verification decisions.</p>
+            </div>
+          </div>
+          <div id="auditEscEvidenceWrap" class="rep-card-list"></div>
+        </div>
+      </div>
+
+      <!-- Audit Tab 2: Operational Audit Action History Ledger -->
+      <div id="auditTab_history" class="audit-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="audit.ledgerTitle">Immutable Operational Audit Ledger</h3>
+              <p data-i18n="audit.ledgerDesc">Complete read-only log of complaint registrations, dispatches, verifications, rejections, and citizen reopen events.</p>
+            </div>
+            <input type="text" id="auditLedgerSearchInput" class="form-input" style="max-width: 280px;" data-i18n-placeholder="audit.searchPh" placeholder="Search ticket ID, officer, action..." oninput="window.filterAuditLedgerRows()">
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="audit.colTime">Timestamp</th>
+                  <th data-i18n="audit.colEventId">Event ID</th>
+                  <th data-i18n="audit.colTicket">Ticket &amp; Ward</th>
+                  <th data-i18n="audit.colActor">Officer / Actor</th>
+                  <th data-i18n="audit.colAction">Action Type</th>
+                  <th data-i18n="audit.colNotes">Audit Notes</th>
+                </tr>
+              </thead>
+              <tbody id="dedicatedAuditLedgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Tab 3: Delayed Complaints Analysis (>48h) -->
+      <div id="auditTab_delayed" class="audit-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="audit.delayedTitle">Delayed Complaints Analysis (&gt;48h SLA Exceeded)</h3>
+              <p data-i18n="audit.delayedDesc">Unresolved complaints past the mandatory 48-hour threshold with current responsible unit.</p>
+            </div>
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="corporator.colTicket">Ticket</th>
+                  <th data-i18n="corporator.colComplaint">Complaint &amp; Ward</th>
+                  <th data-i18n="common.department">Department</th>
+                  <th data-i18n="audit.assignedUnitCol">Assigned Unit</th>
+                  <th data-i18n="audit.elapsedCol">Hours Elapsed</th>
+                  <th data-i18n="common.status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="auditDelayedTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Tab 4: Officer Accountability Summary -->
+      <div id="auditTab_officers" class="audit-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="audit.officersTitle">Officer &amp; Authority Accountability Matrix</h3>
+              <p data-i18n="audit.officersDesc">Recorded operational actions per official actor across dispatch, verification, and rejections.</p>
+            </div>
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="audit.colActor">Officer / Actor</th>
+                  <th data-i18n="audit.colTotalActions">Total Actions</th>
+                  <th data-i18n="audit.colDispatches">Squad Dispatches</th>
+                  <th data-i18n="audit.colVerifications">Verifications</th>
+                  <th data-i18n="audit.colRejections">Rejections</th>
+                  <th data-i18n="audit.colLastActivity">Last Activity</th>
+                </tr>
+              </thead>
+              <tbody id="auditOfficersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+
+  <!-- =========================================================================
+       SECTOR 2C: ELECTRICAL GRID & SUBSTATION PORTAL (STRICTLY ELECTRICITY)
+       ========================================================================= -->
+  <div id="gridMasterView" class="master-dashboard-view">
+    <header class="dashboard-topbar topbar-grid">
+      <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
+        <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
+        <div style="min-width: 0;">
+          <div class="topbar-brand-title" data-i18n="grid.brandTitle">Electrical Grid Operations</div>
+          <div class="topbar-brand-subtitle" id="gridTopbarSub" data-i18n="grid.brandSub">33/11 KV Substation &amp; Streetlight Grievance Scope</div>
+        </div>
+      </div>
+
+      <ul class="dashboard-nav-pills">
+        <li class="dash-nav-pill grid-nav-btn active" data-grid-tab="feeders" onclick="window.switchGridSubTab('feeders')">
+          <span>⚡</span> <span data-i18n="grid.navFeeders">Substation &amp; Feeders</span>
+        </li>
+        <li class="dash-nav-pill grid-nav-btn" data-grid-tab="tickets" onclick="window.switchGridSubTab('tickets')">
+          <span>💡</span> <span data-i18n="grid.navTickets">Electrical Grievances</span>
+        </li>
+        <li class="dash-nav-pill grid-nav-btn" data-grid-tab="crews" onclick="window.switchGridSubTab('crews')">
+          <span>👷</span> <span data-i18n="grid.navCrews">Lineman Crews</span>
+        </li>
+      </ul>
+
+      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
+        <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
+          <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
+          <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
+          <span class="theme-label">Dark</span>
+        </button>
+        <button type="button" class="btn-switch-portal" onclick="window.handleLogout()">
+          <span>🔒</span> <span data-i18n="common.logout">Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-container">
+      <div class="power-grid-banner" style="margin-bottom: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <span class="power-status-pill" id="gridSimBadge" data-i18n="grid.simBadge">SIMULATED TELEMETRY ONLY — NO LIVE UTILITY SCADA CONNECTED</span>
+            <h2 style="margin: 0.45rem 0 0.25rem; font-size: 1.25rem;" data-i18n="grid.heroTitle">Kakinada Electrical Grid &amp; Streetlight Monitoring</h2>
+            <p style="margin: 0; font-size: 0.82rem;" data-i18n="grid.heroDesc">Electrical complaint counts come directly from SQLite; 33/11 KV feeder metrics below are labeled demonstration telemetry pending DISCOM integration.</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.renderGridDashboard()" data-i18n="common.refresh">Refresh</button>
+        </div>
+      </div>
+
+      <div id="gridKpiGrid" class="rep-kpi-grid"></div>
+
+      <div id="gridTab_feeders" class="grid-subtab-pane">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="grid.feederTitle">33/11 KV Primary Distribution Feeders (Simulated Demo)</h3>
+              <p data-i18n="grid.feederDesc">Representative feeder telemetry displayed separately from municipal workflows.</p>
+            </div>
+          </div>
+          <div class="grid-4" id="dedicatedGridFeederList" style="gap: 1rem;"></div>
+          <h4 style="margin: 1.25rem 0 0.65rem; font-size: 1rem; color: var(--text-bright);" data-i18n="grid.outageBoardTitle">Simulated Outage Restoration Status</h4>
+          <div class="outage-board-grid" id="dedicatedGridOutageList"></div>
+        </div>
+      </div>
+
+      <div id="gridTab_tickets" class="grid-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="grid.ticketsTitle">Electricity Department Grievances (Live SQLite)</h3>
+              <p data-i18n="grid.ticketsDesc">Scoped strictly to electrical &amp; streetlight complaints across Kakinada.</p>
+            </div>
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="corporator.colTicket">Ticket</th>
+                  <th data-i18n="corporator.colComplaint">Complaint &amp; Location</th>
+                  <th data-i18n="grid.colCrew">Assigned Lineman Squad</th>
+                  <th data-i18n="common.severity">Severity</th>
+                  <th data-i18n="common.status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="dedicatedGridTicketsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="gridTab_crews" class="grid-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="grid.crewsTitle">Registered Electrical Lineman Crews</h3>
+              <p data-i18n="grid.crewsDesc">Field units assigned to electrical &amp; streetlight operations.</p>
+            </div>
+          </div>
+          <div id="dedicatedGridCrewsList" class="rep-card-list"></div>
+        </div>
+      </div>
+    </main>
   </div>
 
 
@@ -3712,6 +3876,31 @@
     </div>
   </div>
 
+  <!-- Citizen Reopen Unresolved Complaint Modal -->
+  <div class="modal-overlay" id="citizenReopenModal">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="citizen.reopenModalTitle">Reopen Complaint for Re-inspection</h3>
+          <p style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="citizen.reopenModalSub">If resolution is incomplete or unsatisfactory, explain below to alert municipal officers.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('citizenReopenModal')">✕</button>
+      </div>
+      <form id="citizenReopenForm" onsubmit="window.handleSubmitCitizenReopen(event)">
+        <div class="modal-body" style="padding: 1.15rem 1.35rem;">
+          <input type="hidden" id="citizenReopenIssueId">
+          <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.5rem;" id="citizenReopenTicketLabel"></div>
+          <label class="form-label" data-i18n="citizen.reopenReasonLabel">Reason for Reopening *</label>
+          <textarea id="citizenReopenReasonInput" class="form-textarea" rows="3" required minlength="5" data-i18n-placeholder="citizen.reopenReasonPh" placeholder="Describe what remains unresolved on site..."></textarea>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('citizenReopenModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" id="citizenReopenSubmitBtn" class="btn btn-primary btn-sm" style="background: #b91c1c; border-color: #b91c1c;" data-i18n="citizen.reopenSubmitBtn">Confirm &amp; Reopen Complaint</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Cache Invalidation & Direct Refresh Script -->
@@ -3723,7 +3912,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v53.0.0') {
+            if (name !== 'clean-safe-india-v54.0.0') {
               caches.delete(name);
             }
           });
@@ -3733,9 +3922,9 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=53.0.0"></script>
-  <script src="js/bundle.js?v=53.0.0"></script>
-  <script src="js/representative.js?v=53.0.0"></script>
-  <script src="js/civic-chatbot.js?v=53.0.0"></script>
+  <script src="js/i18n.js?v=54.0.0"></script>
+  <script src="js/bundle.js?v=54.0.0"></script>
+  <script src="js/representative.js?v=54.0.0"></script>
+  <script src="js/civic-chatbot.js?v=54.0.0"></script>
 </body>
 </html>

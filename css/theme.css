@@ -3655,3 +3655,168 @@ html[data-lang="te"] .mun-rq-btn {
     max-width: none;
   }
 }
+
+/* ============================================================================
+   AP PGRS-INSPIRED GOVERNMENT PORTAL REDESIGN (RESTRAINED OFFICIAL PALETTE)
+   ============================================================================ */
+.auth-dept-tabs-5 {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 0.35rem !important;
+}
+
+.auth-dept-tabs-5 .auth-tab-btn {
+  padding: 0.55rem 0.35rem;
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
+@media (max-width: 640px) {
+  .auth-dept-tabs-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+.gov-pgrs-guide-strip {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #d5dee9);
+  border-left: 4px solid #0b3b75;
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.gov-guide-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0b3b75;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="dark"] .gov-guide-title {
+  color: #93c5fd;
+}
+
+.gov-guide-steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.gov-guide-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.24rem 0.62rem;
+  border-radius: 6px;
+  background: rgba(11, 59, 117, 0.08);
+  color: var(--text-bright, #0f172a);
+  border: 1px solid rgba(11, 59, 117, 0.16);
+}
+
+.gov-guide-arrow {
+  color: var(--text-muted, #64748b);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+/* Official Government Light Mode Surface Refinement (Zero Neon Glow / High Contrast) */
+[data-theme="light"] .gov-masthead-bar,
+[data-theme="light"] .dashboard-topbar {
+  background: #ffffff !important;
+  border-bottom: 3px solid #0b3b75 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="light"] .topbar-brand-title,
+[data-theme="light"] .gov-masthead-title,
+[data-theme="light"] .gov-hero-headline {
+  color: #0b3b75 !important;
+}
+
+[data-theme="light"] .auth-hero-wrapper {
+  background: linear-gradient(180deg, #f4f6fa 0%, #eef2f7 100%) !important;
+}
+
+[data-theme="light"] .auth-card,
+[data-theme="light"] .gov-highlight-card,
+[data-theme="light"] .gov-pipeline-card,
+[data-theme="light"] .rep-panel,
+[data-theme="light"] .cmd-overview-panel,
+[data-theme="light"] .mun-analytics-card,
+[data-theme="light"] .card {
+  background: #ffffff !important;
+  border: 1px solid #d5dee9 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05) !important;
+}
+
+[data-theme="light"] .dash-nav-pill.active {
+  background: #0b3b75 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+[data-theme="light"] .rep-hero-banner {
+  background: linear-gradient(135deg, #0b3b75 0%, #164e8a 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #0b3b75 !important;
+}
+
+[data-theme="light"] .rep-hero-banner .rep-banner-title,
+[data-theme="light"] .rep-hero-banner .rep-banner-sub,
+[data-theme="light"] .rep-hero-banner .rep-eyebrow {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .rep-hero-banner .rep-subtab-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+[data-theme="light"] .rep-hero-banner .rep-subtab-btn.active {
+  background: #ffffff;
+  color: #0b3b75;
+}
+
+[data-theme="light"] .auth-btn-submit,
+[data-theme="light"] .btn-primary {
+  background: #0b3b75 !important;
+  border-color: #0b3b75 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(11, 59, 117, 0.18) !important;
+}
+
+[data-theme="light"] #citizenAuthSubModeToggle,
+[data-theme="light"] #municipalAuthSubModeToggle {
+  background: #e9eff7 !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .scada-feeder-card {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .cmd-table thead th {
+  background: #eef3f9 !important;
+  color: #0b3b75 !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+
+.topbar-audit .topbar-brand-title {
+  color: #0f766e;
+}
+
+.topbar-grid .topbar-brand-title {
+  color: #1d4ed8;
+}

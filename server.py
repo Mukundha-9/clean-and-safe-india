@@ -55,7 +55,7 @@ from http.server import HTTPServer, ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(os.environ.get('PORT', 8000))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_FILE = os.path.join(BASE_DIR, 'civic_database.db')
+DB_FILE = os.environ.get('CIVIC_DB_PATH') or os.path.join(BASE_DIR, 'civic_database.db')
 predictive_engine.DB_PATH = DB_FILE
 MAX_REQUEST_BYTES = int(os.environ.get('MAX_REQUEST_BYTES', 6 * 1024 * 1024))
 ALLOWED_IMAGE_URL_RE = re.compile(r'^(https?://[A-Za-z0-9._:/?#@!$&\'()*+,;=%-]+|/?assets/[A-Za-z0-9._/-]+|data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$', re.IGNORECASE)
@@ -1145,10 +1145,18 @@ def init_database():
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
         VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
+    cursor.execute('''
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('auditor@kakinadamc.gov.in', 'user-kmc-audit', 'P. Srinivas Rao (Chief Municipal Auditor)', ?, 'audit', 'Independent Civic Audit Directorate (Read-Only)', 'KMC-AUDIT-01', 'AU', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
+    cursor.execute('''
+        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
+        VALUES ('grid@kakinadamc.gov.in', 'user-kmc-grid', 'Suresh Babu (Grid Operations Controller)', ?, 'grid', 'Electrical Grid & Streetlight Operations', 'KMC-GRID-01', 'GR', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
+    ''', (hash_password('KmcDemo@2026'),))
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
     cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
-    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker')")
+    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'audit', 'grid')")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE jurisdictionWard IS NOT NULL AND jurisdictionWard != '' AND permanentAddress IS NOT NULL AND permanentAddress != ''")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
@@ -1739,6 +1747,16 @@ class SSEBroadcastHub:
                 return False, None
             return True, p
 
+        if dept == 'audit':
+            # Audit receives read-only oversight updates only
+            return event_type in ('ISSUE_CREATED', 'ISSUE_UPDATED', 'ISSUE_ASSIGNED', 'ISSUE_RESOLVED', 'ISSUE_TRANSITIONED', 'RESOLUTION_VERIFIED', 'RESOLUTION_REJECTED'), p
+
+        if dept == 'grid':
+            # Grid operators receive strictly electrical department updates only
+            if str(p.get('department') or '').lower() != 'electricity':
+                return False, None
+            return True, p
+
         if str(p.get('department') or '').lower() == 'food_safety' and dept not in ('food', 'food_safety'):
             return False, None
 
@@ -2078,6 +2096,14 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 params.append(f"%Squad 4%")
                 params.append(f"%{w_id}%")
 
+            # 3b. Independent Audit Directorate: city-wide Kakinada read-only inspection
+            elif user_dept == 'audit':
+                where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada')")
+
+            # 3c. Electrical Grid Portal: strictly electricity department grievances only
+            elif user_dept == 'grid':
+                where_clauses.append("department = 'electricity'")
+
             # 4. Citizen or Unauthenticated Public View
             else:
                 q_state = query.get('state', [None])[0]
@@ -2365,7 +2391,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             u_dept = (auth_user.get('department') or '').lower()
             active_role = auth_user.get('activeRole') or ''
-            if u_dept not in ('municipal', 'food', 'food_safety'):
+            if u_dept not in ('municipal', 'food', 'food_safety', 'audit'):
                 conn.close()
                 self.send_json_response({'success': False, 'error': 'Forbidden: Only authorized administrative officials may view audit logs.'}, status=403)
                 return
@@ -2374,7 +2400,9 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             where_parts = []
             params = []
 
-            if u_dept in ('food', 'food_safety'):
+            if u_dept == 'audit':
+                where_parts.append("(i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada')")
+            elif u_dept in ('food', 'food_safety'):
                 where_parts.append("i.department = 'food_safety'")
                 if auth_user.get('jurisdictionState'):
                     where_parts.append("i.state = ?")
@@ -2493,6 +2521,259 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'totalFeeders': 4,
                 'feeders': feeders,
                 'activeElectricalTickets': elec_issues,
+                'timestamp': int(time.time() * 1000)
+            })
+            return
+
+        # Dedicated Audit Directorate Portal API (Read-Only Oversight)
+        if path == '/api/audit/dashboard':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required for Audit Portal.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'audit':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Independent Audit Directorate credentials required.'}, status=403)
+                return
+
+            cur = conn.cursor()
+            cur.execute('''
+                SELECT * FROM issues
+                WHERE (wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada'
+                ORDER BY timestamp DESC
+            ''')
+            issues_list = [dict(r) for r in cur.fetchall()]
+            now_ms = int(time.time() * 1000)
+
+            total_issues = len(issues_list)
+            resolved_cnt = sum(1 for i in issues_list if str(i.get('status') or '').lower() == 'resolved')
+            in_prog_cnt = sum(1 for i in issues_list if str(i.get('status') or '').lower() in ('in_progress', 'assigned', 'work_completed'))
+            pending_cnt = sum(1 for i in issues_list if str(i.get('status') or '').lower() == 'pending')
+            delayed_issues = []
+            dept_stats = {}
+            res_durations = []
+
+            for i in issues_list:
+                d_key = str(i.get('department') or 'general')
+                d_name = i.get('deptName') or d_key
+                st = str(i.get('status') or '').lower()
+                ts = int(i.get('timestamp') or now_ms)
+                ddl = int(i.get('slaDeadline') or (ts + 48 * 3600 * 1000))
+                res_ts = i.get('resolvedTimestamp')
+                is_delayed = (st != 'resolved' and (int(i.get('isSlaBreached') or 0) == 1 or now_ms > ddl))
+                if st == 'resolved' and res_ts:
+                    res_durations.append(max(0.1, (int(res_ts) - ts) / 3600000.0))
+
+                if d_key not in dept_stats:
+                    dept_stats[d_key] = {'department': d_key, 'deptName': d_name, 'total': 0, 'resolved': 0, 'pending': 0, 'delayed': 0, '_dur': []}
+                dept_stats[d_key]['total'] += 1
+                if st == 'resolved':
+                    dept_stats[d_key]['resolved'] += 1
+                    if res_ts:
+                        dept_stats[d_key]['_dur'].append(max(0.1, (int(res_ts) - ts) / 3600000.0))
+                else:
+                    dept_stats[d_key]['pending'] += 1
+                if is_delayed:
+                    dept_stats[d_key]['delayed'] += 1
+                    delayed_issues.append({
+                        'id': i.get('id'),
+                        'title': i.get('title'),
+                        'department': d_key,
+                        'deptName': d_name,
+                        'wardNumber': i.get('wardNumber'),
+                        'ward': i.get('ward'),
+                        'status': i.get('status'),
+                        'assignedWorker': i.get('assignedWorker') or 'Unassigned',
+                        'verifiedByOfficer': i.get('verifiedByOfficer') or 'Pending Review',
+                        'hoursElapsed': round(max(0.0, (now_ms - ts) / 3600000.0), 1),
+                        'timestamp': ts,
+                    })
+
+            dept_summary = []
+            for row_d in dept_stats.values():
+                durs = row_d.pop('_dur')
+                row_d['avgResolutionHours'] = round(sum(durs) / len(durs), 1) if durs else None
+                row_d['slaCompliancePct'] = round(((row_d['total'] - row_d['delayed']) / row_d['total']) * 100.0, 1) if row_d['total'] else 100.0
+                dept_summary.append(row_d)
+            dept_summary.sort(key=lambda x: x['total'], reverse=True)
+
+            cur.execute('''
+                SELECT l.id, l.issueId, l.officer, l.actionType, l.assignedWorker, l.supervisorNotes, l.timestamp,
+                       i.title as issueTitle, i.department as issueDept, i.ward as issueWard, i.wardNumber as issueWardNumber
+                FROM operational_audit_logs l
+                LEFT JOIN issues i ON l.issueId = i.id
+                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada'
+                ORDER BY l.timestamp DESC
+                LIMIT 150
+            ''')
+            audit_events = [dict(r) for r in cur.fetchall()]
+
+            officer_map = {}
+            for ev in audit_events:
+                actor = (ev.get('officer') or 'System').strip()
+                if actor not in officer_map:
+                    officer_map[actor] = {'officer': actor, 'totalActions': 0, 'verifications': 0, 'rejections': 0, 'dispatches': 0, 'lastActionAt': 0}
+                om = officer_map[actor]
+                om['totalActions'] += 1
+                at = str(ev.get('actionType') or '').upper()
+                if 'VERIFY' in at or 'VERIFIED' in at:
+                    om['verifications'] += 1
+                elif 'REJECT' in at:
+                    om['rejections'] += 1
+                elif 'ASSIGN' in at or 'DISPATCH' in at:
+                    om['dispatches'] += 1
+                om['lastActionAt'] = max(om['lastActionAt'], int(ev.get('timestamp') or 0))
+            officer_accountability = sorted(officer_map.values(), key=lambda x: x['totalActions'], reverse=True)
+
+            cur.execute('''
+                SELECT e.*, i.title as issueTitle, i.department as department, i.status as currentStatus
+                FROM sla_escalations e
+                LEFT JOIN issues i ON e.issueId = i.id
+                ORDER BY e.escalationTimestamp DESC
+                LIMIT 80
+            ''')
+            escalations = [dict(r) for r in cur.fetchall()]
+
+            cur.execute('''
+                SELECT id, entityId, predictionType, confidenceScore, reasoning, recommendedAction, createdAt
+                FROM ai_predictions
+                WHERE predictionType = 'officer_evidence_verification'
+                ORDER BY createdAt DESC
+                LIMIT 60
+            ''')
+            evidence_reviews = [dict(r) for r in cur.fetchall()]
+            conn.close()
+
+            sla_compliance_pct = round(((total_issues - len(delayed_issues)) / total_issues) * 100.0, 1) if total_issues else 100.0
+            self.send_json_response({
+                'success': True,
+                'readOnly': True,
+                'kpis': {
+                    'totalComplaints': total_issues,
+                    'resolvedComplaints': resolved_cnt,
+                    'inProgressComplaints': in_prog_cnt,
+                    'pendingComplaints': pending_cnt,
+                    'delayedComplaints': len(delayed_issues),
+                    'slaCompliancePct': sla_compliance_pct,
+                    'avgResolutionHours': round(sum(res_durations) / len(res_durations), 1) if res_durations else None,
+                    'totalAuditEvents': len(audit_events),
+                    'totalEscalations': len(escalations),
+                    'evidenceReviewsCount': len(evidence_reviews),
+                },
+                'departmentSummary': dept_summary,
+                'delayedComplaints': delayed_issues,
+                'officerAccountability': officer_accountability,
+                'auditLogs': audit_events,
+                'escalations': escalations,
+                'evidenceReviews': evidence_reviews,
+                'generatedAt': now_ms
+            })
+            return
+
+        if path == '/api/audit/export':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'audit':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Audit credentials required for export.'}, status=403)
+                return
+
+            cur = conn.cursor()
+            cur.execute('''
+                SELECT l.id, l.timestamp, l.issueId, COALESCE(i.ward, '') as ward,
+                       COALESCE(i.department, '') as department, l.officer, l.actionType,
+                       COALESCE(l.assignedWorker, '') as assignedWorker, COALESCE(l.supervisorNotes, '') as notes
+                FROM operational_audit_logs l
+                LEFT JOIN issues i ON l.issueId = i.id
+                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada'
+                ORDER BY l.timestamp DESC
+                LIMIT 250
+            ''')
+            rows = [dict(r) for r in cur.fetchall()]
+            conn.close()
+
+            fmt = (query.get('format', ['csv'])[0] or 'csv').strip().lower()
+            if fmt == 'json':
+                self.send_json_response({'success': True, 'readOnly': True, 'count': len(rows), 'auditLogs': rows})
+                return
+
+            import csv
+            import io
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(['Audit Event ID', 'Timestamp (Epoch ms)', 'Issue ID', 'Ward', 'Department', 'Actor / Officer', 'Action Type', 'Assigned Squad', 'Notes'])
+            for r in rows:
+                writer.writerow([r['id'], r['timestamp'], r['issueId'], r['ward'], r['department'], r['officer'], r['actionType'], r['assignedWorker'], r['notes']])
+            csv_bytes = buf.getvalue().encode('utf-8-sig')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/csv; charset=utf-8')
+            self.send_header('Content-Disposition', 'attachment; filename="kmc_audit_report.csv"')
+            self.send_header('Content-Length', str(len(csv_bytes)))
+            self.send_cors_headers()
+            self.send_security_headers()
+            self.end_headers()
+            self.wfile.write(csv_bytes)
+            return
+
+        # Dedicated Electrical Grid Portal API (Strictly Scoped to Electricity Operations)
+        if path == '/api/grid/dashboard':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required for Grid Portal.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'grid':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Electrical Grid Operator credentials required.'}, status=403)
+                return
+
+            cur = conn.cursor()
+            cur.execute("SELECT * FROM issues WHERE department = 'electricity' ORDER BY timestamp DESC")
+            elec_issues = []
+            for r in cur.fetchall():
+                it = dict(r)
+                it['upvotedBy'] = json.loads(it.get('upvotedBy') or '[]')
+                it['comments'] = json.loads(it.get('comments') or '[]')
+                elec_issues.append(it)
+
+            cur.execute('''
+                SELECT id, name, department, specialization, currentStatus, tasksCompleted, currentTaskId, operationalCity, operationalWards
+                FROM workers
+                WHERE department = 'electricity'
+            ''')
+            crews = [dict(r) for r in cur.fetchall()]
+            conn.close()
+
+            feeders = [
+                {'id': 'FEEDER-01', 'name': 'Feeder #1 (Demo: Market Commercial & Cold Storage)', 'voltage': 11.2, 'current': 142.5, 'load': 1.6, 'frequency': 50.02, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
+                {'id': 'FEEDER-02', 'name': 'Feeder #2 (Demo: Bhanugudi & Residential Zone)', 'voltage': 11.1, 'current': 98.4, 'load': 1.1, 'frequency': 50.01, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
+                {'id': 'FEEDER-03', 'name': 'Feeder #3 (Demo: Industrial Agro Estate & Water Works)', 'voltage': 11.3, 'current': 210.0, 'load': 2.4, 'frequency': 49.98, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
+                {'id': 'FEEDER-04', 'name': 'Feeder #4 (Demo: Ward 12 Residential Main Road)', 'voltage': 10.7, 'current': 0.0, 'load': 0.0, 'frequency': 0.0, 'status': 'OUTAGE', 'breaker': 'TRIPPED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'cause': 'Simulated Feeder Outage Demo Scenario', 'assignedLineman': 'Lineman Squad B (Suresh Kumar)', 'etaMinutes': 35, 'isSimulated': True}
+            ]
+            total_el = len(elec_issues)
+            resolved_el = sum(1 for i in elec_issues if str(i.get('status') or '').lower() == 'resolved')
+            active_el = total_el - resolved_el
+            self.send_json_response({
+                'success': True,
+                'isSimulatedTelemetry': True,
+                'dataType': 'SIMULATED_SCADA_DEMO',
+                'telemetryDisclaimer': 'SIMULATED / DEMONSTRATION FEEDER METRICS ONLY — No live utility DISCOM / SCADA connection is configured. Electrical grievance rows below come directly from SQLite.',
+                'kpis': {
+                    'totalElectricalComplaints': total_el,
+                    'activeElectricalComplaints': active_el,
+                    'resolvedElectricalComplaints': resolved_el,
+                    'linemanCrewsCount': len(crews),
+                },
+                'electricalIssues': elec_issues,
+                'linemanCrews': crews,
+                'feeders': feeders,
                 'timestamp': int(time.time() * 1000)
             })
             return
@@ -6997,6 +7278,110 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn.commit()
             conn.close()
             self.send_json_response({'success': True, 'issueId': issue_id, 'rating': rating_val, 'comment': comment_txt, 'ratedAt': now_r})
+            return
+
+        # Citizen Complaint Reopen Workflow (POST /api/citizen/issues/<id>/reopen)
+        if path.startswith('/api/citizen/issues/') and path.endswith('/reopen'):
+            issue_id = path.split('/')[4].strip()
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Only verified citizens may reopen their own resolved complaints.'}, status=403)
+                return
+
+            reason = str(body.get('reason') or '').strip()
+            if len(reason) < 5:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Please provide a brief reason (at least 5 characters) to reopen the complaint.'}, status=400)
+                return
+
+            cur = conn.cursor()
+            cur.execute('SELECT * FROM issues WHERE id = ?', (issue_id,))
+            i_row = cur.fetchone()
+            if not i_row:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Complaint not found.'}, status=404)
+                return
+            issue_d = dict(i_row)
+
+            u_id = str(auth_user.get('id') or '').strip()
+            u_email = str(auth_user.get('email') or '').strip().lower()
+            u_name = str(auth_user.get('name') or '').strip().lower()
+            rep_id = str(issue_d.get('reportedById') or '').strip()
+            rep_name = str(issue_d.get('reportedBy') or '').strip().lower()
+            is_owner = (u_id and rep_id and u_id == rep_id) or (u_name and rep_name and u_name == rep_name)
+            if not is_owner:
+                cur.execute('''
+                    SELECT 1 FROM citizen_notifications
+                    WHERE relatedIssueId = ? AND ((recipientUserId = ?) OR (LOWER(TRIM(recipientEmail)) = ?))
+                    LIMIT 1
+                ''', (issue_id, u_id, u_email))
+                is_owner = cur.fetchone() is not None
+            if not is_owner:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only the reporting citizen can reopen this complaint.'}, status=403)
+                return
+
+            if str(issue_d.get('status') or '').lower() != 'resolved':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Only resolved complaints can be reopened.'}, status=400)
+                return
+
+            now_re = int(time.time() * 1000)
+            comments = json.loads(issue_d.get('comments') or '[]')
+            actor_name = auth_user.get('name') or 'Citizen'
+            comments.append({
+                'author': actor_name,
+                'text': f"Complaint Reopened by Citizen: {reason}",
+                'time': 'Just now'
+            })
+            cur.execute('''
+                UPDATE issues SET
+                    status = 'in_progress',
+                    resolvedTimestamp = NULL,
+                    slaHoursLeft = 24.0,
+                    workerStatus = 'Reopened by Citizen - Requires Re-inspection',
+                    comments = ?
+                WHERE id = ?
+            ''', (json.dumps(comments), issue_id))
+
+            audit_re_id = f"AUDIT-REOPEN-{now_re}-{random.randint(100, 999)}"
+            cur.execute('''
+                INSERT INTO operational_audit_logs (id, issueId, officer, actionType, assignedWorker, supervisorNotes, timestamp)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (audit_re_id, issue_id, actor_name, 'CITIZEN_REOPENED', issue_d.get('assignedWorker'), f"Citizen requested reopen: {reason}", now_re))
+
+            # Notify Municipal Officer (and Ward Corporator if KMC ward mapped)
+            wn_re = representative_module.issue_kmc_ward_number(issue_d)
+            if str(issue_d.get('department') or '').lower() != 'food_safety':
+                cur.execute('''
+                    INSERT OR IGNORE INTO notifications (
+                        id, recipientRole, wardNumber, notificationType, severity, title, message, relatedIssueId, dedupKey, isRead, createdAt
+                    ) VALUES (?, 'MUNICIPAL_OFFICER', ?, 'CITIZEN_REOPENED', 'high', ?, ?, ?, ?, 0, ?)
+                ''', (
+                    f"NOTIF-REOPEN-MO-{now_re}-{random.randint(100, 999)}",
+                    wn_re,
+                    f"Complaint Reopened: #{issue_id}",
+                    f"Citizen {actor_name} reopened ticket #{issue_id} ({issue_d.get('ward') or 'Ward'}): {reason}",
+                    issue_id,
+                    f"CITIZEN_REOPEN:{issue_id}:{now_re}:MO",
+                    now_re
+                ))
+
+            conn.commit()
+            cur.execute('SELECT * FROM issues WHERE id = ?', (issue_id,))
+            updated_row = dict(cur.fetchone())
+            updated_row['upvotedBy'] = json.loads(updated_row.get('upvotedBy') or '[]')
+            updated_row['comments'] = json.loads(updated_row.get('comments') or '[]')
+            conn.close()
+
+            sse_hub.broadcast('ISSUE_UPDATED', updated_row)
+            self.send_json_response({'success': True, 'message': 'Complaint reopened for municipal re-inspection.', 'issue': updated_row})
             return
 
         self.send_json_response({'error': 'Not Found'}, status=404)

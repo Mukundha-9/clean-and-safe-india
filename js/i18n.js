@@ -447,6 +447,18 @@
         if (typeof window.renderCitizenNotifDrawer === 'function') {
           window.renderCitizenNotifDrawer();
         }
+        if (typeof window.refreshDedicatedAuditDashboard === 'function') {
+          const auditView = document.getElementById('auditMasterView');
+          if (auditView && auditView.classList.contains('active')) {
+            window.refreshDedicatedAuditDashboard();
+          }
+        }
+        if (typeof window.renderGridDashboard === 'function') {
+          const gridView = document.getElementById('gridMasterView');
+          if (gridView && gridView.classList.contains('active')) {
+            window.renderGridDashboard();
+          }
+        }
       }
       // Update auth screen dynamic header text if visible
       const authView = document.getElementById('authGatewayView');
