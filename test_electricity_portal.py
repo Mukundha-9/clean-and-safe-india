@@ -385,6 +385,55 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(self._req("GET", "/api/electricity/dashboard", token=r_mayor["token"])[0], 403)
         self.assertEqual(self._req("POST", "/api/electricity/poles", {"poleCode": "KKD-X", "wardNumber": 1, "locationLabel": "X"}, token=r_mayor["token"])[0], 403)
 
+    def test_07_single_electricity_login_with_in_dashboard_role_switching(self):
+        # Verify HTML has single Electricity login (no multi-account quick-fill bar), keeps Audit tab, and includes role switcher in dashboard
+        with open(os.path.join(ROOT, "index.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn('data-dept="audit"', html)
+        self.assertIn('data-dept="electricity"', html)
+        self.assertNotIn('id="electricityRoleQuickSelect"', html)
+        self.assertIn('id="elecRoleSwitcherSelect"', html)
+
+        # Single primary login authorizes all 5 roles for seamless in-dashboard role switching
+        c_adm, r_adm = self._login("elec.admin@kakinadamc.gov.in")
+        self.assertEqual(c_adm, 200, r_adm)
+        tok = r_adm["token"]
+        self.assertEqual(
+            set(r_adm["user"].get("authorizedRoles", [])),
+            {"ELEC_ADMIN", "ELEC_DIVISION_OFFICER", "ELEC_SECTION_OFFICER", "ELEC_LINEMAN", "ELEC_CONTROL_OP"},
+        )
+
+        # Switch to Division Officer -> scoped to DIV-KKD-NORTH
+        c_sw1, r_sw1 = self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_DIVISION_OFFICER"}, token=tok)
+        self.assertEqual(c_sw1, 200, r_sw1)
+        self.assertEqual(r_sw1["activeRole"], "ELEC_DIVISION_OFFICER")
+        _, d_div = self._req("GET", "/api/electricity/dashboard", token=tok)
+        self.assertEqual(d_div["profile"]["elecRole"], "ELEC_DIVISION_OFFICER")
+        self.assertTrue(all(p["divisionId"] == "DIV-KKD-NORTH" for p in d_div["poles"]))
+
+        # Switch to Section Officer -> scoped to SEC-KKD-MKT
+        c_sw2, r_sw2 = self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_SECTION_OFFICER"}, token=tok)
+        self.assertEqual(c_sw2, 200, r_sw2)
+        _, d_sec = self._req("GET", "/api/electricity/dashboard", token=tok)
+        self.assertTrue(all(p["sectionId"] == "SEC-KKD-MKT" for p in d_sec["poles"]))
+
+        # Switch to Lineman -> sees assigned tasks only
+        c_sw3, r_sw3 = self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_LINEMAN"}, token=tok)
+        self.assertEqual(c_sw3, 200, r_sw3)
+        _, d_lm = self._req("GET", "/api/electricity/dashboard", token=tok)
+        self.assertGreater(len(d_lm["tasks"]), 0)
+        self.assertTrue(all(t["assignedToEmail"] == "lineman.ramesh@kakinadamc.gov.in" for t in d_lm["tasks"]))
+
+        # Switch back to ELEC_ADMIN -> full city-wide access restored
+        c_sw4, r_sw4 = self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_ADMIN"}, token=tok)
+        self.assertEqual(c_sw4, 200, r_sw4)
+        _, d_city = self._req("GET", "/api/electricity/dashboard", token=tok)
+        self.assertGreaterEqual(len(d_city["divisions"]), 2)
+
+        # Single-role lineman account cannot elevate to ELEC_ADMIN via switch-role (403)
+        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
+        self.assertEqual(self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_ADMIN"}, token=r_lm1["token"])[0], 403)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

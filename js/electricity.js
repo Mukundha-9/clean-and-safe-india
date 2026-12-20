@@ -213,8 +213,23 @@
 
   function applyRolePermissionsUI(prof) {
     var role = (prof && prof.elecRole) || 'ELEC_ADMIN';
+    var allowedRoles = (prof && Array.isArray(prof.authorizedRoles) && prof.authorizedRoles.length) ? prof.authorizedRoles : [role];
     var badge = document.getElementById('elecRoleBadge');
-    if (badge) badge.textContent = roleDisplay(role);
+    var switcher = document.getElementById('elecRoleSwitcherSelect');
+    if (switcher && allowedRoles.length > 1) {
+      switcher.innerHTML = allowedRoles.map(function (r) {
+        return '<option value="' + escHtml(r) + '">' + escHtml(roleDisplay(r)) + '</option>';
+      }).join('');
+      switcher.value = role;
+      switcher.style.display = 'inline-block';
+      if (badge) badge.style.display = 'none';
+    } else {
+      if (switcher) switcher.style.display = 'none';
+      if (badge) {
+        badge.textContent = roleDisplay(role);
+        badge.style.display = '';
+      }
+    }
 
     var isOfficer = (role === 'ELEC_ADMIN' || role === 'ELEC_DIVISION_OFFICER' || role === 'ELEC_SECTION_OFFICER');
     var isOutageWriter = isOfficer || role === 'ELEC_CONTROL_OP';
@@ -336,7 +351,7 @@
   function renderLinemanTasks(data) {
     var te = isTe();
     var role = (data.profile && data.profile.elecRole) || 'ELEC_ADMIN';
-    var myEmail = ((data.profile && data.profile.userEmail) || '').toLowerCase();
+    var myEmail = ((data.profile && (data.profile.effectiveLinemanEmail || data.profile.userEmail)) || '').toLowerCase();
     var isOfficer = (role === 'ELEC_ADMIN' || role === 'ELEC_DIVISION_OFFICER' || role === 'ELEC_SECTION_OFFICER');
 
     var tasksEl = document.getElementById('elecTasksCardsGrid');
@@ -512,6 +527,43 @@
         (repPoles || '<div style="font-size:0.8rem; color:var(--text-secondary);">—</div>') +
       '</div>';
   }
+
+  window.switchElectricityRole = async function (requestedRole) {
+    var token = getAuthToken();
+    if (!token || !requestedRole) return;
+    try {
+      var resp = await fetch('/api/electricity/switch-role', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify({ role: requestedRole })
+      });
+      var data = await resp.json();
+      if (!resp.ok || !data.success) {
+        notify(data.error || 'Role switch not permitted', 'error', '🔒');
+        return;
+      }
+      try {
+        var raw = sessionStorage.getItem('civic_auth_session_v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          parsed.role = data.activeRole;
+          if (parsed.user) parsed.user.activeRole = data.activeRole;
+          sessionStorage.setItem('civic_auth_session_v1', JSON.stringify(parsed));
+        }
+      } catch (e) {}
+      if (requestedRole === 'ELEC_LINEMAN') {
+        window.switchElectricityTab('lineman');
+      } else if (requestedRole === 'ELEC_CONTROL_OP') {
+        window.switchElectricityTab('outages');
+      } else {
+        window.switchElectricityTab('overview');
+      }
+      notify((isTe() ? 'పాత్ర మారింది: ' : 'Role switched: ') + roleDisplay(data.activeRole), 'success', '🔄');
+      window.refreshElectricityDashboard();
+    } catch (e) {
+      notify('Role switch failed', 'error', '⚠️');
+    }
+  };
 
   window.switchElectricityTab = function (tabName) {
     activeElecTab = tabName || 'overview';

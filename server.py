@@ -7384,7 +7384,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             return
 
         # Independent Electricity Department Management APIs (POST)
-        if path in ('/api/electricity/poles', '/api/electricity/tasks/assign', '/api/electricity/outages', '/api/electricity/notifications/publish') or (path.startswith('/api/electricity/tasks/') and path.endswith('/action')):
+        if path in ('/api/electricity/switch-role', '/api/electricity/poles', '/api/electricity/tasks/assign', '/api/electricity/outages', '/api/electricity/notifications/publish') or (path.startswith('/api/electricity/tasks/') and path.endswith('/action')):
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
             if not auth_user:
@@ -7394,6 +7394,24 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             if (auth_user.get('department') or '').lower() != 'electricity':
                 conn.close()
                 self.send_json_response({'success': False, 'error': 'Forbidden: Only authorized Electricity Department personnel may execute this operation.'}, status=403)
+                return
+
+            if path == '/api/electricity/switch-role':
+                requested_role = body.get('role') or body.get('activeRole')
+                ok, msg, updated_user = electricity_module.switch_electricity_role(conn, auth_user, requested_role)
+                conn.close()
+                if not ok:
+                    self.send_json_response({'success': False, 'error': msg}, status=403)
+                    return
+                safe_u = {k: v for k, v in updated_user.items() if k not in ('password', 'passwordSetupTokenHash', 'passwordSetupExpires')}
+                self.send_json_response({
+                    'success': True,
+                    'message': msg,
+                    'activeRole': updated_user.get('activeRole'),
+                    'authorizedRoles': updated_user.get('authorizedRoles', []),
+                    'electricityProfile': updated_user.get('electricityProfile'),
+                    'user': safe_u,
+                })
                 return
 
             if path == '/api/electricity/poles':

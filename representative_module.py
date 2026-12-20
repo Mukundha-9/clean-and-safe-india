@@ -598,7 +598,7 @@ def enrich_auth_context(conn, auth_user: dict) -> dict:
         if dept == 'electricity':
             cur = conn.cursor()
             cur.execute('''
-                SELECT elecRole, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle
+                SELECT elecRole, allowedRolesJson, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle
                 FROM electricity_user_profiles
                 WHERE LOWER(TRIM(userEmail)) = ? AND isActive = 1
             ''', (email,))
@@ -609,10 +609,22 @@ def enrich_auth_context(conn, auth_user: dict) -> dict:
                     ep['wardNumbers'] = json.loads(ep.pop('wardNumbersJson', '[]') or '[]')
                 except Exception:
                     ep['wardNumbers'] = []
-                auth_user['activeRole'] = ep['elecRole']
+                try:
+                    allowed_e = json.loads(ep.pop('allowedRolesJson', '[]') or '[]')
+                    if not isinstance(allowed_e, list) or not allowed_e:
+                        allowed_e = [ep['elecRole']]
+                except Exception:
+                    allowed_e = [ep['elecRole']]
+                allowed_e = [str(r).strip().upper() for r in allowed_e if str(r).strip()]
+                sess_r = (auth_user.get('activeRole') or '').strip().upper()
+                eff_r = sess_r if sess_r in allowed_e else ep['elecRole']
+                ep['elecRole'] = eff_r
+                auth_user['activeRole'] = eff_r
+                auth_user['authorizedRoles'] = allowed_e
                 auth_user['electricityProfile'] = ep
             else:
                 auth_user['activeRole'] = 'ELEC_LINEMAN'
+                auth_user['authorizedRoles'] = ['ELEC_LINEMAN']
         else:
             auth_user['activeRole'] = dept.upper() if dept else 'CITIZEN'
         return auth_user

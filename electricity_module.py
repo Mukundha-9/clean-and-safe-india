@@ -94,6 +94,7 @@ def init_electricity_schema(conn, hash_password_fn):
         CREATE TABLE IF NOT EXISTS electricity_user_profiles (
             userEmail TEXT PRIMARY KEY COLLATE NOCASE,
             elecRole TEXT NOT NULL CHECK(elecRole IN ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER', 'ELEC_LINEMAN', 'ELEC_CONTROL_OP')),
+            allowedRolesJson TEXT,
             divisionId TEXT,
             sectionId TEXT,
             wardNumbersJson TEXT,
@@ -103,6 +104,10 @@ def init_electricity_schema(conn, hash_password_fn):
             createdAt INTEGER NOT NULL
         )
     ''')
+    try:
+        cur.execute('ALTER TABLE electricity_user_profiles ADD COLUMN allowedRolesJson TEXT')
+    except Exception:
+        pass
 
     cur.execute('''
         CREATE TABLE IF NOT EXISTS electricity_divisions (
@@ -348,15 +353,15 @@ def seed_electricity_data(conn, hash_password_fn):
     cur.execute("DELETE FROM users WHERE LOWER(TRIM(email)) = 'grid@kakinadamc.gov.in' AND department = 'grid'")
 
     accounts = [
-        ('elec.admin@kakinadamc.gov.in', 'user-elec-admin', 'K. Narasimha Murthy (Electricity Admin)', 'ELEC_ADMIN', None, None, list(range(1, 67)), 'ELC-ADM-01', 'Superintending Engineer — City Electricity Department', 'EA', 'ALL'),
-        ('elec.div1@kakinadamc.gov.in', 'user-elec-div1', 'M. Padmavathi (Division 1 Officer)', 'ELEC_DIVISION_OFFICER', 'DIV-KKD-NORTH', None, list(range(1, 34)), 'ELC-DIV-01', 'Divisional Engineer — Kakinada North Division', 'D1', 'Wards 1-33'),
-        ('elec.sec12@kakinadamc.gov.in', 'user-elec-sec12', 'V. Satyanarayana (Section 12 Officer)', 'ELEC_SECTION_OFFICER', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 'ELC-SEC-12', 'Assistant Engineer — Market & Gandhi Nagar Section', 'S2', 'Ward 12'),
-        ('lineman.ramesh@kakinadamc.gov.in', 'user-elec-lm1', 'R. Ramesh Kumar (Lineman L1)', 'ELEC_LINEMAN', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14], 'ELC-LM-101', 'Field Lineman Technician — Market Section', 'LR', 'Ward 12'),
-        ('lineman.suresh@kakinadamc.gov.in', 'user-elec-lm2', 'P. Suresh Babu (Lineman L2)', 'ELEC_LINEMAN', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', [1, 2, 3, 14, 27], 'ELC-LM-102', 'Senior Lineman Technician — Sarpavaram & Campus', 'LS', 'Ward 1'),
-        ('elec.control@kakinadamc.gov.in', 'user-elec-ctrl', 'A. Swathi (24x7 Control Room Operator)', 'ELEC_CONTROL_OP', None, None, list(range(1, 67)), 'ELC-CTL-01', 'Electricity Control Room & Outage Broadcast Desk', 'EC', 'ALL'),
+        ('elec.admin@kakinadamc.gov.in', 'user-elec-admin', 'K. Narasimha Murthy (Electricity Admin)', 'ELEC_ADMIN', list(ELEC_ROLES), 'DIV-KKD-NORTH', 'SEC-KKD-MKT', list(range(1, 67)), 'ELC-ADM-01', 'Superintending Engineer — City Electricity Department', 'EA', 'ALL'),
+        ('elec.div1@kakinadamc.gov.in', 'user-elec-div1', 'M. Padmavathi (Division 1 Officer)', 'ELEC_DIVISION_OFFICER', ['ELEC_DIVISION_OFFICER'], 'DIV-KKD-NORTH', None, list(range(1, 34)), 'ELC-DIV-01', 'Divisional Engineer — Kakinada North Division', 'D1', 'Wards 1-33'),
+        ('elec.sec12@kakinadamc.gov.in', 'user-elec-sec12', 'V. Satyanarayana (Section 12 Officer)', 'ELEC_SECTION_OFFICER', ['ELEC_SECTION_OFFICER'], 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 'ELC-SEC-12', 'Assistant Engineer — Market & Gandhi Nagar Section', 'S2', 'Ward 12'),
+        ('lineman.ramesh@kakinadamc.gov.in', 'user-elec-lm1', 'R. Ramesh Kumar (Lineman L1)', 'ELEC_LINEMAN', ['ELEC_LINEMAN'], 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14], 'ELC-LM-101', 'Field Lineman Technician — Market Section', 'LR', 'Ward 12'),
+        ('lineman.suresh@kakinadamc.gov.in', 'user-elec-lm2', 'P. Suresh Babu (Lineman L2)', 'ELEC_LINEMAN', ['ELEC_LINEMAN'], 'DIV-KKD-NORTH', 'SEC-KKD-SARP', [1, 2, 3, 14, 27], 'ELC-LM-102', 'Senior Lineman Technician — Sarpavaram & Campus', 'LS', 'Ward 1'),
+        ('elec.control@kakinadamc.gov.in', 'user-elec-ctrl', 'A. Swathi (24x7 Control Room Operator)', 'ELEC_CONTROL_OP', ['ELEC_CONTROL_OP'], None, None, list(range(1, 67)), 'ELC-CTL-01', 'Electricity Control Room & Outage Broadcast Desk', 'EC', 'ALL'),
     ]
 
-    for email, uid, name, role, div_id, sec_id, wards_l, off_id, title, avatar, jur_ward in accounts:
+    for email, uid, name, role, allowed_r, div_id, sec_id, wards_l, off_id, title, avatar, jur_ward in accounts:
         cur.execute('''
             INSERT OR IGNORE INTO users (
                 email, id, name, password, department, roleTitle, officialId, avatar,
@@ -367,9 +372,16 @@ def seed_electricity_data(conn, hash_password_fn):
 
         cur.execute('''
             INSERT OR IGNORE INTO electricity_user_profiles (
-                userEmail, elecRole, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle, isActive, createdAt
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
-        ''', (email, role, div_id, sec_id, json.dumps(wards_l), off_id, title, ts))
+                userEmail, elecRole, allowedRolesJson, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle, isActive, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (email, role, json.dumps(allowed_r), div_id, sec_id, json.dumps(wards_l), off_id, title, ts))
+        # Ensure single-login multi-role admin profile stays upgraded on existing DBs
+        if email == 'elec.admin@kakinadamc.gov.in':
+            cur.execute('''
+                UPDATE electricity_user_profiles
+                SET allowedRolesJson = ?, divisionId = COALESCE(divisionId, 'DIV-KKD-NORTH'), sectionId = COALESCE(sectionId, 'SEC-KKD-MKT')
+                WHERE LOWER(TRIM(userEmail)) = 'elec.admin@kakinadamc.gov.in'
+            ''', (json.dumps(allowed_r),))
 
     # Divisions
     for did, dname, dte, head, wrange in (
@@ -530,7 +542,7 @@ def seed_electricity_data(conn, hash_password_fn):
 
 
 def get_elec_profile(conn, auth_user):
-    """Returns server-verified Electricity role & division/section/lineman scope."""
+    """Returns server-verified Electricity role (honoring authorized session activeRole) & division/section/lineman scope."""
     if not auth_user or str(auth_user.get('department') or '').lower() != 'electricity':
         return None
     email = str(auth_user.get('email') or '').strip().lower()
@@ -544,7 +556,44 @@ def get_elec_profile(conn, auth_user):
         prof['wardNumbers'] = json.loads(prof.get('wardNumbersJson') or '[]')
     except Exception:
         prof['wardNumbers'] = []
+    try:
+        allowed = json.loads(prof.get('allowedRolesJson') or '[]')
+        if not isinstance(allowed, list) or not allowed:
+            allowed = [prof['elecRole']]
+    except Exception:
+        allowed = [prof['elecRole']]
+    prof['authorizedRoles'] = [str(r).strip().upper() for r in allowed if str(r).strip()]
+    sess_role = str(auth_user.get('activeRole') or '').strip().upper()
+    if sess_role in prof['authorizedRoles']:
+        prof['elecRole'] = sess_role
+    prof['effectiveLinemanEmail'] = (
+        'lineman.ramesh@kakinadamc.gov.in'
+        if (email == 'elec.admin@kakinadamc.gov.in' and prof['elecRole'] == 'ELEC_LINEMAN')
+        else email
+    )
     return prof
+
+
+def switch_electricity_role(conn, auth_user, requested_role):
+    """Validates and updates sessions.activeRole server-side for multi-role Electricity accounts."""
+    if not auth_user or str(auth_user.get('department') or '').lower() != 'electricity':
+        return False, 'Only authenticated Electricity Department accounts can switch Electricity roles.', None
+    req = str(requested_role or '').strip().upper()
+    if req not in ELEC_ROLES:
+        return False, f"Invalid Electricity role '{requested_role}'.", None
+    prof = get_elec_profile(conn, auth_user)
+    if not prof or req not in prof.get('authorizedRoles', []):
+        return False, f"Forbidden: Account '{auth_user.get('email')}' is not authorized for role '{req}'.", None
+
+    cur = conn.cursor()
+    cur.execute('UPDATE sessions SET activeRole = ? WHERE token = ?', (req, auth_user.get('token')))
+    _log_elec_audit(cur, 'SESSION', str(auth_user.get('token') or '')[:12], prof, auth_user.get('email'), 'ELEC_ROLE_SWITCHED', f"Switched active perspective to {req}")
+    conn.commit()
+    auth_user['activeRole'] = req
+    updated_prof = get_elec_profile(conn, auth_user)
+    auth_user['authorizedRoles'] = updated_prof.get('authorizedRoles', [req])
+    auth_user['electricityProfile'] = updated_prof
+    return True, f"Electricity role switched to {req}.", auth_user
 
 
 def _log_elec_audit(cur, entity_type, entity_id, prof, actor_email, action_type, details, division_id=None, section_id=None, ward_num=None):
@@ -574,7 +623,7 @@ def _scope_sql_and_params(prof, alias=''):
         return f"{p}sectionId = ?", [prof['sectionId']]
     if role == 'ELEC_LINEMAN':
         if alias == 't' or alias == '':
-            return f"LOWER(TRIM({p}assignedToEmail)) = ?", [str(prof.get('userEmail') or '').strip().lower()]
+            return f"LOWER(TRIM({p}assignedToEmail)) = ?", [str(prof.get('effectiveLinemanEmail') or prof.get('userEmail') or '').strip().lower()]
     return '1=0', []
 
 
@@ -654,7 +703,7 @@ def get_electricity_dashboard_data(conn, auth_user, query=None):
     task_clauses, task_params = [], []
     if role == 'ELEC_LINEMAN':
         task_clauses.append('LOWER(TRIM(t.assignedToEmail)) = ?')
-        task_params.append(str(prof['userEmail']).strip().lower())
+        task_params.append(str(prof.get('effectiveLinemanEmail') or prof['userEmail']).strip().lower())
     elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
         task_clauses.append('t.sectionId = ?')
         task_params.append(prof['sectionId'])
@@ -1092,7 +1141,8 @@ def update_lineman_task_action(conn, auth_user, task_id, body):
     # Lineman-specific operations
     if role != 'ELEC_LINEMAN':
         return 403, {'success': False, 'error': 'Forbidden: Only the assigned Lineman can update task field execution.'}
-    if str(task.get('assignedToEmail') or '').strip().lower() != u_email:
+    eff_lm_email = str(prof.get('effectiveLinemanEmail') or u_email).strip().lower()
+    if str(task.get('assignedToEmail') or '').strip().lower() != eff_lm_email:
         return 403, {'success': False, 'error': 'Forbidden: Cannot modify another lineman assignment.'}
 
     notes = str(body.get('notes') or '').strip()

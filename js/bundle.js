@@ -7666,12 +7666,10 @@
     const emailInput = document.getElementById('authEmailInput');
     const demoEmailEl = document.getElementById('demoCredsEmail');
     const munQuickSel = document.getElementById('municipalRoleQuickSelect');
-    const elecQuickSel = document.getElementById('electricityRoleQuickSelect');
     const deptAcc = SYSTEM_ACCOUNTS[dept] || SYSTEM_ACCOUNTS.citizen;
 
     if (dept === 'citizen') {
       if (munQuickSel) munQuickSel.style.display = 'none';
-      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && deptAcc.email) demoEmailEl.textContent = deptAcc.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderCitizen', 'Citizen Portal Login');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescCitizen', 'Report civic issues, track 48h SLA & earn citizen credits');
@@ -7687,7 +7685,6 @@
       if (emailInput) emailInput.placeholder = "e.g. yourname@gmail.com";
       window.switchCitizenAuthSubMode('signin');
     } else if (dept === 'municipal') {
-      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'flex';
       if (registerHint) registerHint.style.display = 'none';
@@ -7698,7 +7695,6 @@
       window.switchMunicipalAuthSubMode('admin');
     } else if (dept === 'food') {
       if (munQuickSel) munQuickSel.style.display = 'none';
-      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && SYSTEM_ACCOUNTS.food) demoEmailEl.textContent = SYSTEM_ACCOUNTS.food.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderFood', 'Food Safety Authority (FSO) Login');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescFood', 'Official food hygiene inspections & digital QR certification');
@@ -7718,7 +7714,6 @@
       if (regForm) regForm.style.display = 'none';
     } else if (dept === 'audit') {
       if (munQuickSel) munQuickSel.style.display = 'none';
-      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && SYSTEM_ACCOUNTS.audit) demoEmailEl.textContent = SYSTEM_ACCOUNTS.audit.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderAudit', 'Audit Directorate Login (Read-Only)');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescAudit', 'Independent review of SLA compliance, delayed complaints, and officer accountability');
@@ -7738,7 +7733,6 @@
       if (regForm) regForm.style.display = 'none';
     } else if (dept === 'electricity') {
       if (munQuickSel) munQuickSel.style.display = 'none';
-      if (elecQuickSel) elecQuickSel.style.display = 'block';
       if (demoEmailEl && SYSTEM_ACCOUNTS.electricity) demoEmailEl.textContent = SYSTEM_ACCOUNTS.electricity.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderElectricity', 'Electricity Department Login');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescElectricity', 'City-to-pole distribution maintenance, lineman dispatch & outage advisories');
@@ -7757,7 +7751,6 @@
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
     } else if (dept === 'worker') {
-      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'flex';
       if (registerHint) registerHint.style.display = 'none';
