@@ -5550,6 +5550,10 @@
       if (authView) authView.classList.add('active');
     }
 
+    if (typeof window.renderOfficialBrandingHeaders === 'function') {
+      window.renderOfficialBrandingHeaders();
+    }
+
     window.scrollTo(0, 0);
   }
   window.checkAuthAndRoute = checkAuthAndRoute;
@@ -7630,6 +7634,9 @@
       if (emailInput) emailInput.placeholder = "e.g. official@kakinadamc.gov.in";
       if (demoEmailEl && SYSTEM_ACCOUNTS.municipal) demoEmailEl.textContent = SYSTEM_ACCOUNTS.municipal.email;
     }
+    if (typeof window.updateGatewayBrandingPortal === 'function') {
+      window.updateGatewayBrandingPortal(submode === 'worker' ? 'worker' : 'municipal');
+    }
   };
 
   window.fillDemoCredentials = function() {
@@ -7735,6 +7742,9 @@
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
       window.switchMunicipalAuthSubMode('worker');
+    }
+    if (typeof window.updateGatewayBrandingPortal === 'function') {
+      window.updateGatewayBrandingPortal(dept);
     }
   };
 

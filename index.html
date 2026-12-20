@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=52.0.0">
+  <link rel="stylesheet" href="css/theme.css?v=56.0.0">
   <link rel="stylesheet" href="css/civic-chatbot.css?v=51.0.0">
 
   <script>
@@ -121,6 +121,7 @@
        ENTRY GATEWAY: SECURE 3-DEPARTMENT LOGIN PORTAL (STANDALONE ISOLATED SCREEN)
        ========================================================================= -->
   <div id="authGatewayView" class="master-dashboard-view active auth-hero-wrapper" style="position: relative;">
+    <div class="scc-official-banner" data-portal-key="gateway"></div>
     <!-- Official Government Top Masthead Bar -->
     <header class="gov-masthead-bar">
       <div class="gov-masthead-brand">
@@ -419,6 +420,7 @@
        SECTOR 1: NATIONAL PUBLIC CITIZEN PORTAL
        ========================================================================= -->
   <div id="citizenMasterView" class="master-dashboard-view">
+    <div class="scc-official-banner" data-portal-key="citizen"></div>
     <!-- Citizen Topbar -->
     <header class="dashboard-topbar topbar-citizen">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
@@ -819,6 +821,7 @@
        SECTOR 2: INTEGRATED MUNICIPAL & ELECTRICITY COMMAND CENTER
        ========================================================================= -->
   <div id="municipalMasterView" class="master-dashboard-view">
+    <div class="scc-official-banner" data-portal-key="municipal"></div>
     <!-- Municipal Topbar -->
     <header class="dashboard-topbar topbar-municipal">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
@@ -1746,6 +1749,7 @@
        SECTOR 2C: INDEPENDENT ELECTRICITY DEPARTMENT MANAGEMENT PORTAL
        ========================================================================= -->
   <div id="electricityMasterView" class="master-dashboard-view">
+    <div class="scc-official-banner" data-portal-key="electricity"></div>
     <header class="dashboard-topbar topbar-electricity">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
         <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
@@ -2053,6 +2057,7 @@
        SECTOR 3: FOOD SAFETY & STANDARDS REGULATORY AUTHORITY (FSSAI)
        ========================================================================= -->
   <div id="foodSafetyMasterView" class="master-dashboard-view">
+    <div class="scc-official-banner" data-portal-key="food"></div>
     <!-- Food Safety Topbar -->
     <header class="dashboard-topbar topbar-food">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
@@ -2238,6 +2243,7 @@
        SECTOR 4: DEDICATED FIELD SQUAD RAPID RESPONSE PORTAL
        ========================================================================= -->
   <div id="workerMasterView" class="master-dashboard-view">
+    <div class="scc-official-banner" data-portal-key="worker"></div>
     <!-- Worker Topbar -->
     <header class="dashboard-topbar topbar-worker">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
@@ -4256,7 +4262,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v55.0.0') {
+            if (name !== 'clean-safe-india-v56.0.0') {
               caches.delete(name);
             }
           });
@@ -4266,10 +4272,11 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=55.0.6"></script>
-  <script src="js/bundle.js?v=55.0.6"></script>
-  <script src="js/representative.js?v=55.0.6"></script>
-  <script src="js/electricity.js?v=55.0.6"></script>
-  <script src="js/civic-chatbot.js?v=55.0.6"></script>
+  <script src="js/i18n.js?v=56.0.0"></script>
+  <script src="js/branding-header.js?v=56.0.0"></script>
+  <script src="js/bundle.js?v=56.0.0"></script>
+  <script src="js/representative.js?v=56.0.0"></script>
+  <script src="js/electricity.js?v=56.0.0"></script>
+  <script src="js/civic-chatbot.js?v=56.0.0"></script>
 </body>
 </html>

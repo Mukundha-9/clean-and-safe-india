@@ -477,6 +477,10 @@
       if (window.CivicChatbot && typeof window.CivicChatbot.syncAppLanguage === 'function') {
         window.CivicChatbot.syncAppLanguage(currentLang);
       }
+      // Refresh official bilingual branding headers across all portals
+      if (typeof window.renderOfficialBrandingHeaders === 'function') {
+        window.renderOfficialBrandingHeaders();
+      }
     } catch (e) {
       console.warn('[CivicI18n] Dynamic refresh notice:', e);
     }
