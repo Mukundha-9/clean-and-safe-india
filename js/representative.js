@@ -280,7 +280,7 @@
       if (deptWrap) deptWrap.style.display = 'block';
       if (deptPills) deptPills.style.display = '';
       if (topTitle) topTitle.textContent = _t('municipal.brandTitle');
-      if (topSub) topSub.textContent = _t('municipal.brandSub', _isTe() ? 'నియంత్రణ గది • కాకినాడ మున్సిపల్ కమాండ్ సెంటర్' : 'Control Room • Kakinada Municipal Command Center');
+      if (topSub) topSub.textContent = _t('municipal.brandSub', _isTe() ? 'కంట్రోల్ రూమ్ • శ్రీ ఎం. హరి నారాయణన్ (మున్సిపల్ కమిషనర్)' : 'Control Room • Shri M. Hari Narayanan (Municipal Commissioner)');
     }
 
     await window.refreshRepNotificationsBadge();
