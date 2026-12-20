@@ -11840,6 +11840,24 @@
 
 })();
 
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/`/g, '&#96;');
+  }
+
+  function safeImgUrl(u, fallback = 'assets/civic/garbage_pile.jpg') {
+    const s = String(u == null ? '' : u).trim();
+    if (!s) return fallback;
+    if (/^(https?:\/\/[A-Za-z0-9._:/?#@!$&'()*+,;=%-]+|\/?assets\/[A-Za-z0-9._/-]+|data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$/i.test(s)) {
+      return s;
+    }
+    return fallback;
+  }
 
   // =========================================================================
   // OPERATIONAL AUDIT LEDGER & SCADA TELEMETRY MANAGERS
@@ -12238,17 +12256,19 @@
 
     listEl.innerHTML = filtered.map(n => {
       const isFood = n.category === 'food_safety';
+      const isOutage = n.notificationType === 'ELECTRICITY_OUTAGE_ALERT' || n.actionType === 'VIEW_OUTAGE_UPDATE';
       const title = te ? (n.titleTe || n.titleEn) : (n.titleEn || n.titleTe);
       const msg = te ? (n.messageTe || n.messageEn) : (n.messageEn || n.messageTe);
       const cta = te
-        ? (n.actionLabelTe || (isFood ? 'తనిఖీ నివేదిక చూడండి' : 'ముందు & తర్వాత ఆధారాలు చూడండి'))
-        : (n.actionLabelEn || (isFood ? 'View Inspection Report' : 'View Before & After Proof'));
+        ? (n.actionLabelTe || (isOutage ? 'వార్డు విద్యుత్ స్థితి చూడండి' : (isFood ? 'తనిఖీ నివేదిక చూడండి' : 'ముందు & తర్వాత ఆధారాలు చూడండి')))
+        : (n.actionLabelEn || (isOutage ? 'View Ward Outage Status' : (isFood ? 'View Inspection Report' : 'View Before & After Proof')));
+      const iconGlyph = isOutage ? '⚡' : (isFood ? '🍲' : '✅');
       const pubAlert = n.isPublicAlert || (n.meta && n.meta.publicSafetyAlertBadge);
       const savedRating = n.meta && n.meta.existingRating;
       return `
         <div class="cit-notif-item ${n.isRead ? '' : 'unread'} ${isFood ? 'food-type' : ''}">
           <div class="cit-notif-item-top">
-            <div class="cit-notif-item-title">${isFood ? '🍲' : '✅'} ${escHtml(title)}</div>
+            <div class="cit-notif-item-title">${iconGlyph} ${escHtml(title)}</div>
             ${pubAlert ? `<span class="badge" style="font-size:0.62rem; padding:2px 6px; background:rgba(239,68,68,0.14); color:#ef4444; border:1px solid rgba(239,68,68,0.35);">⚠️ ${escHtml(citT('notifications.publicSafetyAlertBadge', 'PUBLIC SAFETY ALERT'))}</span>` : (!n.isRead ? `<span style="width:8px; height:8px; border-radius:50%; background:${isFood ? '#f59e0b' : '#10b981'}; display:inline-block;"></span>` : '')}
           </div>
           <p class="cit-notif-item-msg">${escHtml(msg)}</p>
@@ -12395,6 +12415,13 @@
     if (drawer) drawer.style.display = 'none';
     const te = citLangIsTe();
     const meta = notif.meta || {};
+
+    if (notif.actionType === 'VIEW_OUTAGE_UPDATE' || notif.notificationType === 'ELECTRICITY_OUTAGE_ALERT') {
+      if (typeof window.openCitizenPublicOutageModal === 'function') {
+        window.openCitizenPublicOutageModal();
+      }
+      return;
+    }
 
     if (notif.actionType === 'VIEW_INSPECTION_REPORT' || notif.category === 'food_safety') {
       const titleEl = document.getElementById('citFoodReportTitle');
