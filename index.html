@@ -4090,8 +4090,8 @@
         </div>
         <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecRegisterPoleModal')">✕</button>
       </div>
-      <form onsubmit="window.submitElecRegisterPole(event)">
-        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+      <form onsubmit="window.submitElecRegisterPole(event)" style="display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden;">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem; overflow-y: auto; flex: 1;">
           <div class="grid-2" style="gap: 0.65rem;">
             <div>
               <label class="form-label" data-i18n="elec.colPoleCode">Pole ID *</label>
@@ -4133,8 +4133,8 @@
             </div>
           </div>
         </div>
-        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecRegisterPoleModal')" data-i18n="common.cancel">Cancel</button>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem; position: relative; z-index: 20;">
+          <button type="button" id="elecRegPoleCancelBtn" class="btn btn-outline btn-sm" onclick="window.closeModal('elecRegisterPoleModal')" data-i18n="common.cancel">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm" data-i18n="common.submit">Submit</button>
         </div>
       </form>
@@ -4369,10 +4369,10 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=55.0.2"></script>
-  <script src="js/bundle.js?v=55.0.2"></script>
-  <script src="js/representative.js?v=55.0.2"></script>
-  <script src="js/electricity.js?v=55.0.2"></script>
-  <script src="js/civic-chatbot.js?v=55.0.2"></script>
+  <script src="js/i18n.js?v=55.0.3"></script>
+  <script src="js/bundle.js?v=55.0.3"></script>
+  <script src="js/representative.js?v=55.0.3"></script>
+  <script src="js/electricity.js?v=55.0.3"></script>
+  <script src="js/civic-chatbot.js?v=55.0.3"></script>
 </body>
 </html>

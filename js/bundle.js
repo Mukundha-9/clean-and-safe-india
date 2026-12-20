@@ -7787,6 +7787,7 @@
       activeEventSource = null;
       activeSseToken = null;
     }
+    try { localStorage.removeItem('CIVIC_LAST_EMAIL'); } catch (e) {}
     auth.logout();
     const emailEl = document.getElementById('authEmailInput');
     const passEl = document.getElementById('authPasswordInput');

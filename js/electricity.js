@@ -156,7 +156,8 @@
       var curD = divSel.value;
       divSel.innerHTML = '<option value="">' + escHtml(isTe() ? 'అన్ని డివిజన్లు (కాకినాడ)' : 'All Divisions (City-Wide)') + '</option>' +
         (data.divisions || []).map(function (d) {
-          return '<option value="' + escHtml(d.id) + '">' + escHtml(d.name) + ' (' + escHtml(d.code) + ')</option>';
+          var label = d.wardRangeLabel || d.id;
+          return '<option value="' + escHtml(d.id) + '">' + escHtml(d.name) + ' (' + escHtml(label) + ')</option>';
         }).join('');
       if (curD) divSel.value = curD;
     }
@@ -165,7 +166,8 @@
       var curS = secSel.value;
       secSel.innerHTML = '<option value="">' + escHtml(isTe() ? 'అన్ని సెక్షన్లు' : 'All Sections') + '</option>' +
         (data.sections || []).map(function (s) {
-          return '<option value="' + escHtml(s.id) + '">' + escHtml(s.name) + ' (' + escHtml(s.code) + ')</option>';
+          var wn = Array.isArray(s.wardNumbers) && s.wardNumbers.length ? ('Wards ' + s.wardNumbers[0] + '–' + s.wardNumbers[s.wardNumbers.length - 1]) : s.id;
+          return '<option value="' + escHtml(s.id) + '">' + escHtml(s.name) + ' (' + escHtml(wn) + ')</option>';
         }).join('');
       if (curS) secSel.value = curS;
     }
@@ -291,10 +293,13 @@
         var secs = sections.filter(function (s) { return s.divisionId === d.id; });
         var poleCnt = (data.poles || []).filter(function (p) { return p.divisionId === d.id; }).length;
         return '<div class="rep-item-card" data-elec-action="filter-div" data-ref="' + escHtml(d.id) + '" style="cursor:pointer;">' +
-          '<div class="rep-item-top"><strong>🏢 ' + escHtml(d.name) + ' <span class="badge badge-assigned">' + escHtml(d.code) + '</span></strong>' +
+          '<div class="rep-item-top"><strong>🏢 ' + escHtml(d.name) + ' <span class="badge badge-assigned">' + escHtml(d.wardRangeLabel || d.id) + '</span></strong>' +
           '<span class="badge badge-progress">' + escHtml(poleCnt) + ' ' + escHtml(te ? 'స్తంభాలు' : 'Poles') + '</span></div>' +
-          '<div style="font-size:0.78rem; color:var(--text-secondary);">' + escHtml(te ? 'విభాగ అధికారి' : 'Division Officer') + ': ' + escHtml(d.officerName || '—') + ' • ' + escHtml(te ? 'సెక్షన్లు' : 'Sections') + ': ' +
-          secs.map(function (s) { return escHtml(s.name) + ' (' + escHtml(s.wardRangeText) + ')'; }).join(', ') +
+          '<div style="font-size:0.78rem; color:var(--text-secondary);">' + escHtml(te ? 'విభాగ అధికారి' : 'Division Officer') + ': ' + escHtml(d.headOfficer || '—') + ' • ' + escHtml(te ? 'సెక్షన్లు' : 'Sections') + ': ' +
+          secs.map(function (s) {
+            var sr = Array.isArray(s.wardNumbers) && s.wardNumbers.length ? ('W' + s.wardNumbers[0] + '–W' + s.wardNumbers[s.wardNumbers.length - 1]) : s.id;
+            return escHtml(s.name) + ' (' + escHtml(sr) + ')';
+          }).join(', ') +
           '</div></div>';
       });
       divList.innerHTML = divCards.length ? divCards.join('') : '<div class="rep-empty-box">' + escHtml(te ? 'డివిజన్లు లేవు.' : 'No division records in current scope.') + '</div>';
