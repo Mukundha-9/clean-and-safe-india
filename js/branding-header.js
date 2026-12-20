@@ -106,7 +106,7 @@
       .replace(/'/g, '&#39;');
   }
 
-  function buildBannerHtml(portalKey, lang) {
+  function applyBannerContent(el, portalKey, lang) {
     var info = PORTAL_LABELS[portalKey] || PORTAL_LABELS.gateway;
     var isTe = lang === 'te';
     var projectTitle = isTe ? 'స్మార్ట్ సివిక్ కనెక్ట్ (Smart Civic Connect)' : 'Smart Civic Connect';
@@ -115,7 +115,26 @@
     var leftAlt = isTe ? 'ఆంధ్రప్రదేశ్ ప్రభుత్వ అధికారిక చిహ్నం' : 'Government of Andhra Pradesh Official Emblem';
     var rightAlt = isTe ? 'ఆదిత్య విశ్వవిద్యాలయం అధికారిక లోగో' : 'Aditya University Official Logo';
 
-    return (
+    el.setAttribute('data-resolved-portal', portalKey);
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', 'Smart Civic Connect Official Branding Header');
+
+    var existingInner = el.querySelector('.scc-banner-inner');
+    if (existingInner) {
+      var titleEl = existingInner.querySelector('.scc-project-title');
+      var headEl = existingInner.querySelector('.scc-portal-heading');
+      var subEl = existingInner.querySelector('.scc-portal-subheading');
+      var govImg = existingInner.querySelector('.scc-gov-logo');
+      var colImg = existingInner.querySelector('.scc-college-logo');
+      if (titleEl) titleEl.textContent = projectTitle;
+      if (headEl) headEl.textContent = portalHeading;
+      if (subEl) subEl.textContent = subHeading;
+      if (govImg) govImg.alt = leftAlt;
+      if (colImg) colImg.alt = rightAlt;
+      return;
+    }
+
+    el.innerHTML =
       '<div class="scc-banner-inner">' +
         '<div class="scc-logo-slot scc-logo-slot-left">' +
           '<div class="scc-logo-frame">' +
@@ -132,8 +151,7 @@
             '<img src="' + COLLEGE_LOGO_PATH + '" alt="' + escapeHtml(rightAlt) + '" class="scc-official-logo scc-college-logo" loading="eager" decoding="async" />' +
           '</div>' +
         '</div>' +
-      '</div>'
-    );
+      '</div>';
   }
 
   function renderOfficialBrandingHeaders() {
@@ -142,11 +160,7 @@
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
       var rawKey = el.getAttribute('data-portal-key') || 'gateway';
-      var resolvedKey = resolvePortalKey(rawKey);
-      el.setAttribute('data-resolved-portal', resolvedKey);
-      el.setAttribute('role', 'region');
-      el.setAttribute('aria-label', 'Smart Civic Connect Official Branding Header');
-      el.innerHTML = buildBannerHtml(resolvedKey, lang);
+      applyBannerContent(el, resolvePortalKey(rawKey), lang);
     }
   }
 
@@ -158,9 +172,7 @@
       renderOfficialBrandingHeaders();
       return;
     }
-    var resolvedKey = resolvePortalKey('gateway');
-    gatewayNode.setAttribute('data-resolved-portal', resolvedKey);
-    gatewayNode.innerHTML = buildBannerHtml(resolvedKey, getLang());
+    applyBannerContent(gatewayNode, resolvePortalKey('gateway'), getLang());
   }
 
   global.renderOfficialBrandingHeaders = renderOfficialBrandingHeaders;

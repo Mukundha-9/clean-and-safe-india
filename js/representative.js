@@ -246,6 +246,9 @@
     }
 
     renderRoleSwitcher(activeRole, authorizedRoles, assignedWard);
+    if (typeof window.renderOfficialBrandingHeaders === 'function') {
+      window.renderOfficialBrandingHeaders();
+    }
 
     const deptWrap = document.getElementById('munDeptPerspectiveWrap');
     const deptPills = document.getElementById('munDeptNavPills');
@@ -280,9 +283,6 @@
       if (topSub) topSub.textContent = `${_isTe() ? 'నియంత్రణ గది' : 'Control Room'} • ${repUser.name || _t('common.municipalOfficer')}`;
     }
 
-    if (typeof window.renderOfficialBrandingHeaders === 'function') {
-      window.renderOfficialBrandingHeaders();
-    }
     await window.refreshRepNotificationsBadge();
   };
 
