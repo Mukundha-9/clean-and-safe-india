@@ -19,6 +19,7 @@ import ai_engine
 import llm_adapter
 import kakinada_gis
 import representative_module
+import electricity_module
 
 # ------------------------------------------------------------------------------
 # INDUSTRY-STANDARD PASSWORD SECURITY (SCRYPT WITH PER-USER SALT)
@@ -1149,14 +1150,10 @@ def init_database():
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
         VALUES ('auditor@kakinadamc.gov.in', 'user-kmc-audit', 'P. Srinivas Rao (Chief Municipal Auditor)', ?, 'audit', 'Independent Civic Audit Directorate (Read-Only)', 'KMC-AUDIT-01', 'AU', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
-    cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('grid@kakinadamc.gov.in', 'user-kmc-grid', 'Suresh Babu (Grid Operations Controller)', ?, 'grid', 'Electrical Grid & Streetlight Operations', 'KMC-GRID-01', 'GR', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
-    ''', (hash_password('KmcDemo@2026'),))
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
     cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
-    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'audit', 'grid')")
+    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'audit', 'electricity')")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE jurisdictionWard IS NOT NULL AND jurisdictionWard != '' AND permanentAddress IS NOT NULL AND permanentAddress != ''")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
@@ -1274,6 +1271,7 @@ def init_database():
     ai_engine.init_ai_settings(conn)
     migrate_demo_images_to_real_world(conn)
     representative_module.init_representative_tables(conn, hash_password, verify_password)
+    electricity_module.init_electricity_schema(conn, hash_password)
     # Backfill Kakinada wardNumber / corporatorName / mayorName on baseline seeded KMC records without overwriting existing values
     cursor.execute("SELECT id, ward FROM issues WHERE LOWER(COALESCE(city, '')) = 'kakinada' AND wardNumber IS NULL")
     for k_id, k_ward in cursor.fetchall():
@@ -1751,11 +1749,9 @@ class SSEBroadcastHub:
             # Audit receives read-only oversight updates only
             return event_type in ('ISSUE_CREATED', 'ISSUE_UPDATED', 'ISSUE_ASSIGNED', 'ISSUE_RESOLVED', 'ISSUE_TRANSITIONED', 'RESOLUTION_VERIFIED', 'RESOLUTION_REJECTED'), p
 
-        if dept == 'grid':
-            # Grid operators receive strictly electrical department updates only
-            if str(p.get('department') or '').lower() != 'electricity':
-                return False, None
-            return True, p
+        if dept == 'electricity':
+            # Independent Electricity Department portal receives electrical events & outages only
+            return event_type in ('ELECTRICITY_UPDATED', 'ELECTRICITY_OUTAGE_PUBLISHED') or str(p.get('department') or '').lower() == 'electricity', p
 
         if str(p.get('department') or '').lower() == 'food_safety' and dept not in ('food', 'food_safety'):
             return False, None
@@ -2100,8 +2096,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             elif user_dept == 'audit':
                 where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada')")
 
-            # 3c. Electrical Grid Portal: strictly electricity department grievances only
-            elif user_dept == 'grid':
+            # 3c. Independent Electricity Department Portal: strictly electricity grievances only
+            elif user_dept == 'electricity':
                 where_clauses.append("department = 'electricity'")
 
             # 4. Citizen or Unauthenticated Public View
@@ -2721,61 +2717,60 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(csv_bytes)
             return
 
-        # Dedicated Electrical Grid Portal API (Strictly Scoped to Electricity Operations)
-        if path == '/api/grid/dashboard':
+        # Independent Electricity Department Management APIs (GET)
+        if path == '/api/electricity/public/outages':
+            conn = get_db_connection()
+            req_w = query.get('wardNumber', [None])[0]
+            try:
+                wn_arg = int(req_w) if req_w and str(req_w).strip().isdigit() else None
+            except Exception:
+                wn_arg = None
+            pub_data = electricity_module.get_public_outage_summary(conn, ward_number=wn_arg)
+            conn.close()
+            self.send_json_response(pub_data)
+            return
+
+        if path == '/api/electricity/dashboard':
             conn = get_db_connection()
             auth_user = get_authenticated_user(self, conn)
             if not auth_user:
                 conn.close()
-                self.send_json_response({'success': False, 'error': 'Authentication required for Grid Portal.'}, status=401)
+                self.send_json_response({'success': False, 'error': 'Authentication required for Electricity Department Portal.'}, status=401)
                 return
-            if (auth_user.get('department') or '').lower() != 'grid':
+            if (auth_user.get('department') or '').lower() != 'electricity':
                 conn.close()
-                self.send_json_response({'success': False, 'error': 'Forbidden: Electrical Grid Operator credentials required.'}, status=403)
+                self.send_json_response({'success': False, 'error': 'Forbidden: Electricity Department credentials required.'}, status=403)
                 return
-
-            cur = conn.cursor()
-            cur.execute("SELECT * FROM issues WHERE department = 'electricity' ORDER BY timestamp DESC")
-            elec_issues = []
-            for r in cur.fetchall():
-                it = dict(r)
-                it['upvotedBy'] = json.loads(it.get('upvotedBy') or '[]')
-                it['comments'] = json.loads(it.get('comments') or '[]')
-                elec_issues.append(it)
-
-            cur.execute('''
-                SELECT id, name, department, specialization, currentStatus, tasksCompleted, currentTaskId, operationalCity, operationalWards
-                FROM workers
-                WHERE department = 'electricity'
-            ''')
-            crews = [dict(r) for r in cur.fetchall()]
+            q_flat = {k: (v[0] if isinstance(v, list) else v) for k, v in query.items()}
+            payload, err = electricity_module.get_electricity_dashboard_data(conn, auth_user, q_flat)
             conn.close()
+            if payload == 'FORBIDDEN':
+                self.send_json_response({'success': False, 'error': err}, status=403)
+                return
+            self.send_json_response(payload)
+            return
 
-            feeders = [
-                {'id': 'FEEDER-01', 'name': 'Feeder #1 (Demo: Market Commercial & Cold Storage)', 'voltage': 11.2, 'current': 142.5, 'load': 1.6, 'frequency': 50.02, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
-                {'id': 'FEEDER-02', 'name': 'Feeder #2 (Demo: Bhanugudi & Residential Zone)', 'voltage': 11.1, 'current': 98.4, 'load': 1.1, 'frequency': 50.01, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
-                {'id': 'FEEDER-03', 'name': 'Feeder #3 (Demo: Industrial Agro Estate & Water Works)', 'voltage': 11.3, 'current': 210.0, 'load': 2.4, 'frequency': 49.98, 'status': 'ONLINE', 'breaker': 'CLOSED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'isSimulated': True},
-                {'id': 'FEEDER-04', 'name': 'Feeder #4 (Demo: Ward 12 Residential Main Road)', 'voltage': 10.7, 'current': 0.0, 'load': 0.0, 'frequency': 0.0, 'status': 'OUTAGE', 'breaker': 'TRIPPED', 'substation': 'Kakinada 33/11 KV Central (Simulated)', 'cause': 'Simulated Feeder Outage Demo Scenario', 'assignedLineman': 'Lineman Squad B (Suresh Kumar)', 'etaMinutes': 35, 'isSimulated': True}
-            ]
-            total_el = len(elec_issues)
-            resolved_el = sum(1 for i in elec_issues if str(i.get('status') or '').lower() == 'resolved')
-            active_el = total_el - resolved_el
-            self.send_json_response({
-                'success': True,
-                'isSimulatedTelemetry': True,
-                'dataType': 'SIMULATED_SCADA_DEMO',
-                'telemetryDisclaimer': 'SIMULATED / DEMONSTRATION FEEDER METRICS ONLY — No live utility DISCOM / SCADA connection is configured. Electrical grievance rows below come directly from SQLite.',
-                'kpis': {
-                    'totalElectricalComplaints': total_el,
-                    'activeElectricalComplaints': active_el,
-                    'resolvedElectricalComplaints': resolved_el,
-                    'linemanCrewsCount': len(crews),
-                },
-                'electricalIssues': elec_issues,
-                'linemanCrews': crews,
-                'feeders': feeders,
-                'timestamp': int(time.time() * 1000)
-            })
+        if path.startswith('/api/electricity/poles/'):
+            pole_ref = unquote(path[len('/api/electricity/poles/'):]).strip('/')
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'electricity':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Electricity Department access required.'}, status=403)
+                return
+            payload, err = electricity_module.get_pole_detail(conn, auth_user, pole_ref)
+            conn.close()
+            if payload == 'FORBIDDEN':
+                self.send_json_response({'success': False, 'error': err}, status=403)
+                return
+            if payload == 'NOT_FOUND':
+                self.send_json_response({'success': False, 'error': err}, status=404)
+                return
+            self.send_json_response(payload)
             return
 
         # REST API: GET /api/settings/ai-status
@@ -4104,10 +4099,14 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             broadcast_payload['comments'] = comments
             sse_hub.broadcast('ISSUE_CREATED', broadcast_payload)
 
+            safety_notice = None
+            if dept_key == 'electricity':
+                safety_notice = 'SAFETY WARNING: Stay away from fallen wires, sparking poles, or damaged transformers. Trained Electricity Linemen have been alerted.'
             self.send_json_response({
                 'success': True,
                 'issue': broadcast_payload,
-                'remainingToday': max(0, 2 - current_count)
+                'remainingToday': max(0, 2 - current_count),
+                'safetyWarning': safety_notice
             })
             return
 
@@ -7383,6 +7382,64 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             sse_hub.broadcast('ISSUE_UPDATED', updated_row)
             self.send_json_response({'success': True, 'message': 'Complaint reopened for municipal re-inspection.', 'issue': updated_row})
             return
+
+        # Independent Electricity Department Management APIs (POST)
+        if path in ('/api/electricity/poles', '/api/electricity/tasks/assign', '/api/electricity/outages', '/api/electricity/notifications/publish') or (path.startswith('/api/electricity/tasks/') and path.endswith('/action')):
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required for Electricity Department Portal.'}, status=401)
+                return
+            if (auth_user.get('department') or '').lower() != 'electricity':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only authorized Electricity Department personnel may execute this operation.'}, status=403)
+                return
+
+            if path == '/api/electricity/poles':
+                st_code, payload = electricity_module.create_pole(conn, auth_user, body)
+                conn.close()
+                if st_code == 200:
+                    sse_hub.broadcast('ELECTRICITY_UPDATED', {'entity': 'pole', 'poleCode': payload.get('poleCode')})
+                self.send_json_response(payload, status=st_code)
+                return
+
+            if path == '/api/electricity/tasks/assign':
+                st_code, payload = electricity_module.assign_lineman_task(conn, auth_user, body)
+                conn.close()
+                if st_code == 200:
+                    sse_hub.broadcast('ELECTRICITY_UPDATED', {'entity': 'task', 'taskId': payload.get('taskId')})
+                self.send_json_response(payload, status=st_code)
+                return
+
+            if path.startswith('/api/electricity/tasks/') and path.endswith('/action'):
+                task_id = unquote(path.split('/')[4]).strip()
+                st_code, payload = electricity_module.update_lineman_task_action(conn, auth_user, task_id, body)
+                conn.close()
+                if st_code == 200:
+                    sse_hub.broadcast('ELECTRICITY_UPDATED', {'entity': 'task', 'taskId': task_id, 'status': payload.get('status')})
+                self.send_json_response(payload, status=st_code)
+                return
+
+            if path == '/api/electricity/outages':
+                st_code, payload = electricity_module.create_or_update_outage(conn, auth_user, body)
+                conn.close()
+                if st_code == 200:
+                    sse_hub.broadcast('ELECTRICITY_UPDATED', {'entity': 'outage', 'outageId': payload.get('outageId')})
+                self.send_json_response(payload, status=st_code)
+                return
+
+            if path == '/api/electricity/notifications/publish':
+                st_code, payload, cit_notifs = electricity_module.publish_household_outage_notification(
+                    conn, auth_user, body, citizen_notif_inserter=_insert_citizen_notification
+                )
+                conn.close()
+                if st_code == 200:
+                    sse_hub.broadcast('ELECTRICITY_OUTAGE_PUBLISHED', {'entity': 'notification', 'notificationId': payload.get('notificationId')})
+                    for cn in cit_notifs:
+                        sse_hub.broadcast('CITIZEN_NOTIFICATION', cn)
+                self.send_json_response(payload, status=st_code)
+                return
 
         self.send_json_response({'error': 'Not Found'}, status=404)
 

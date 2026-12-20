@@ -1,0 +1,1388 @@
+"""
+Smart Civic Connect — Independent Electricity Department Management Portal
+Module: electricity_module.py
+
+Implements:
+1. Relational SQLite schema for City -> Division -> Section -> Ward -> Feeder/Transformer -> Pole -> Household hierarchy.
+2. Independent 5-role Electricity Department RBAC hierarchy:
+   - ELEC_ADMIN (City-wide Electricity Administrator)
+   - ELEC_DIVISION_OFFICER (Division-scoped monitoring & oversight)
+   - ELEC_SECTION_OFFICER (Section/Ward operations, lineman dispatch & verification)
+   - ELEC_LINEMAN (Individual field technician — assigned poles & tasks only)
+   - ELEC_CONTROL_OP (Outage monitoring & household notifications)
+3. Unique pole identification registry (e.g. KKD-W01-P001), pole health conditions, preventive maintenance,
+   transformer tracking, lineman workload & verification workflows.
+4. Power Outage Management (Planned maintenance vs emergency failures) & multi-channel household notifications
+   (In-App live delivery + Email when configured + clearly labeled DEMO preview for SMS/WhatsApp).
+5. Outage Analytics computed directly from SQLite operational & demonstration records.
+"""
+
+import json
+import os
+import secrets
+import time
+from datetime import datetime, timedelta, timezone as dt_timezone
+
+try:
+    from zoneinfo import ZoneInfo
+    IST = ZoneInfo("Asia/Kolkata")
+except Exception:
+    IST = dt_timezone(timedelta(hours=5, minutes=30), name="IST")
+
+ELEC_ROLES = (
+    'ELEC_ADMIN',
+    'ELEC_DIVISION_OFFICER',
+    'ELEC_SECTION_OFFICER',
+    'ELEC_LINEMAN',
+    'ELEC_CONTROL_OP',
+)
+
+POLE_CONDITIONS = (
+    'Healthy',
+    'Inspection Required',
+    'Maintenance Required',
+    'Critical',
+    'Under Repair',
+)
+
+TASK_STATUSES = (
+    'ASSIGNED',
+    'ACCEPTED',
+    'IN_PROGRESS',
+    'SUPPORT_REQUESTED',
+    'WORK_COMPLETED',
+    'VERIFIED',
+)
+
+OUTAGE_CATEGORIES = (
+    'Planned maintenance',
+    'Emergency power failure',
+    'Transformer fault',
+    'Distribution line fault',
+    'Damaged electricity pole',
+    'Cable fault',
+    'Localized supply interruption',
+)
+
+OUTAGE_STATUSES = (
+    'SCHEDULED',
+    'ACTIVE',
+    'RESTORATION_IN_PROGRESS',
+    'RESOLVED',
+)
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def fmt_ist(epoch_ms) -> str:
+    if not epoch_ms:
+        return ''
+    try:
+        dt = datetime.fromtimestamp(int(epoch_ms) / 1000.0, tz=IST)
+        return dt.strftime('%Y-%m-%d %I:%M %p IST')
+    except Exception:
+        return ''
+
+
+def init_electricity_schema(conn, hash_password_fn):
+    """Creates additive relational tables and seeds honest labeled Kakinada demonstration data."""
+    cur = conn.cursor()
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_user_profiles (
+            userEmail TEXT PRIMARY KEY COLLATE NOCASE,
+            elecRole TEXT NOT NULL CHECK(elecRole IN ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER', 'ELEC_LINEMAN', 'ELEC_CONTROL_OP')),
+            divisionId TEXT,
+            sectionId TEXT,
+            wardNumbersJson TEXT,
+            linemanCode TEXT,
+            designationTitle TEXT,
+            isActive INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_divisions (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            nameTe TEXT,
+            city TEXT NOT NULL DEFAULT 'Kakinada',
+            headOfficer TEXT,
+            wardRangeLabel TEXT,
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_sections (
+            id TEXT PRIMARY KEY,
+            divisionId TEXT NOT NULL,
+            name TEXT NOT NULL,
+            nameTe TEXT,
+            wardNumbersJson TEXT NOT NULL,
+            sectionOfficerName TEXT,
+            substationName TEXT,
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(divisionId) REFERENCES electricity_divisions(id)
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_feeders (
+            id TEXT PRIMARY KEY,
+            feederCode TEXT UNIQUE NOT NULL,
+            sectionId TEXT NOT NULL,
+            divisionId TEXT NOT NULL,
+            substationName TEXT NOT NULL,
+            name TEXT NOT NULL,
+            voltageKv TEXT NOT NULL DEFAULT '33/11 KV',
+            operationalStatus TEXT NOT NULL DEFAULT 'ACTIVE',
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(sectionId) REFERENCES electricity_sections(id),
+            FOREIGN KEY(divisionId) REFERENCES electricity_divisions(id)
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_transformers (
+            id TEXT PRIMARY KEY,
+            transformerCode TEXT UNIQUE NOT NULL,
+            feederId TEXT NOT NULL,
+            sectionId TEXT NOT NULL,
+            divisionId TEXT NOT NULL,
+            wardNumber INTEGER NOT NULL,
+            location TEXT NOT NULL,
+            capacityKva INTEGER NOT NULL DEFAULT 250,
+            reportedFaultsCount INTEGER NOT NULL DEFAULT 0,
+            operationalStatus TEXT NOT NULL DEFAULT 'Operational',
+            conditionNotes TEXT,
+            lastMaintenanceAt INTEGER,
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(feederId) REFERENCES electricity_feeders(id),
+            FOREIGN KEY(sectionId) REFERENCES electricity_sections(id)
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_poles (
+            id TEXT PRIMARY KEY,
+            poleCode TEXT UNIQUE NOT NULL,
+            wardNumber INTEGER NOT NULL,
+            sectionId TEXT NOT NULL,
+            divisionId TEXT NOT NULL,
+            feederId TEXT NOT NULL,
+            transformerId TEXT NOT NULL,
+            locationLabel TEXT NOT NULL,
+            lat REAL,
+            lng REAL,
+            conditionStatus TEXT NOT NULL DEFAULT 'Healthy' CHECK(conditionStatus IN ('Healthy', 'Inspection Required', 'Maintenance Required', 'Critical', 'Under Repair')),
+            faultStatus TEXT NOT NULL DEFAULT 'No Active Fault',
+            lastInspectionAt INTEGER,
+            assignedLinemanEmail TEXT COLLATE NOCASE,
+            assignedLinemanName TEXT,
+            serviceAreaRef TEXT,
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(sectionId) REFERENCES electricity_sections(id),
+            FOREIGN KEY(transformerId) REFERENCES electricity_transformers(id)
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_poles_ward ON electricity_poles(wardNumber, sectionId, divisionId)')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_lineman_tasks (
+            id TEXT PRIMARY KEY,
+            poleId TEXT NOT NULL,
+            poleCode TEXT NOT NULL,
+            transformerId TEXT,
+            sectionId TEXT NOT NULL,
+            divisionId TEXT NOT NULL,
+            wardNumber INTEGER NOT NULL,
+            locationLabel TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            faultType TEXT NOT NULL DEFAULT 'Maintenance Request',
+            priority TEXT NOT NULL DEFAULT 'medium' CHECK(priority IN ('low', 'medium', 'high', 'critical')),
+            status TEXT NOT NULL DEFAULT 'ASSIGNED' CHECK(status IN ('ASSIGNED', 'ACCEPTED', 'IN_PROGRESS', 'SUPPORT_REQUESTED', 'WORK_COMPLETED', 'VERIFIED')),
+            assignedToEmail TEXT NOT NULL COLLATE NOCASE,
+            assignedToName TEXT NOT NULL,
+            assignedByEmail TEXT COLLATE NOCASE,
+            assignedByName TEXT,
+            citizenIssueId TEXT,
+            beforePhoto TEXT,
+            afterPhoto TEXT,
+            completionNotes TEXT,
+            supportRequestNotes TEXT,
+            verificationNotes TEXT,
+            assignedAt INTEGER NOT NULL,
+            acceptedAt INTEGER,
+            completedAt INTEGER,
+            verifiedAt INTEGER,
+            verifiedByEmail TEXT,
+            slaDeadlineAt INTEGER,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(poleId) REFERENCES electricity_poles(id)
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_tasks_lineman ON electricity_lineman_tasks(assignedToEmail, status, wardNumber)')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_maintenance_history (
+            id TEXT PRIMARY KEY,
+            poleId TEXT,
+            poleCode TEXT,
+            transformerId TEXT,
+            taskId TEXT,
+            wardNumber INTEGER,
+            actionType TEXT NOT NULL,
+            conditionBefore TEXT,
+            conditionAfter TEXT,
+            performedBy TEXT NOT NULL,
+            notes TEXT,
+            photoUrl TEXT,
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_maint_pole ON electricity_maintenance_history(poleId, createdAt)')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_outages (
+            id TEXT PRIMARY KEY,
+            outageRef TEXT UNIQUE NOT NULL,
+            divisionId TEXT NOT NULL,
+            sectionId TEXT NOT NULL,
+            wardNumber INTEGER NOT NULL,
+            affectedArea TEXT NOT NULL,
+            feederId TEXT,
+            transformerId TEXT,
+            relatedPoleCodes TEXT,
+            reason TEXT NOT NULL,
+            category TEXT NOT NULL CHECK(category IN ('Planned maintenance', 'Emergency power failure', 'Transformer fault', 'Distribution line fault', 'Damaged electricity pole', 'Cable fault', 'Localized supply interruption')),
+            isPlanned INTEGER NOT NULL DEFAULT 0,
+            startTime INTEGER NOT NULL,
+            estimatedRestoration INTEGER NOT NULL,
+            actualRestoration INTEGER,
+            responsibleOfficer TEXT NOT NULL,
+            assignedTeam TEXT,
+            status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('SCHEDULED', 'ACTIVE', 'RESTORATION_IN_PROGRESS', 'RESOLVED')),
+            createdByEmail TEXT,
+            createdAt INTEGER NOT NULL,
+            isDemo INTEGER NOT NULL DEFAULT 1
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_outages_ward ON electricity_outages(wardNumber, status, isPlanned)')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_households (
+            id TEXT PRIMARY KEY,
+            serviceAreaRef TEXT NOT NULL,
+            wardNumber INTEGER NOT NULL,
+            sectionId TEXT NOT NULL,
+            poleId TEXT,
+            consumerCount INTEGER NOT NULL DEFAULT 25,
+            channelsJson TEXT NOT NULL,
+            isDemo INTEGER NOT NULL DEFAULT 1,
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_outage_notifications (
+            id TEXT PRIMARY KEY,
+            outageId TEXT NOT NULL,
+            outageRef TEXT,
+            wardNumber INTEGER NOT NULL,
+            affectedArea TEXT NOT NULL,
+            outageType TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            startTime INTEGER NOT NULL,
+            expectedRestoration INTEGER NOT NULL,
+            latestUpdate TEXT NOT NULL,
+            complaintRef TEXT,
+            channelsJson TEXT NOT NULL,
+            deliverySummaryJson TEXT NOT NULL,
+            isSimulatedDemo INTEGER NOT NULL DEFAULT 1,
+            createdByName TEXT NOT NULL,
+            createdAt INTEGER NOT NULL,
+            FOREIGN KEY(outageId) REFERENCES electricity_outages(id)
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_notif_ward ON electricity_outage_notifications(wardNumber, createdAt)')
+
+    cur.execute('''
+        CREATE TABLE IF NOT EXISTS electricity_audit_logs (
+            id TEXT PRIMARY KEY,
+            entityType TEXT NOT NULL,
+            entityId TEXT NOT NULL,
+            divisionId TEXT,
+            sectionId TEXT,
+            wardNumber INTEGER,
+            actorEmail TEXT,
+            actorRole TEXT,
+            actionType TEXT NOT NULL,
+            details TEXT,
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+    cur.execute('CREATE INDEX IF NOT EXISTS idx_elec_audit_ts ON electricity_audit_logs(createdAt)')
+
+    conn.commit()
+    seed_electricity_data(conn, hash_password_fn)
+
+
+def seed_electricity_data(conn, hash_password_fn):
+    """Idempotently seeds Electricity 5-role accounts & labeled demonstration infrastructure."""
+    cur = conn.cursor()
+    ts = now_ms()
+    demo_pw = hash_password_fn('KmcDemo@2026')
+
+    # Clean removal of deprecated Grid test user if created previously
+    cur.execute("DELETE FROM sessions WHERE LOWER(TRIM(email)) = 'grid@kakinadamc.gov.in'")
+    cur.execute("DELETE FROM users WHERE LOWER(TRIM(email)) = 'grid@kakinadamc.gov.in' AND department = 'grid'")
+
+    accounts = [
+        ('elec.admin@kakinadamc.gov.in', 'user-elec-admin', 'K. Narasimha Murthy (Electricity Admin)', 'ELEC_ADMIN', None, None, list(range(1, 67)), 'ELC-ADM-01', 'Superintending Engineer — City Electricity Department', 'EA', 'ALL'),
+        ('elec.div1@kakinadamc.gov.in', 'user-elec-div1', 'M. Padmavathi (Division 1 Officer)', 'ELEC_DIVISION_OFFICER', 'DIV-KKD-NORTH', None, list(range(1, 34)), 'ELC-DIV-01', 'Divisional Engineer — Kakinada North Division', 'D1', 'Wards 1-33'),
+        ('elec.sec12@kakinadamc.gov.in', 'user-elec-sec12', 'V. Satyanarayana (Section 12 Officer)', 'ELEC_SECTION_OFFICER', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 'ELC-SEC-12', 'Assistant Engineer — Market & Gandhi Nagar Section', 'S2', 'Ward 12'),
+        ('lineman.ramesh@kakinadamc.gov.in', 'user-elec-lm1', 'R. Ramesh Kumar (Lineman L1)', 'ELEC_LINEMAN', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', [11, 12, 13, 14], 'ELC-LM-101', 'Field Lineman Technician — Market Section', 'LR', 'Ward 12'),
+        ('lineman.suresh@kakinadamc.gov.in', 'user-elec-lm2', 'P. Suresh Babu (Lineman L2)', 'ELEC_LINEMAN', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', [1, 2, 3, 14, 27], 'ELC-LM-102', 'Senior Lineman Technician — Sarpavaram & Campus', 'LS', 'Ward 1'),
+        ('elec.control@kakinadamc.gov.in', 'user-elec-ctrl', 'A. Swathi (24x7 Control Room Operator)', 'ELEC_CONTROL_OP', None, None, list(range(1, 67)), 'ELC-CTL-01', 'Electricity Control Room & Outage Broadcast Desk', 'EC', 'ALL'),
+    ]
+
+    for email, uid, name, role, div_id, sec_id, wards_l, off_id, title, avatar, jur_ward in accounts:
+        cur.execute('''
+            INSERT OR IGNORE INTO users (
+                email, id, name, password, department, roleTitle, officialId, avatar,
+                civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard,
+                profileCompleted, mustResetPassword, provisionedBy
+            ) VALUES (?, ?, ?, ?, 'electricity', ?, ?, ?, 0, 0, ?, 'Andhra Pradesh', 'Kakinada', ?, 1, 0, 'DEMO_QUICKFILL_ACTIVE')
+        ''', (email, uid, name, demo_pw, title, off_id, avatar, ts, jur_ward))
+
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_user_profiles (
+                userEmail, elecRole, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle, isActive, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (email, role, div_id, sec_id, json.dumps(wards_l), off_id, title, ts))
+
+    # Divisions
+    for did, dname, dte, head, wrange in (
+        ('DIV-KKD-NORTH', 'Kakinada North & Coastal Division (Demo)', 'కాకినాడ ఉత్తర & తీరప్రాంత డివిజన్ (డెమో)', 'M. Padmavathi (DE)', 'Wards 1–33'),
+        ('DIV-KKD-SOUTH', 'Kakinada Central & Port Division (Demo)', 'కాకినాడ సెంట్రల్ & పోర్ట్ డివిజన్ (డెమో)', 'S. Raghavendra (DE)', 'Wards 34–66'),
+    ):
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_divisions (id, name, nameTe, city, headOfficer, wardRangeLabel, isDemo, createdAt)
+            VALUES (?, ?, ?, 'Kakinada', ?, ?, 1, ?)
+        ''', (did, dname, dte, head, wrange, ts))
+
+    # Sections
+    sections = [
+        ('SEC-KKD-SARP', 'DIV-KKD-NORTH', 'Sarpavaram Junction Section (Demo)', 'సర్పవరం సెక్షన్', list(range(1, 11)), 'K. Subba Rao (AE)', '33/11 KV Sarpavaram SS (Demo)'),
+        ('SEC-KKD-MKT', 'DIV-KKD-NORTH', 'Market & Gandhi Nagar Section (Demo)', 'మార్కెట్ & గాంధీ నగర్ సెక్షన్', list(range(11, 21)), 'V. Satyanarayana (AE)', '33/11 KV Kakinada Main SS (Demo)'),
+        ('SEC-KKD-BHN', 'DIV-KKD-NORTH', 'Bhanugudi & Suryaraopet Section (Demo)', 'భానుగుడి సెక్షన్', list(range(21, 34)), 'R. Sireesha (AE)', '33/11 KV Bhanugudi SS (Demo)'),
+        ('SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'Jagannaickpur & Port Section (Demo)', 'జగన్నాథపురం & పోర్ట్ సెక్షన్', list(range(34, 67)), 'D. Prasad (AE)', '33/11 KV Port Feeder SS (Demo)'),
+    ]
+    for sid, did, sname, ste, wnums, sofficer, ss in sections:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_sections (id, divisionId, name, nameTe, wardNumbersJson, sectionOfficerName, substationName, isDemo, createdAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (sid, did, sname, ste, json.dumps(wnums), sofficer, ss, ts))
+
+    # Feeders
+    feeders = [
+        ('FDR-KKD-01', 'KKD-F11-SARP', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', '33/11 KV Sarpavaram SS (Demo)', 'Feeder 01 — Sarpavaram Residential (Demo)', '11 KV', 'ACTIVE'),
+        ('FDR-KKD-02', 'KKD-F12-MKT', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', '33/11 KV Kakinada Main SS (Demo)', 'Feeder 02 — Main Road & Market Zone (Demo)', '11 KV', 'FAULT_REPORTED'),
+        ('FDR-KKD-03', 'KKD-F14-BHN', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', '33/11 KV Bhanugudi SS (Demo)', 'Feeder 03 — Bhanugudi & College Corridor (Demo)', '11 KV', 'ACTIVE'),
+        ('FDR-KKD-04', 'KKD-F36-PORT', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', '33/11 KV Port Feeder SS (Demo)', 'Feeder 04 — Jagannaickpur & Industrial (Demo)', '11 KV', 'ACTIVE'),
+    ]
+    for fid, fcode, sid, did, ss, fname, kv, st in feeders:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_feeders (id, feederCode, sectionId, divisionId, substationName, name, voltageKv, operationalStatus, isDemo, createdAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (fid, fcode, sid, did, ss, fname, kv, st, ts))
+
+    # Transformers (NO fabricated live electrical readings!)
+    transformers = [
+        ('TRF-KKD-W01-01', 'DTR-KKD-W01-01', 'FDR-KKD-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 1, 'Ward 1 Sarpavaram Main Line (Demo Record)', 250, 0, 'Operational', 'Scheduled preventive inspection due this month', ts - 35 * 86400 * 1000),
+        ('TRF-KKD-W02-01', 'DTR-KKD-W02-01', 'FDR-KKD-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 2, 'Ward 2 Ramanayyapeta Cross (Demo Record)', 160, 0, 'Operational', 'Standard distribution unit', ts - 22 * 86400 * 1000),
+        ('TRF-KKD-W12-01', 'DTR-KKD-W12-01', 'FDR-KKD-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Market Commercial Gate (Demo Record)', 315, 2, 'Inspection Required', 'Repeated spark & jumper wear logged', ts - 12 * 86400 * 1000),
+        ('TRF-KKD-W12-02', 'DTR-KKD-W12-02', 'FDR-KKD-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Gandhi Nagar Junction (Demo Record)', 250, 1, 'Operational', 'Driver relay replaced cleanly', ts - 5 * 86400 * 1000),
+        ('TRF-KKD-W14-01', 'DTR-KKD-W14-01', 'FDR-KKD-03', 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 14, 'Ward 14 College Gate Road (Demo Record)', 250, 1, 'Maintenance Completed', 'Bushing oil topped up during shutdown', ts - 3 * 86400 * 1000),
+        ('TRF-KKD-W36-01', 'DTR-KKD-W36-01', 'FDR-KKD-04', 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 36, 'Ward 36 Jagannaickpur Bridge Approach (Demo Record)', 315, 0, 'Operational', 'Routine coastal corrosion check passed', ts - 18 * 86400 * 1000),
+    ]
+    for tid, tcode, fid, sid, did, wno, loc, kva, fcnt, opst, cnotes, lm_at in transformers:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_transformers (
+                id, transformerCode, feederId, sectionId, divisionId, wardNumber, location,
+                capacityKva, reportedFaultsCount, operationalStatus, conditionNotes, lastMaintenanceAt, isDemo, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (tid, tcode, fid, sid, did, wno, loc, kva, fcnt, opst, cnotes, lm_at, ts))
+
+    # Electricity Poles with unique IDs (KKD-WXX-PXXX)
+    poles = [
+        ('POLE-KKD-W01-P001', 'KKD-W01-P001', 1, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'Sarpavaram Junction Road (Demo Pole)', 16.9891, 82.2475, 'Inspection Required', 'Planned insulator preventive inspection', ts - 45 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W01-A'),
+        ('POLE-KKD-W01-P002', 'KKD-W01-P002', 1, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'Sarpavaram Temple Lane (Demo Pole)', 16.9882, 82.2461, 'Healthy', 'No Active Fault', ts - 15 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W01-B'),
+        ('POLE-KKD-W02-P001', 'KKD-W02-P001', 2, 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 'FDR-KKD-01', 'TRF-KKD-W02-01', 'Ramanayyapeta Cross Street (Demo Pole)', 16.9810, 82.2389, 'Healthy', 'No Active Fault', ts - 20 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W02-A'),
+        ('POLE-KKD-W11-P001', 'KKD-W11-P001', 11, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'Lake View East Avenue (Demo Pole)', 16.9665, 82.2442, 'Healthy', 'No Active Fault', ts - 10 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W11-A'),
+        ('POLE-KKD-W12-P001', 'KKD-W12-P001', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'Ward 12 Market Gate Corner (Demo Pole)', 16.9608, 82.2428, 'Critical', 'Low-hanging conductor & jumper flashover', ts - 60 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-MKT'),
+        ('POLE-KKD-W12-P002', 'KKD-W12-P002', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-02', 'Gandhi Nagar Junction Lamp Post (Demo Pole)', 16.9642, 82.2385, 'Healthy', 'LED luminaire restored cleanly', ts - 1 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-GND'),
+        ('POLE-KKD-W12-P003', 'KKD-W12-P003', 12, 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 'FDR-KKD-02', 'TRF-KKD-W12-02', 'Market Road North Sub-span (Demo Pole)', 16.9621, 82.2412, 'Maintenance Required', 'Bracket loosening & stay-wire tension low', ts - 40 * 86400 * 1000, 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'SA-KKD-W12-MKT'),
+        ('POLE-KKD-W14-P001', 'KKD-W14-P001', 14, 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'Bhanugudi College Road Span (Demo Pole)', 16.9531, 82.2348, 'Under Repair', 'Replacing cracked porcelain pin insulator', ts - 8 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W14-A'),
+        ('POLE-KKD-W27-P001', 'KKD-W27-P001', 27, 'SEC-KKD-BHN', 'DIV-KKD-NORTH', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'Cinema Road Ward 27 Feeder Pole (Demo Pole)', 16.9482, 82.2321, 'Healthy', 'No Active Fault', ts - 12 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W27-A'),
+        ('POLE-KKD-W36-P001', 'KKD-W36-P001', 36, 'SEC-KKD-JAG', 'DIV-KKD-SOUTH', 'FDR-KKD-04', 'TRF-KKD-W36-01', 'Jagannaickpur Canal Bank Span (Demo Pole)', 16.9355, 82.2280, 'Healthy', 'No Active Fault', ts - 18 * 86400 * 1000, 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'SA-KKD-W36-A'),
+    ]
+    for p in poles:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_poles (
+                id, poleCode, wardNumber, sectionId, divisionId, feederId, transformerId,
+                locationLabel, lat, lng, conditionStatus, faultStatus, lastInspectionAt,
+                assignedLinemanEmail, assignedLinemanName, serviceAreaRef, isDemo, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (*p, ts))
+
+    # Lineman Assignments
+    tasks = [
+        ('ETSK-2026-001', 'POLE-KKD-W12-P001', 'KKD-W12-P001', 'TRF-KKD-W12-01', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Ward 12 Market Gate Corner (Demo Pole)', 'Replace arcing jumper & elevate 11KV span on KKD-W12-P001', 'Isolate 11KV jumper arc hazard at Ward 12 Market Gate Corner pole and secure conductor.', 'Broken Wire / Arcing Span', 'critical', 'IN_PROGRESS', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 5 * 3600 * 1000, ts - 4 * 3600 * 1000, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 6 * 3600 * 1000),
+        ('ETSK-2026-002', 'POLE-KKD-W12-P003', 'KKD-W12-P003', 'TRF-KKD-W12-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Market Road North Sub-span (Demo Pole)', 'Tighten stay-wire and inspect cross-arm clamp on KKD-W12-P003', 'Tighten loose pole stay-wire and inspect cross-arm clamp stability on KKD-W12-P003.', 'Damaged Pole / Bracket Hardware', 'high', 'ASSIGNED', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 2 * 3600 * 1000, None, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 18 * 3600 * 1000),
+        ('ETSK-2026-003', 'POLE-KKD-W01-P001', 'KKD-W01-P001', 'TRF-KKD-W01-01', 'SEC-KKD-SARP', 'DIV-KKD-NORTH', 1, 'Sarpavaram Junction Road (Demo Pole)', 'Preventive insulator cleaning and earthing resistance test on KKD-W01-P001', 'Clean porcelain pin insulators and verify earthing rod continuity at Sarpavaram Junction pole.', 'Preventive Maintenance', 'medium', 'ACCEPTED', 'lineman.suresh@kakinadamc.gov.in', 'P. Suresh Babu (Lineman L2)', 'elec.admin@kakinadamc.gov.in', 'K. Narasimha Murthy (Electricity Admin)', ts - 12 * 3600 * 1000, ts - 10 * 3600 * 1000, None, None, 'assets/civic/electric_hazard.jpg', None, ts + 24 * 3600 * 1000),
+        ('ETSK-2026-004', 'POLE-KKD-W12-P002', 'KKD-W12-P002', 'TRF-KKD-W12-02', 'SEC-KKD-MKT', 'DIV-KKD-NORTH', 12, 'Gandhi Nagar Junction Lamp Post (Demo Pole)', 'Replaced twin-arm LED driver and tested feeder circuit', 'Completed LED fixture driver swap and restored Ward 12 Gandhi Nagar streetlight illumination.', 'Streetlight / Fixture Fault', 'medium', 'VERIFIED', 'lineman.ramesh@kakinadamc.gov.in', 'R. Ramesh Kumar (Lineman L1)', 'elec.sec12@kakinadamc.gov.in', 'V. Satyanarayana (Section 12 Officer)', ts - 32 * 3600 * 1000, ts - 31 * 3600 * 1000, ts - 10 * 3600 * 1000, ts - 8 * 3600 * 1000, 'assets/civic/electric_hazard.jpg', 'assets/civic/streetlight_fixed.jpg', ts + 16 * 3600 * 1000),
+    ]
+    for tk in tasks:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_lineman_tasks (
+                id, poleId, poleCode, transformerId, sectionId, divisionId, wardNumber, locationLabel,
+                title, description, faultType, priority, status, assignedToEmail, assignedToName,
+                assignedByEmail, assignedByName, assignedAt, acceptedAt, completedAt, verifiedAt,
+                beforePhoto, afterPhoto, slaDeadlineAt, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (*tk, tk[17]))
+
+    # Seed Maintenance History
+    cur.execute('''
+        INSERT OR IGNORE INTO electricity_maintenance_history (
+            id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+            conditionBefore, conditionAfter, performedBy, notes, photoUrl, createdAt
+        ) VALUES
+        ('EMH-2026-001', 'POLE-KKD-W12-P002', 'KKD-W12-P002', 'TRF-KKD-W12-02', 'ETSK-2026-004', 12,
+         'TASK_VERIFIED', 'Maintenance Required', 'Healthy', 'V. Satyanarayana (Section 12 Officer)',
+         'LED driver unit replaced and verified illuminated.', 'assets/civic/streetlight_fixed.jpg', ?),
+        ('EMH-2026-002', 'POLE-KKD-W12-P001', 'KKD-W12-P001', 'TRF-KKD-W12-01', 'ETSK-2026-001', 12,
+         'FAULT_DISPATCHED', 'Inspection Required', 'Critical', 'V. Satyanarayana (Section 12 Officer)',
+         'Assigned Lineman L1 to isolate jumper spark at Market Gate.', 'assets/civic/electric_hazard.jpg', ?)
+    ''', (ts - 8 * 3600 * 1000, ts - 5 * 3600 * 1000))
+
+    # Power Outages (Planned vs Unexpected)
+    outages = [
+        ('OUT-KKD-2026-001', 'KKD-OUT-2026-001', 'DIV-KKD-NORTH', 'SEC-KKD-MKT', 12, 'Market Gate Road & Gandhi Road Lanes (Demo)', 'FDR-KKD-02', 'TRF-KKD-W12-01', 'KKD-W12-P001', 'Emergency line isolation to replace arcing jumper on pole KKD-W12-P001', 'Distribution line fault', 0, ts - 2 * 3600 * 1000, ts + 2 * 3600 * 1000, None, 'V. Satyanarayana (Section 12 Officer)', 'R. Ramesh Kumar (Lineman L1)', 'RESTORATION_IN_PROGRESS', 'elec.control@kakinadamc.gov.in'),
+        ('OUT-KKD-2026-002', 'KKD-OUT-2026-002', 'DIV-KKD-NORTH', 'SEC-KKD-SARP', 1, 'Sarpavaram Junction & Temple Lane (Demo)', 'FDR-KKD-01', 'TRF-KKD-W01-01', 'KKD-W01-P001, KKD-W01-P002', 'Scheduled preventive transformer bushing & insulator maintenance', 'Planned maintenance', 1, ts + 18 * 3600 * 1000, ts + 21 * 3600 * 1000, None, 'K. Subba Rao (AE)', 'P. Suresh Babu (Lineman L2)', 'SCHEDULED', 'elec.admin@kakinadamc.gov.in'),
+        ('OUT-KKD-2026-003', 'KKD-OUT-2026-003', 'DIV-KKD-NORTH', 'SEC-KKD-BHN', 14, 'College Gate Feeder Spur (Demo)', 'FDR-KKD-03', 'TRF-KKD-W14-01', 'KKD-W14-P001', 'Transformer fuse blown and restored after bushing oil top-up', 'Transformer fault', 0, ts - 72 * 3600 * 1000, ts - 68 * 3600 * 1000, ts - 69 * 3600 * 1000, 'R. Sireesha (AE)', 'P. Suresh Babu (Lineman L2)', 'RESOLVED', 'elec.control@kakinadamc.gov.in'),
+    ]
+    for o in outages:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_outages (
+                id, outageRef, divisionId, sectionId, wardNumber, affectedArea, feederId, transformerId,
+                relatedPoleCodes, reason, category, isPlanned, startTime, estimatedRestoration, actualRestoration,
+                responsibleOfficer, assignedTeam, status, createdByEmail, createdAt, isDemo
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        ''', (*o, ts))
+
+    # Household Service Areas (Demo aggregates only; zero PII exposed)
+    households = [
+        ('HH-KKD-W01-A', 'SA-KKD-W01-A', 1, 'SEC-KKD-SARP', 'POLE-KKD-W01-P001', 42),
+        ('HH-KKD-W12-MKT', 'SA-KKD-W12-MKT', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P001', 118),
+        ('HH-KKD-W12-GND', 'SA-KKD-W12-GND', 12, 'SEC-KKD-MKT', 'POLE-KKD-W12-P002', 94),
+        ('HH-KKD-W14-A', 'SA-KKD-W14-A', 14, 'SEC-KKD-BHN', 'POLE-KKD-W14-P001', 65),
+    ]
+    for hid, sa, wno, sid, pid, cnt in households:
+        cur.execute('''
+            INSERT OR IGNORE INTO electricity_households (id, serviceAreaRef, wardNumber, sectionId, poleId, consumerCount, channelsJson, isDemo, createdAt)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        ''', (hid, sa, wno, sid, pid, cnt, json.dumps(['IN_APP', 'SMS_DEMO', 'EMAIL', 'WHATSAPP_DEMO']), ts))
+
+    # Seed initial Household Notification for Ward 12 active outage
+    cur.execute('''
+        INSERT OR IGNORE INTO electricity_outage_notifications (
+            id, outageId, outageRef, wardNumber, affectedArea, outageType, reason,
+            startTime, expectedRestoration, latestUpdate, complaintRef, channelsJson,
+            deliverySummaryJson, isSimulatedDemo, createdByName, createdAt
+        ) VALUES (
+            'ENOTIF-2026-001', 'OUT-KKD-2026-001', 'KKD-OUT-2026-001', 12,
+            'Market Gate Road & Gandhi Road Lanes (Demo)', 'Emergency / Distribution line fault',
+            'Emergency line isolation to replace arcing jumper on pole KKD-W12-P001',
+            ?, ?, 'Lineman L1 on site replacing jumper clamp; isolation active.', 'KKD-OUT-2026-001',
+            ?, ?, 1, 'A. Swathi (24x7 Control Room Operator)', ?
+        )
+    ''', (
+        ts - 2 * 3600 * 1000,
+        ts + 2 * 3600 * 1000,
+        json.dumps(['IN_APP', 'SMS_DEMO', 'EMAIL_DEMO', 'WHATSAPP_DEMO']),
+        json.dumps({'affectedHouseholdsDemoCount': 212, 'inApp': 'LIVE_DELIVERED', 'sms': 'SIMULATED_DEMO_PREVIEW', 'email': 'READY_REQUIRES_SMTP', 'whatsapp': 'SIMULATED_DEMO_PREVIEW'}),
+        ts - 90 * 60 * 1000
+    ))
+
+    conn.commit()
+
+
+def get_elec_profile(conn, auth_user):
+    """Returns server-verified Electricity role & division/section/lineman scope."""
+    if not auth_user or str(auth_user.get('department') or '').lower() != 'electricity':
+        return None
+    email = str(auth_user.get('email') or '').strip().lower()
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM electricity_user_profiles WHERE LOWER(TRIM(userEmail)) = ? AND isActive = 1', (email,))
+    row = cur.fetchone()
+    if not row:
+        return None
+    prof = dict(row)
+    try:
+        prof['wardNumbers'] = json.loads(prof.get('wardNumbersJson') or '[]')
+    except Exception:
+        prof['wardNumbers'] = []
+    return prof
+
+
+def _log_elec_audit(cur, entity_type, entity_id, prof, actor_email, action_type, details, division_id=None, section_id=None, ward_num=None):
+    ts = now_ms()
+    aid = f"EAUD-{ts}-{secrets.randbelow(900) + 100}"
+    cur.execute('''
+        INSERT INTO electricity_audit_logs (
+            id, entityType, entityId, divisionId, sectionId, wardNumber, actorEmail, actorRole, actionType, details, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        aid, entity_type, entity_id,
+        division_id or (prof or {}).get('divisionId'),
+        section_id or (prof or {}).get('sectionId'),
+        ward_num, actor_email, (prof or {}).get('elecRole'),
+        action_type, details, ts
+    ))
+
+
+def _scope_sql_and_params(prof, alias=''):
+    p = f"{alias}." if alias else ""
+    role = prof['elecRole']
+    if role in ('ELEC_ADMIN', 'ELEC_CONTROL_OP'):
+        return '1=1', []
+    if role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        return f"{p}divisionId = ?", [prof['divisionId']]
+    if role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        return f"{p}sectionId = ?", [prof['sectionId']]
+    if role == 'ELEC_LINEMAN':
+        if alias == 't' or alias == '':
+            return f"LOWER(TRIM({p}assignedToEmail)) = ?", [str(prof.get('userEmail') or '').strip().lower()]
+    return '1=0', []
+
+
+def get_electricity_dashboard_data(conn, auth_user, query=None):
+    """Comprehensive role-scoped dashboard payload for the authenticated Electricity user."""
+    prof = get_elec_profile(conn, auth_user)
+    if not prof:
+        return 'FORBIDDEN', 'Unauthorized: Electricity Department account required.'
+    q = query or {}
+    role = prof['elecRole']
+    cur = conn.cursor()
+
+    # Optional hierarchical filters intersected with server-enforced scope
+    req_div = (q.get('divisionId') or '').strip()
+    req_sec = (q.get('sectionId') or '').strip()
+    req_ward = (q.get('wardNumber') or '').strip()
+
+    # Divisions & sections visible to this user
+    if role in ('ELEC_ADMIN', 'ELEC_CONTROL_OP'):
+        cur.execute('SELECT * FROM electricity_divisions ORDER BY id')
+        divisions = [dict(r) for r in cur.fetchall()]
+        cur.execute('SELECT * FROM electricity_sections ORDER BY id')
+        sections = [dict(r) for r in cur.fetchall()]
+    elif role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        cur.execute('SELECT * FROM electricity_divisions WHERE id = ?', (prof['divisionId'],))
+        divisions = [dict(r) for r in cur.fetchall()]
+        cur.execute('SELECT * FROM electricity_sections WHERE divisionId = ? ORDER BY id', (prof['divisionId'],))
+        sections = [dict(r) for r in cur.fetchall()]
+    else:
+        cur.execute('SELECT * FROM electricity_sections WHERE id = ?', (prof.get('sectionId') or '',))
+        sections = [dict(r) for r in cur.fetchall()]
+        div_id = sections[0]['divisionId'] if sections else (prof.get('divisionId') or 'DIV-KKD-NORTH')
+        cur.execute('SELECT * FROM electricity_divisions WHERE id = ?', (div_id,))
+        divisions = [dict(r) for r in cur.fetchall()]
+
+    for s in sections:
+        try:
+            s['wardNumbers'] = json.loads(s.get('wardNumbersJson') or '[]')
+        except Exception:
+            s['wardNumbers'] = []
+
+    # Poles query
+    pole_clauses, pole_params = [], []
+    if role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        pole_clauses.append('p.divisionId = ?')
+        pole_params.append(prof['divisionId'])
+    elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        pole_clauses.append('p.sectionId = ?')
+        pole_params.append(prof['sectionId'])
+    elif role == 'ELEC_LINEMAN':
+        pole_clauses.append('LOWER(TRIM(p.assignedLinemanEmail)) = ?')
+        pole_params.append(str(prof['userEmail']).strip().lower())
+
+    if req_div:
+        pole_clauses.append('p.divisionId = ?')
+        pole_params.append(req_div)
+    if req_sec:
+        pole_clauses.append('p.sectionId = ?')
+        pole_params.append(req_sec)
+    if req_ward.isdigit():
+        pole_clauses.append('p.wardNumber = ?')
+        pole_params.append(int(req_ward))
+
+    p_where = ('WHERE ' + ' AND '.join(pole_clauses)) if pole_clauses else ''
+    cur.execute(f'''
+        SELECT p.*, t.transformerCode, t.location as transformerLocation, f.feederCode, f.substationName, s.name as sectionName
+        FROM electricity_poles p
+        LEFT JOIN electricity_transformers t ON p.transformerId = t.id
+        LEFT JOIN electricity_feeders f ON p.feederId = f.id
+        LEFT JOIN electricity_sections s ON p.sectionId = s.id
+        {p_where}
+        ORDER BY p.wardNumber ASC, p.poleCode ASC
+    ''', pole_params)
+    poles = [dict(r) for r in cur.fetchall()]
+
+    # Lineman Tasks
+    task_clauses, task_params = [], []
+    if role == 'ELEC_LINEMAN':
+        task_clauses.append('LOWER(TRIM(t.assignedToEmail)) = ?')
+        task_params.append(str(prof['userEmail']).strip().lower())
+    elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        task_clauses.append('t.sectionId = ?')
+        task_params.append(prof['sectionId'])
+    elif role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        task_clauses.append('t.divisionId = ?')
+        task_params.append(prof['divisionId'])
+    if req_ward.isdigit():
+        task_clauses.append('t.wardNumber = ?')
+        task_params.append(int(req_ward))
+
+    t_where = ('WHERE ' + ' AND '.join(task_clauses)) if task_clauses else ''
+    cur.execute(f'''
+        SELECT t.*, p.conditionStatus as poleCondition, p.serviceAreaRef
+        FROM electricity_lineman_tasks t
+        LEFT JOIN electricity_poles p ON t.poleId = p.id
+        {t_where}
+        ORDER BY t.createdAt DESC
+    ''', task_params)
+    tasks = [dict(r) for r in cur.fetchall()]
+
+    # Feeders & Transformers
+    ft_clauses, ft_params = [], []
+    if role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        ft_clauses.append('divisionId = ?')
+        ft_params.append(prof['divisionId'])
+    elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        ft_clauses.append('sectionId = ?')
+        ft_params.append(prof['sectionId'])
+    if req_div:
+        ft_clauses.append('divisionId = ?')
+        ft_params.append(req_div)
+    if req_sec:
+        ft_clauses.append('sectionId = ?')
+        ft_params.append(req_sec)
+
+    ft_where = ('WHERE ' + ' AND '.join(ft_clauses)) if ft_clauses else ''
+    cur.execute(f'SELECT * FROM electricity_feeders {ft_where} ORDER BY id', ft_params)
+    feeders = [dict(r) for r in cur.fetchall()]
+
+    trf_clauses = list(ft_clauses)
+    trf_params = list(ft_params)
+    if req_ward.isdigit():
+        trf_clauses.append('wardNumber = ?')
+        trf_params.append(int(req_ward))
+    trf_where = ('WHERE ' + ' AND '.join(trf_clauses)) if trf_clauses else ''
+    cur.execute(f'SELECT * FROM electricity_transformers {trf_where} ORDER BY wardNumber ASC', trf_params)
+    transformers = [dict(r) for r in cur.fetchall()]
+
+    # Outages
+    out_clauses, out_params = [], []
+    if role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        out_clauses.append('divisionId = ?')
+        out_params.append(prof['divisionId'])
+    elif role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        out_clauses.append('sectionId = ?')
+        out_params.append(prof['sectionId'])
+    elif role == 'ELEC_LINEMAN':
+        out_clauses.append('sectionId = ?')
+        out_params.append(prof.get('sectionId') or '')
+    if req_div:
+        out_clauses.append('divisionId = ?')
+        out_params.append(req_div)
+    if req_sec:
+        out_clauses.append('sectionId = ?')
+        out_params.append(req_sec)
+    if req_ward.isdigit():
+        out_clauses.append('wardNumber = ?')
+        out_params.append(int(req_ward))
+    out_where = ('WHERE ' + ' AND '.join(out_clauses)) if out_clauses else ''
+    cur.execute(f'SELECT * FROM electricity_outages {out_where} ORDER BY startTime DESC', out_params)
+    outages = [dict(r) for r in cur.fetchall()]
+
+    # Outage Notifications
+    cur.execute('SELECT * FROM electricity_outage_notifications ORDER BY createdAt DESC LIMIT 50')
+    outage_notifications = []
+    for n in cur.fetchall():
+        nd = dict(n)
+        try:
+            nd['channels'] = json.loads(nd.pop('channelsJson', '[]'))
+        except Exception:
+            nd['channels'] = []
+        try:
+            nd['deliverySummary'] = json.loads(nd.pop('deliverySummaryJson', '{}'))
+        except Exception:
+            nd['deliverySummary'] = {}
+        outage_notifications.append(nd)
+
+    # Lineman Directory & Workload (for Officers/Admin)
+    cur.execute('''
+        SELECT u.email, u.name, up.linemanCode, up.sectionId, up.divisionId
+        FROM electricity_user_profiles up
+        JOIN users u ON LOWER(TRIM(u.email)) = LOWER(TRIM(up.userEmail))
+        WHERE up.elecRole = 'ELEC_LINEMAN' AND up.isActive = 1
+    ''')
+    linemen = [dict(r) for r in cur.fetchall()]
+    if role == 'ELEC_SECTION_OFFICER' and prof.get('sectionId'):
+        linemen = [lm for lm in linemen if lm['sectionId'] == prof['sectionId']]
+    elif role == 'ELEC_DIVISION_OFFICER' and prof.get('divisionId'):
+        linemen = [lm for lm in linemen if lm['divisionId'] == prof['divisionId']]
+
+    now_t = now_ms()
+    workload = []
+    for lm in linemen:
+        lm_email = lm['email'].strip().lower()
+        cur.execute('SELECT status, slaDeadlineAt, assignedAt, completedAt, wardNumber FROM electricity_lineman_tasks WHERE LOWER(TRIM(assignedToEmail)) = ?', (lm_email,))
+        trows = [dict(tr) for tr in cur.fetchall()]
+        tot = len(trows)
+        comp = sum(1 for tr in trows if tr['status'] in ('WORK_COMPLETED', 'VERIFIED'))
+        pend = tot - comp
+        ovd = sum(1 for tr in trows if tr['status'] not in ('WORK_COMPLETED', 'VERIFIED') and tr.get('slaDeadlineAt') and now_t > tr['slaDeadlineAt'])
+        durs = [((tr['completedAt'] - tr['assignedAt']) / 3600000.0) for tr in trows if tr.get('completedAt') and tr.get('assignedAt')]
+        workload.append({
+            **lm,
+            'totalAssigned': tot,
+            'pendingTasks': pend,
+            'completedTasks': comp,
+            'overdueTasks': ovd,
+            'avgCompletionHours': round(sum(durs) / len(durs), 1) if durs else None
+        })
+
+    # Preventive maintenance candidates (Inspection Required / Maintenance Required / Critical)
+    preventive_candidates = [p for p in poles if p['conditionStatus'] in ('Inspection Required', 'Maintenance Required', 'Critical')]
+
+    # Connected citizen electricity hazards from issues table (coordinate view, separate workflow)
+    cur.execute("SELECT id, title, description, location, wardNumber, severity, status, timestamp, imageBefore, imageAfter FROM issues WHERE department = 'electricity' ORDER BY timestamp DESC LIMIT 40")
+    elec_complaints = [dict(r) for r in cur.fetchall()]
+
+    # Outage & Maintenance Analytics computed from real DB records
+    ward_outage_freq = {}
+    planned_cnt = 0
+    unexpected_cnt = 0
+    outage_durations = []
+    for o in outages:
+        w = f"Ward {o['wardNumber']}"
+        ward_outage_freq[w] = ward_outage_freq.get(w, 0) + 1
+        if int(o.get('isPlanned') or 0) == 1 or o.get('category') == 'Planned maintenance':
+            planned_cnt += 1
+        else:
+            unexpected_cnt += 1
+        if o.get('actualRestoration') and o.get('startTime'):
+            outage_durations.append(round(max(0.1, (o['actualRestoration'] - o['startTime']) / 3600000.0), 1))
+
+    pole_fault_counts = {}
+    for t in tasks:
+        pc = t['poleCode']
+        pole_fault_counts[pc] = pole_fault_counts.get(pc, 0) + 1
+
+    # Household summary counts (aggregates only)
+    cur.execute('SELECT SUM(consumerCount) FROM electricity_households')
+    hh_total_demo = int((cur.fetchone()[0]) or 0)
+
+    kpis = {
+        'totalPoles': len(poles),
+        'healthyPoles': sum(1 for p in poles if p['conditionStatus'] == 'Healthy'),
+        'criticalOrFaultPoles': sum(1 for p in poles if p['conditionStatus'] in ('Critical', 'Under Repair', 'Maintenance Required')),
+        'preventiveDuePoles': len(preventive_candidates),
+        'activeOutages': sum(1 for o in outages if o['status'] in ('ACTIVE', 'RESTORATION_IN_PROGRESS')),
+        'scheduledOutages': sum(1 for o in outages if o['status'] == 'SCHEDULED'),
+        'resolvedOutages': sum(1 for o in outages if o['status'] == 'RESOLVED'),
+        'openTasks': sum(1 for t in tasks if t['status'] not in ('VERIFIED',)),
+        'awaitingVerification': sum(1 for t in tasks if t['status'] == 'WORK_COMPLETED'),
+        'transformersCount': len(transformers),
+        'householdsCoveredDemo': hh_total_demo,
+    }
+
+    return {
+        'success': True,
+        'isDemoInfrastructure': True,
+        'demoDisclaimer': 'Demonstration infrastructure & household aggregates are labeled DEMO until connected to verified APEPDCL utility GIS feeds.',
+        'profile': prof,
+        'kpis': kpis,
+        'divisions': divisions,
+        'sections': sections,
+        'feeders': feeders,
+        'transformers': transformers,
+        'poles': poles,
+        'tasks': tasks,
+        'outages': outages,
+        'outageNotifications': outage_notifications,
+        'linemen': linemen,
+        'linemanWorkload': workload,
+        'preventiveCandidates': preventive_candidates,
+        'citizenElectricalComplaints': elec_complaints,
+        'analytics': {
+            'wardOutageFrequency': ward_outage_freq,
+            'plannedOutagesCount': planned_cnt,
+            'unexpectedOutagesCount': unexpected_cnt,
+            'avgOutageDurationHours': round(sum(outage_durations) / len(outage_durations), 1) if outage_durations else None,
+            'repeatedFaultPoles': [{'poleCode': k, 'faultCount': v} for k, v in sorted(pole_fault_counts.items(), key=lambda x: x[1], reverse=True) if v >= 1],
+        },
+    }, None
+
+
+def get_pole_detail(conn, auth_user, pole_code_or_id):
+    prof = get_elec_profile(conn, auth_user)
+    if not prof:
+        return 'FORBIDDEN', 'Unauthorized.'
+    cur = conn.cursor()
+    cur.execute('''
+        SELECT p.*, t.transformerCode, t.location as transformerLocation, t.capacityKva,
+               f.feederCode, f.name as feederName, f.substationName,
+               s.name as sectionName, d.name as divisionName
+        FROM electricity_poles p
+        LEFT JOIN electricity_transformers t ON p.transformerId = t.id
+        LEFT JOIN electricity_feeders f ON p.feederId = f.id
+        LEFT JOIN electricity_sections s ON p.sectionId = s.id
+        LEFT JOIN electricity_divisions d ON p.divisionId = d.id
+        WHERE p.id = ? OR UPPER(p.poleCode) = UPPER(?)
+        LIMIT 1
+    ''', (pole_code_or_id, pole_code_or_id))
+    row = cur.fetchone()
+    if not row:
+        return 'NOT_FOUND', f'Pole {pole_code_or_id} not found.'
+    pole = dict(row)
+
+    role = prof['elecRole']
+    if role == 'ELEC_DIVISION_OFFICER' and pole['divisionId'] != prof.get('divisionId'):
+        return 'FORBIDDEN', 'Pole is outside your Electricity Division.'
+    if role == 'ELEC_SECTION_OFFICER' and pole['sectionId'] != prof.get('sectionId'):
+        return 'FORBIDDEN', 'Pole is outside your Electricity Section.'
+    if role == 'ELEC_LINEMAN' and str(pole.get('assignedLinemanEmail') or '').lower() != str(prof['userEmail']).lower():
+        return 'FORBIDDEN', 'Lineman may inspect assigned poles only.'
+
+    cur.execute('SELECT * FROM electricity_maintenance_history WHERE poleId = ? ORDER BY createdAt DESC LIMIT 30', (pole['id'],))
+    history = [dict(h) for h in cur.fetchall()]
+    cur.execute('SELECT * FROM electricity_lineman_tasks WHERE poleId = ? ORDER BY createdAt DESC LIMIT 20', (pole['id'],))
+    tasks = [dict(t) for t in cur.fetchall()]
+    cur.execute('SELECT serviceAreaRef, consumerCount FROM electricity_households WHERE poleId = ?', (pole['id'],))
+    hh = [dict(x) for x in cur.fetchall()]
+
+    return {'success': True, 'pole': pole, 'maintenanceHistory': history, 'tasks': tasks, 'serviceAreas': hh}, None
+
+
+def create_pole(conn, auth_user, body):
+    prof = get_elec_profile(conn, auth_user)
+    if not prof or prof['elecRole'] not in ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER'):
+        return 403, {'success': False, 'error': 'Forbidden: Only Electricity Officers or Administrator may register poles.'}
+
+    pole_code = str(body.get('poleCode') or '').strip().upper()
+    if not pole_code or len(pole_code) < 5:
+        return 400, {'success': False, 'error': 'Valid Pole Identification Number is required (e.g. KKD-W12-P005).'}
+    try:
+        ward_num = int(body.get('wardNumber') or 0)
+    except Exception:
+        ward_num = 0
+    if ward_num < 1 or ward_num > 66:
+        return 400, {'success': False, 'error': 'Ward number must be between 1 and 66.'}
+
+    section_id = (body.get('sectionId') or prof.get('sectionId') or 'SEC-KKD-MKT').strip()
+    transformer_id = (body.get('transformerId') or 'TRF-KKD-W12-01').strip()
+    location_label = str(body.get('locationLabel') or '').strip()
+    condition = str(body.get('conditionStatus') or 'Healthy').strip()
+    if condition not in POLE_CONDITIONS:
+        condition = 'Healthy'
+    if not location_label:
+        return 400, {'success': False, 'error': 'Pole location description is required.'}
+
+    cur = conn.cursor()
+    cur.execute('SELECT divisionId FROM electricity_sections WHERE id = ?', (section_id,))
+    srow = cur.fetchone()
+    if not srow:
+        return 400, {'success': False, 'error': f'Section {section_id} not found.'}
+    div_id = srow['divisionId']
+
+    if prof['elecRole'] == 'ELEC_DIVISION_OFFICER' and div_id != prof.get('divisionId'):
+        return 403, {'success': False, 'error': 'Cannot register pole outside your Division.'}
+    if prof['elecRole'] == 'ELEC_SECTION_OFFICER' and section_id != prof.get('sectionId'):
+        return 403, {'success': False, 'error': 'Cannot register pole outside your Section.'}
+
+    cur.execute('SELECT feederId FROM electricity_transformers WHERE id = ?', (transformer_id,))
+    trow = cur.fetchone()
+    feeder_id = trow['feederId'] if trow else (body.get('feederId') or 'FDR-KKD-02')
+
+    cur.execute('SELECT id FROM electricity_poles WHERE UPPER(poleCode) = ?', (pole_code,))
+    if cur.fetchone():
+        return 409, {'success': False, 'error': f'Pole ID {pole_code} already exists.'}
+
+    lm_email = (body.get('assignedLinemanEmail') or '').strip().lower() or None
+    lm_name = None
+    if lm_email:
+        cur.execute('SELECT name FROM users WHERE LOWER(TRIM(email)) = ? AND department = "electricity"', (lm_email,))
+        urow = cur.fetchone()
+        if urow:
+            lm_name = urow['name']
+
+    ts = now_ms()
+    pid = f"POLE-{pole_code}"
+    cur.execute('''
+        INSERT INTO electricity_poles (
+            id, poleCode, wardNumber, sectionId, divisionId, feederId, transformerId,
+            locationLabel, lat, lng, conditionStatus, faultStatus, lastInspectionAt,
+            assignedLinemanEmail, assignedLinemanName, serviceAreaRef, isDemo, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        pid, pole_code, ward_num, section_id, div_id, feeder_id, transformer_id,
+        location_label, body.get('lat'), body.get('lng'), condition,
+        str(body.get('faultStatus') or 'No Active Fault'), ts,
+        lm_email, lm_name, str(body.get('serviceAreaRef') or f'SA-KKD-W{ward_num:02d}'),
+        1 if body.get('isDemo', True) else 0, ts
+    ))
+    _log_elec_audit(cur, 'POLE', pid, prof, auth_user.get('email'), 'POLE_REGISTERED', f"Registered pole {pole_code} in Ward {ward_num}", div_id, section_id, ward_num)
+    conn.commit()
+    return 200, {'success': True, 'poleId': pid, 'poleCode': pole_code}
+
+
+def assign_lineman_task(conn, auth_user, body):
+    prof = get_elec_profile(conn, auth_user)
+    if not prof or prof['elecRole'] not in ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER'):
+        return 403, {'success': False, 'error': 'Forbidden: Only Electricity Officers or Administrator can assign linemen.'}
+
+    pole_ref = str(body.get('poleId') or body.get('poleCode') or '').strip()
+    lineman_email = str(body.get('linemanEmail') or body.get('assignedToEmail') or '').strip().lower()
+    title = str(body.get('title') or '').strip()
+    desc = str(body.get('description') or title).strip()
+    fault_type = str(body.get('faultType') or 'Maintenance Request').strip()
+    priority = str(body.get('priority') or 'high').strip().lower()
+    if priority not in ('low', 'medium', 'high', 'critical'):
+        priority = 'high'
+
+    if not pole_ref or not lineman_email or not title:
+        return 400, {'success': False, 'error': 'Pole, target lineman, and task title are required.'}
+
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM electricity_poles WHERE id = ? OR UPPER(poleCode) = UPPER(?)', (pole_ref, pole_ref))
+    prow = cur.fetchone()
+    if not prow:
+        return 404, {'success': False, 'error': f'Pole {pole_ref} not found.'}
+    pole = dict(prow)
+
+    if prof['elecRole'] == 'ELEC_DIVISION_OFFICER' and pole['divisionId'] != prof.get('divisionId'):
+        return 403, {'success': False, 'error': 'Pole belongs to another Division.'}
+    if prof['elecRole'] == 'ELEC_SECTION_OFFICER' and pole['sectionId'] != prof.get('sectionId'):
+        return 403, {'success': False, 'error': 'Pole belongs to another Section.'}
+
+    cur.execute('''
+        SELECT u.name, up.elecRole
+        FROM users u JOIN electricity_user_profiles up ON LOWER(TRIM(u.email)) = LOWER(TRIM(up.userEmail))
+        WHERE LOWER(TRIM(u.email)) = ? AND u.department = 'electricity' AND up.elecRole = 'ELEC_LINEMAN'
+    ''', (lineman_email,))
+    lrow = cur.fetchone()
+    if not lrow:
+        return 400, {'success': False, 'error': 'Target account is not a valid Electricity Lineman.'}
+    lm_name = lrow['name']
+
+    ts = now_ms()
+    tid = f"ETSK-{datetime.now(IST).strftime('%Y')}-{secrets.randbelow(9000) + 1000}"
+    sla_ms = ts + (12 * 3600 * 1000 if priority == 'critical' else 24 * 3600 * 1000)
+    cur.execute('''
+        INSERT INTO electricity_lineman_tasks (
+            id, poleId, poleCode, transformerId, sectionId, divisionId, wardNumber, locationLabel,
+            title, description, faultType, priority, status, assignedToEmail, assignedToName,
+            assignedByEmail, assignedByName, assignedAt, slaDeadlineAt, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ASSIGNED', ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        tid, pole['id'], pole['poleCode'], pole['transformerId'], pole['sectionId'], pole['divisionId'],
+        pole['wardNumber'], pole['locationLabel'], title, desc, fault_type, priority,
+        lineman_email, lm_name, auth_user.get('email'), auth_user.get('name'), ts, sla_ms, ts
+    ))
+
+    new_cond = 'Under Repair' if priority in ('critical', 'high') else 'Maintenance Required'
+    cur.execute('''
+        UPDATE electricity_poles
+        SET assignedLinemanEmail = ?, assignedLinemanName = ?, conditionStatus = ?, faultStatus = ?
+        WHERE id = ?
+    ''', (lineman_email, lm_name, new_cond, fault_type, pole['id']))
+
+    cur.execute('''
+        INSERT INTO electricity_maintenance_history (
+            id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+            conditionBefore, conditionAfter, performedBy, notes, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, 'LINEMAN_ASSIGNED', ?, ?, ?, ?, ?)
+    ''', (
+        f"EMH-{ts}-{secrets.randbelow(900)+100}", pole['id'], pole['poleCode'], pole['transformerId'],
+        tid, pole['wardNumber'], pole['conditionStatus'], new_cond, auth_user.get('name') or 'Officer',
+        f"Assigned to {lm_name}: {title}", ts
+    ))
+
+    _log_elec_audit(cur, 'TASK', tid, prof, auth_user.get('email'), 'LINEMAN_ASSIGNED', f"Assigned {pole['poleCode']} to {lineman_email}", pole['divisionId'], pole['sectionId'], pole['wardNumber'])
+    conn.commit()
+    return 200, {'success': True, 'taskId': tid, 'assignedToName': lm_name, 'poleCode': pole['poleCode']}
+
+
+def update_lineman_task_action(conn, auth_user, task_id, body):
+    """Lineman progress/completion actions OR Officer verification."""
+    prof = get_elec_profile(conn, auth_user)
+    if not prof:
+        return 403, {'success': False, 'error': 'Electricity credentials required.'}
+
+    action = str(body.get('action') or '').strip().upper()
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM electricity_lineman_tasks WHERE id = ?', (task_id,))
+    trow = cur.fetchone()
+    if not trow:
+        return 404, {'success': False, 'error': f'Task {task_id} not found.'}
+    task = dict(trow)
+
+    role = prof['elecRole']
+    u_email = str(auth_user.get('email') or '').strip().lower()
+    ts = now_ms()
+
+    if action == 'VERIFY':
+        if role not in ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER'):
+            return 403, {'success': False, 'error': 'Only Electricity Officers or Administrator may verify completed lineman work.'}
+        if role == 'ELEC_DIVISION_OFFICER' and task['divisionId'] != prof.get('divisionId'):
+            return 403, {'success': False, 'error': 'Task is outside your Division.'}
+        if role == 'ELEC_SECTION_OFFICER' and task['sectionId'] != prof.get('sectionId'):
+            return 403, {'success': False, 'error': 'Task is outside your Section.'}
+        if task['status'] != 'WORK_COMPLETED':
+            return 400, {'success': False, 'error': 'Task must be marked completed by the lineman before verification.'}
+
+        vnotes = str(body.get('notes') or 'Field inspection verified clean & safe.').strip()
+        cur.execute('''
+            UPDATE electricity_lineman_tasks
+            SET status = 'VERIFIED', verifiedAt = ?, verifiedByEmail = ?, verificationNotes = ?
+            WHERE id = ?
+        ''', (ts, u_email, vnotes, task_id))
+        cur.execute('''
+            UPDATE electricity_poles
+            SET conditionStatus = 'Healthy', faultStatus = 'No Active Fault', lastInspectionAt = ?
+            WHERE id = ?
+        ''', (ts, task['poleId']))
+        cur.execute('''
+            INSERT INTO electricity_maintenance_history (
+                id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+                conditionBefore, conditionAfter, performedBy, notes, photoUrl, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, 'WORK_VERIFIED', 'Under Repair', 'Healthy', ?, ?, ?, ?)
+        ''', (
+            f"EMH-{ts}-{secrets.randbelow(900)+100}", task['poleId'], task['poleCode'], task['transformerId'],
+            task_id, task['wardNumber'], auth_user.get('name') or 'Officer', vnotes, task.get('afterPhoto'), ts
+        ))
+        _log_elec_audit(cur, 'TASK', task_id, prof, u_email, 'TASK_VERIFIED', vnotes, task['divisionId'], task['sectionId'], task['wardNumber'])
+        conn.commit()
+        return 200, {'success': True, 'taskId': task_id, 'status': 'VERIFIED'}
+
+    # Lineman-specific operations
+    if role != 'ELEC_LINEMAN':
+        return 403, {'success': False, 'error': 'Forbidden: Only the assigned Lineman can update task field execution.'}
+    if str(task.get('assignedToEmail') or '').strip().lower() != u_email:
+        return 403, {'success': False, 'error': 'Forbidden: Cannot modify another lineman assignment.'}
+
+    notes = str(body.get('notes') or '').strip()
+    after_photo = body.get('afterPhoto')
+    before_photo = body.get('beforePhoto')
+    report_fault_type = str(body.get('faultType') or '').strip()
+
+    if action == 'ACCEPT':
+        cur.execute("UPDATE electricity_lineman_tasks SET status = 'ACCEPTED', acceptedAt = ? WHERE id = ?", (ts, task_id))
+        new_st = 'ACCEPTED'
+    elif action == 'PROGRESS':
+        cur.execute("UPDATE electricity_lineman_tasks SET status = 'IN_PROGRESS', acceptedAt = COALESCE(acceptedAt, ?), completionNotes = COALESCE(NULLIF(?, ''), completionNotes) WHERE id = ?", (ts, notes, task_id))
+        cur.execute("UPDATE electricity_poles SET conditionStatus = 'Under Repair' WHERE id = ?", (task['poleId'],))
+        new_st = 'IN_PROGRESS'
+    elif action == 'REPORT_FAULT':
+        if not notes and not report_fault_type:
+            return 400, {'success': False, 'error': 'Provide fault description (damaged pole / broken wire / transformer issue).'}
+        f_txt = f"{report_fault_type + ': ' if report_fault_type else ''}{notes}"
+        cur.execute("UPDATE electricity_poles SET conditionStatus = 'Critical', faultStatus = ? WHERE id = ?", (f_txt[:180], task['poleId']))
+        cur.execute('''
+            INSERT INTO electricity_maintenance_history (
+                id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+                conditionBefore, conditionAfter, performedBy, notes, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, 'FIELD_FAULT_REPORTED', 'Under Repair', 'Critical', ?, ?, ?)
+        ''', (
+            f"EMH-{ts}-{secrets.randbelow(900)+100}", task['poleId'], task['poleCode'], task['transformerId'],
+            task_id, task['wardNumber'], auth_user.get('name') or 'Lineman', f_txt, ts
+        ))
+        new_st = task['status']
+    elif action == 'REQUEST_SUPPORT':
+        if not notes:
+            return 400, {'success': False, 'error': 'Specify support needed (e.g. bucket van / shutdown permit).'}
+        cur.execute("UPDATE electricity_lineman_tasks SET status = 'SUPPORT_REQUESTED', supportRequestNotes = ? WHERE id = ?", (notes, task_id))
+        new_st = 'SUPPORT_REQUESTED'
+    elif action == 'COMPLETE':
+        if not notes:
+            return 400, {'success': False, 'error': 'Maintenance completion report is required.'}
+        cur.execute('''
+            UPDATE electricity_lineman_tasks
+            SET status = 'WORK_COMPLETED', completedAt = ?, completionNotes = ?,
+                beforePhoto = COALESCE(NULLIF(?, ''), beforePhoto),
+                afterPhoto = COALESCE(NULLIF(?, ''), afterPhoto, 'assets/civic/streetlight_fixed.jpg')
+            WHERE id = ?
+        ''', (ts, notes, before_photo or '', after_photo or '', task_id))
+        cur.execute('''
+            INSERT INTO electricity_maintenance_history (
+                id, poleId, poleCode, transformerId, taskId, wardNumber, actionType,
+                conditionBefore, conditionAfter, performedBy, notes, photoUrl, createdAt
+            ) VALUES (?, ?, ?, ?, ?, ?, 'MAINTENANCE_COMPLETED', 'Under Repair', 'Pending Verification', ?, ?, ?, ?)
+        ''', (
+            f"EMH-{ts}-{secrets.randbelow(900)+100}", task['poleId'], task['poleCode'], task['transformerId'],
+            task_id, task['wardNumber'], auth_user.get('name') or 'Lineman', notes,
+            after_photo or 'assets/civic/streetlight_fixed.jpg', ts
+        ))
+        new_st = 'WORK_COMPLETED'
+    else:
+        return 400, {'success': False, 'error': 'Invalid lineman action.'}
+
+    _log_elec_audit(cur, 'TASK', task_id, prof, u_email, f"LINEMAN_{action}", notes or action, task['divisionId'], task['sectionId'], task['wardNumber'])
+    conn.commit()
+    return 200, {'success': True, 'taskId': task_id, 'status': new_st}
+
+
+def create_or_update_outage(conn, auth_user, body):
+    prof = get_elec_profile(conn, auth_user)
+    if not prof or prof['elecRole'] not in ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER', 'ELEC_CONTROL_OP'):
+        return 403, {'success': False, 'error': 'Forbidden: Outage management requires Electricity Officer or Control Room permissions.'}
+
+    cur = conn.cursor()
+    ts = now_ms()
+
+    # Update status / mark restored workflow
+    outage_id = (body.get('outageId') or '').strip()
+    if outage_id:
+        cur.execute('SELECT * FROM electricity_outages WHERE id = ? OR outageRef = ?', (outage_id, outage_id))
+        orow = cur.fetchone()
+        if not orow:
+            return 404, {'success': False, 'error': 'Outage record not found.'}
+        o = dict(orow)
+        if prof['elecRole'] == 'ELEC_DIVISION_OFFICER' and o['divisionId'] != prof.get('divisionId'):
+            return 403, {'success': False, 'error': 'Outage outside your Division.'}
+        if prof['elecRole'] == 'ELEC_SECTION_OFFICER' and o['sectionId'] != prof.get('sectionId'):
+            return 403, {'success': False, 'error': 'Outage outside your Section.'}
+
+        next_status = str(body.get('status') or '').strip().upper()
+        if next_status not in OUTAGE_STATUSES:
+            return 400, {'success': False, 'error': 'Invalid outage status.'}
+        act_rest = ts if next_status == 'RESOLVED' else o.get('actualRestoration')
+        cur.execute('''
+            UPDATE electricity_outages
+            SET status = ?, actualRestoration = ?, assignedTeam = COALESCE(NULLIF(?, ''), assignedTeam)
+            WHERE id = ?
+        ''', (next_status, act_rest, str(body.get('assignedTeam') or '').strip(), o['id']))
+        _log_elec_audit(cur, 'OUTAGE', o['id'], prof, auth_user.get('email'), f'OUTAGE_{next_status}', str(body.get('updateNote') or next_status), o['divisionId'], o['sectionId'], o['wardNumber'])
+        conn.commit()
+        return 200, {'success': True, 'outageId': o['id'], 'status': next_status}
+
+    # New outage registration
+    try:
+        ward_num = int(body.get('wardNumber') or 0)
+    except Exception:
+        ward_num = 0
+    if ward_num < 1 or ward_num > 66:
+        return 400, {'success': False, 'error': 'Valid ward number (1–66) is required.'}
+
+    category = str(body.get('category') or 'Emergency power failure').strip()
+    if category not in OUTAGE_CATEGORIES:
+        return 400, {'success': False, 'error': 'Unsupported outage category.'}
+
+    affected_area = str(body.get('affectedArea') or '').strip()
+    reason = str(body.get('reason') or '').strip()
+    if not affected_area or not reason:
+        return 400, {'success': False, 'error': 'Affected area and outage reason are required.'}
+
+    section_id = (body.get('sectionId') or prof.get('sectionId') or 'SEC-KKD-MKT').strip()
+    cur.execute('SELECT divisionId FROM electricity_sections WHERE id = ?', (section_id,))
+    srow = cur.fetchone()
+    div_id = srow['divisionId'] if srow else (prof.get('divisionId') or 'DIV-KKD-NORTH')
+
+    if prof['elecRole'] == 'ELEC_DIVISION_OFFICER' and div_id != prof.get('divisionId'):
+        return 403, {'success': False, 'error': 'Cannot register outage outside your Division.'}
+    if prof['elecRole'] == 'ELEC_SECTION_OFFICER' and section_id != prof.get('sectionId'):
+        return 403, {'success': False, 'error': 'Cannot register outage outside your Section.'}
+
+    is_planned = 1 if (category == 'Planned maintenance' or bool(body.get('isPlanned'))) else 0
+    start_ms = int(body.get('startTime') or ts)
+    est_hours = float(body.get('estimatedHours') or 2.5)
+    est_rest_ms = int(body.get('estimatedRestoration') or (start_ms + int(est_hours * 3600 * 1000)))
+    init_status = 'SCHEDULED' if (is_planned and start_ms > ts) else 'ACTIVE'
+
+    out_ref = f"KKD-OUT-{datetime.now(IST).strftime('%Y')}-{secrets.randbelow(900) + 100}"
+    oid = f"OUT-{ts}-{secrets.randbelow(900) + 100}"
+
+    cur.execute('''
+        INSERT INTO electricity_outages (
+            id, outageRef, divisionId, sectionId, wardNumber, affectedArea, feederId, transformerId,
+            relatedPoleCodes, reason, category, isPlanned, startTime, estimatedRestoration, actualRestoration,
+            responsibleOfficer, assignedTeam, status, createdByEmail, createdAt, isDemo
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 1)
+    ''', (
+        oid, out_ref, div_id, section_id, ward_num, affected_area,
+        body.get('feederId') or 'FDR-KKD-02',
+        body.get('transformerId') or 'TRF-KKD-W12-01',
+        str(body.get('relatedPoleCodes') or ''),
+        reason, category, is_planned, start_ms, est_rest_ms,
+        auth_user.get('name') or 'Electricity Officer',
+        str(body.get('assignedTeam') or 'Rapid Lineman Crew'),
+        init_status, auth_user.get('email'), ts
+    ))
+    _log_elec_audit(cur, 'OUTAGE', oid, prof, auth_user.get('email'), 'OUTAGE_REGISTERED', f"{out_ref}: {category} in Ward {ward_num}", div_id, section_id, ward_num)
+    conn.commit()
+    return 200, {'success': True, 'outageId': oid, 'outageRef': out_ref, 'status': init_status, 'isPlanned': is_planned}
+
+
+def publish_household_outage_notification(conn, auth_user, body, citizen_notif_inserter=None):
+    """Publishes multi-channel household power notification (honest DEMO flags for SMS/WhatsApp; real In-App citizen delivery)."""
+    prof = get_elec_profile(conn, auth_user)
+    if not prof or prof['elecRole'] not in ('ELEC_ADMIN', 'ELEC_DIVISION_OFFICER', 'ELEC_SECTION_OFFICER', 'ELEC_CONTROL_OP'):
+        return 403, {'success': False, 'error': 'Forbidden: Insufficient privileges to publish household outage notifications.'}, []
+
+    outage_id = (body.get('outageId') or '').strip()
+    latest_update = str(body.get('latestUpdate') or '').strip()
+    channels = body.get('channels') or ['IN_APP', 'SMS_DEMO', 'EMAIL', 'WHATSAPP_DEMO']
+    if not isinstance(channels, list) or not channels:
+        channels = ['IN_APP']
+    if not outage_id or not latest_update:
+        return 400, {'success': False, 'error': 'Outage reference and latest update message are required.'}, []
+
+    cur = conn.cursor()
+    cur.execute('SELECT * FROM electricity_outages WHERE id = ? OR outageRef = ?', (outage_id, outage_id))
+    orow = cur.fetchone()
+    if not orow:
+        return 404, {'success': False, 'error': 'Outage record not found.'}, []
+    o = dict(orow)
+
+    if prof['elecRole'] == 'ELEC_DIVISION_OFFICER' and o['divisionId'] != prof.get('divisionId'):
+        return 403, {'success': False, 'error': 'Cannot publish notification outside your Division.'}, []
+    if prof['elecRole'] == 'ELEC_SECTION_OFFICER' and o['sectionId'] != prof.get('sectionId'):
+        return 403, {'success': False, 'error': 'Cannot publish notification outside your Section.'}, []
+
+    cur.execute('SELECT SUM(consumerCount) FROM electricity_households WHERE wardNumber = ?', (o['wardNumber'],))
+    hh_cnt = int((cur.fetchone()[0]) or 45)
+
+    ts = now_ms()
+    nid = f"ENOTIF-{ts}-{secrets.randbelow(900) + 100}"
+    o_type = f"{'Planned' if o['isPlanned'] else 'Emergency'} / {o['category']}"
+    smtp_ok = bool(os.environ.get('SMTP_USER') and os.environ.get('SMTP_PASS')) if 'os' in globals() else False
+    del_summary = {
+        'affectedHouseholdsDemoCount': hh_cnt,
+        'inApp': 'LIVE_DELIVERED' if 'IN_APP' in channels else 'NOT_SELECTED',
+        'sms': 'SIMULATED_DEMO_PREVIEW (No SMS gateway configured)' if any('SMS' in str(c).upper() for c in channels) else 'NOT_SELECTED',
+        'whatsapp': 'SIMULATED_DEMO_PREVIEW (No WhatsApp Business API configured)' if any('WHATSAPP' in str(c).upper() for c in channels) else 'NOT_SELECTED',
+        'email': ('READY' if smtp_ok else 'REQUIRES_SMTP_CONFIG') if any('EMAIL' in str(c).upper() for c in channels) else 'NOT_SELECTED',
+    }
+
+    cur.execute('''
+        INSERT INTO electricity_outage_notifications (
+            id, outageId, outageRef, wardNumber, affectedArea, outageType, reason,
+            startTime, expectedRestoration, latestUpdate, complaintRef, channelsJson,
+            deliverySummaryJson, isSimulatedDemo, createdByName, createdAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    ''', (
+        nid, o['id'], o['outageRef'], o['wardNumber'], o['affectedArea'], o_type,
+        o['reason'], o['startTime'], o['estimatedRestoration'], latest_update,
+        o['outageRef'], json.dumps(channels), json.dumps(del_summary),
+        auth_user.get('name') or 'Electricity Control Operator', ts
+    ))
+
+    # Also bridge In-App notification cleanly to Citizen Portal users cleanly (scoped public ward alert)
+    emitted_cit_notifs = []
+    if callable(citizen_notif_inserter) and 'IN_APP' in channels:
+        est_str = fmt_ist(o['estimatedRestoration'])
+        start_str = fmt_ist(o['startTime'])
+        citem = citizen_notif_inserter(
+            cur,
+            recipient_user_id=None,
+            recipient_email=None,
+            recipient_name=None,
+            category='civic',
+            notification_type='ELECTRICITY_OUTAGE_ALERT',
+            related_issue_id=o['outageRef'],
+            ward_number=o['wardNumber'],
+            stall_or_title=f"Ward {o['wardNumber']} Power Outage Notice",
+            title_en=f"Power Update — Ward {o['wardNumber']} ({'Planned' if o['isPlanned'] else 'Emergency'})",
+            title_te=f"విద్యుత్ సరఫరా సమాచారం — వార్డు {o['wardNumber']} ({'ముందస్తు నిర్వహణ' if o['isPlanned'] else 'అత్యవసర అంతరాయం'})",
+            message_en=f"{o['affectedArea']}: {latest_update} Start: {start_str} • Est. Restoration: {est_str}. Ref: {o['outageRef']}",
+            message_te=f"{o['affectedArea']}: {latest_update} ప్రారంభం: {start_str} • పునరుద్ధరణ అంచనా: {est_str}. రిఫరెన్స్: {o['outageRef']}",
+            action_type='VIEW_OUTAGE_UPDATE',
+            action_label_en='View Ward Outage Status',
+            action_label_te='వార్డు విద్యుత్ స్థితి చూడండి',
+            meta={
+                'outageRef': o['outageRef'],
+                'wardNumber': o['wardNumber'],
+                'affectedArea': o['affectedArea'],
+                'outageType': o_type,
+                'reason': o['reason'],
+                'startTime': o['startTime'],
+                'expectedRestoration': o['estimatedRestoration'],
+                'latestUpdate': latest_update,
+                'isSimulatedSmsWhatsappDemo': True,
+                'deliverySummary': del_summary
+            },
+            is_public_alert=1,
+            dedup_key=f"ELEC_OUT_NOTIF:{nid}",
+            created_at=ts
+        )
+        if citem:
+            emitted_cit_notifs.append(citem)
+
+    _log_elec_audit(cur, 'OUTAGE_NOTIFICATION', nid, prof, auth_user.get('email'), 'HOUSEHOLD_NOTIF_PUBLISHED', f"Published to ~{hh_cnt} demo households in Ward {o['wardNumber']}", o['divisionId'], o['sectionId'], o['wardNumber'])
+    conn.commit()
+    return 200, {'success': True, 'notificationId': nid, 'deliverySummary': del_summary, 'isSimulatedDemo': True}, emitted_cit_notifs
+
+
+def get_public_outage_summary(conn, ward_number=None):
+    """Citizen/Household public power outage & scheduled maintenance view (zero household PII exposed)."""
+    cur = conn.cursor()
+    params = []
+    w_sql = ''
+    if ward_number is not None:
+        w_sql = 'WHERE wardNumber = ?'
+        params.append(int(ward_number))
+    cur.execute(f'''
+        SELECT id, outageRef, wardNumber, affectedArea, feederId, relatedPoleCodes,
+               reason, category, isPlanned, startTime, estimatedRestoration, actualRestoration,
+               responsibleOfficer, assignedTeam, status, isDemo
+        FROM electricity_outages
+        {w_sql}
+        ORDER BY CASE status WHEN 'ACTIVE' THEN 1 WHEN 'RESTORATION_IN_PROGRESS' THEN 2 WHEN 'SCHEDULED' THEN 3 ELSE 4 END, startTime DESC
+        LIMIT 60
+    ''', params)
+    outages = [dict(r) for r in cur.fetchall()]
+
+    n_sql = 'WHERE wardNumber = ?' if ward_number is not None else ''
+    cur.execute(f'''
+        SELECT id, outageRef, wardNumber, affectedArea, outageType, reason, startTime,
+               expectedRestoration, latestUpdate, isSimulatedDemo, createdAt
+        FROM electricity_outage_notifications
+        {n_sql}
+        ORDER BY createdAt DESC LIMIT 30
+    ''', params)
+    notifications = [dict(r) for r in cur.fetchall()]
+
+    return {
+        'success': True,
+        'isDemoInfrastructure': True,
+        'safetyNoticeEn': 'SAFETY WARNING: Stay away from fallen electrical wires, leaning poles, or sparking transformers. Never touch or inspect damaged electrical equipment.',
+        'safetyNoticeTe': 'భద్రతా హెచ్చరిక: తెగిపడిన విద్యుత్ తీగలు, దెబ్బతిన్న స్తంభాలు లేదా నిప్పురవ్వలు వచ్చే ట్రాన్స్‌ఫార్మర్లకు దూరంగా ఉండండి. వాటిని తాకవద్దు.',
+        'activeOutages': [o for o in outages if o['status'] in ('ACTIVE', 'RESTORATION_IN_PROGRESS')],
+        'plannedMaintenance': [o for o in outages if int(o.get('isPlanned') or 0) == 1 and o['status'] != 'RESOLVED'],
+        'resolvedOutages': [o for o in outages if o['status'] == 'RESOLVED'],
+        'notifications': notifications,
+    }

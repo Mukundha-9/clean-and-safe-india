@@ -62,7 +62,7 @@
     #citizenMasterView.active,
     #municipalMasterView.active,
     #auditMasterView.active,
-    #gridMasterView.active,
+    #electricityMasterView.active,
     #foodSafetyMasterView.active,
     #workerMasterView.active {
       display: block !important;
@@ -224,9 +224,9 @@
           <span style="font-size: 1.15rem;">📋</span>
           <span data-i18n="auth.tabAudit">Audit Portal</span>
         </button>
-        <button class="auth-tab-btn" data-dept="grid" onclick="window.switchAuthDeptTab('grid')">
+        <button class="auth-tab-btn" data-dept="electricity" onclick="window.switchAuthDeptTab('electricity')">
           <span style="font-size: 1.15rem;">⚡</span>
-          <span data-i18n="auth.tabGrid">Grid Portal</span>
+          <span data-i18n="auth.tabElectricity">Electricity Dept</span>
         </button>
         <button class="auth-tab-btn" data-dept="food" onclick="window.switchAuthDeptTab('food')">
           <span style="font-size: 1.15rem;">🍲</span>
@@ -379,6 +379,19 @@
         </div>
       </div>
 
+      <!-- Electricity Department Role Quick-Fill Bar (Visible in Electricity Login Mode) -->
+      <div id="electricityRoleQuickSelect" class="mun-role-quick-bar" style="display: none;">
+        <div class="mun-rq-label" data-i18n="auth.elecRoleBarLabel">Authorized Electricity Department Accounts (5 Roles):</div>
+        <div class="mun-rq-pills">
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('elec.admin@kakinadamc.gov.in')">⚡ <span data-i18n="elec.roleAdmin">Electricity Admin</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('elec.div1@kakinadamc.gov.in')">🏢 <span data-i18n="elec.roleDiv">Division Officer</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('elec.sec12@kakinadamc.gov.in')">📍 <span data-i18n="elec.roleSec">Section Officer</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('lineman.ramesh@kakinadamc.gov.in')">👷 <span data-i18n="elec.roleLineman1">Lineman (Ramesh)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('lineman.suresh@kakinadamc.gov.in')">👷 <span data-i18n="elec.roleLineman2">Lineman (Suresh)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('elec.control@kakinadamc.gov.in')">📡 <span data-i18n="elec.roleControl">Control Room Op</span></button>
+        </div>
+      </div>
+
       <!-- Authorized First-Login / Password Setup Helper -->
       <div style="margin-top: 0.75rem; text-align: center; font-size: 0.78rem;">
         <a href="javascript:void(0)" onclick="window.togglePasswordSetupPanel()" style="color: var(--accent-info); font-weight: 600; text-decoration: none;">
@@ -520,6 +533,17 @@
             <span class="gov-guide-pill" data-i18n="citizen.guideStep3">3. Track 48h SLA</span>
             <span class="gov-guide-arrow">→</span>
             <span class="gov-guide-pill" data-i18n="citizen.guideStep4">4. Verify Proof / Rate or Reopen</span>
+          </div>
+        </div>
+        <div id="citizenElecOutageStrip" class="gov-pgrs-guide-strip" style="border-left-color: #b45309; background: #fffbeb;">
+          <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+            <span>⚡</span>
+            <strong style="font-size:0.82rem; color:#92400e;" data-i18n="elec.citStripTitle">Ward Power Outages &amp; Electrical Safety</strong>
+            <span id="citizenElecOutageSummaryText" style="font-size:0.78rem; color:#78350f;">Checking ward power status...</span>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.openCitizenPublicOutageModal()" data-i18n="elec.citViewOutagesBtn">View Ward Outages &amp; Schedule</button>
+            <button type="button" class="btn btn-sm btn-primary" style="background:#b91c1c; border-color:#b91c1c;" onclick="window.openEmergencyElectricalReportModal()" data-i18n="elec.citEmergencyReportBtn">Report Fallen Wire / Pole Hazard</button>
           </div>
         </div>
         <!-- Clean Segmented View Controller -->
@@ -1921,31 +1945,41 @@
 
 
   <!-- =========================================================================
-       SECTOR 2C: ELECTRICAL GRID & SUBSTATION PORTAL (STRICTLY ELECTRICITY)
+       SECTOR 2C: INDEPENDENT ELECTRICITY DEPARTMENT MANAGEMENT PORTAL
        ========================================================================= -->
-  <div id="gridMasterView" class="master-dashboard-view">
-    <header class="dashboard-topbar topbar-grid">
+  <div id="electricityMasterView" class="master-dashboard-view">
+    <header class="dashboard-topbar topbar-electricity">
       <div style="display: flex; align-items: center; gap: 0.75rem; min-width: 0;">
         <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
         <div style="min-width: 0;">
-          <div class="topbar-brand-title" data-i18n="grid.brandTitle">Electrical Grid Operations</div>
-          <div class="topbar-brand-subtitle" id="gridTopbarSub" data-i18n="grid.brandSub">33/11 KV Substation &amp; Streetlight Grievance Scope</div>
+          <div class="topbar-brand-title" id="elecTopbarBrandTitle" data-i18n="elec.brandTitle">Electricity Department Portal</div>
+          <div class="topbar-brand-subtitle" id="elecTopbarBrandSub" data-i18n="elec.brandSub">Kakinada Distribution, Poles, Linemen &amp; Outage Management</div>
         </div>
       </div>
 
-      <ul class="dashboard-nav-pills">
-        <li class="dash-nav-pill grid-nav-btn active" data-grid-tab="feeders" onclick="window.switchGridSubTab('feeders')">
-          <span>⚡</span> <span data-i18n="grid.navFeeders">Substation &amp; Feeders</span>
+      <ul class="dashboard-nav-pills" id="elecNavPills">
+        <li class="dash-nav-pill elec-nav-btn active" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">
+          <span>📊</span> <span data-i18n="elec.navOverview">Overview &amp; Hierarchy</span>
         </li>
-        <li class="dash-nav-pill grid-nav-btn" data-grid-tab="tickets" onclick="window.switchGridSubTab('tickets')">
-          <span>💡</span> <span data-i18n="grid.navTickets">Electrical Grievances</span>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">
+          <span>🪧</span> <span data-i18n="elec.navPoles">Poles &amp; Preventive</span>
         </li>
-        <li class="dash-nav-pill grid-nav-btn" data-grid-tab="crews" onclick="window.switchGridSubTab('crews')">
-          <span>👷</span> <span data-i18n="grid.navCrews">Lineman Crews</span>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="lineman" onclick="window.switchElectricityTab('lineman')">
+          <span>👷</span> <span data-i18n="elec.navLineman">Lineman &amp; Tasks</span>
+        </li>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">
+          <span>🔋</span> <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span>
+        </li>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">
+          <span>⚡</span> <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span>
+        </li>
+        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">
+          <span>📈</span> <span data-i18n="elec.navAnalytics">Outage Analytics</span>
         </li>
       </ul>
 
       <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <span id="elecRoleBadge" class="rep-role-static-pill">ELEC_ADMIN</span>
         <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
           <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
           <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
@@ -1962,67 +1996,203 @@
     </header>
 
     <main class="app-container">
-      <div class="power-grid-banner" style="margin-bottom: 1.25rem;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-          <div>
-            <span class="power-status-pill" id="gridSimBadge" data-i18n="grid.simBadge">SIMULATED TELEMETRY ONLY — NO LIVE UTILITY SCADA CONNECTED</span>
-            <h2 style="margin: 0.45rem 0 0.25rem; font-size: 1.25rem;" data-i18n="grid.heroTitle">Kakinada Electrical Grid &amp; Streetlight Monitoring</h2>
-            <p style="margin: 0; font-size: 0.82rem;" data-i18n="grid.heroDesc">Electrical complaint counts come directly from SQLite; 33/11 KV feeder metrics below are labeled demonstration telemetry pending DISCOM integration.</p>
-          </div>
-          <button type="button" class="btn btn-sm btn-outline" onclick="window.renderGridDashboard()" data-i18n="common.refresh">Refresh</button>
+      <div class="rep-hero-banner rep-banner-corporator" style="margin-bottom: 1.15rem;">
+        <div>
+          <div class="rep-eyebrow" id="elecHeroEyebrow" data-i18n="elec.eyebrow">Smart Civic Connect • Independent Electricity Department Portal</div>
+          <h2 class="rep-banner-title" id="elecHeroTitle" data-i18n="elec.heroTitle">City-to-Pole Electricity Distribution &amp; Outage Command</h2>
+          <p class="rep-banner-sub" id="elecHeroSub" data-i18n="elec.heroDesc">Demonstration infrastructure records are clearly labeled DEMO until connected to live utility GIS/SCADA feeds.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshElectricityDashboard()" data-i18n="common.refresh">Refresh</button>
+          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openModal('elecRegisterPoleModal')" data-i18n="elec.btnRegisterPole">+ Register Pole</button>
+          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openElecAssignModal('')" data-i18n="elec.btnAssignLineman">+ Assign Lineman</button>
+          <button type="button" class="btn btn-sm btn-primary elec-outage-writer" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
         </div>
       </div>
 
-      <div id="gridKpiGrid" class="rep-kpi-grid"></div>
+      <!-- Hierarchical Drill-Down Filter Bar: City -> Division -> Section -> Ward -->
+      <div class="rep-panel elec-hierarchy-bar" style="margin-bottom: 1rem; padding: 0.8rem 1rem;">
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+          <div style="font-size: 0.78rem; font-weight: 800; color: var(--text-bright);" data-i18n="elec.hierarchyTitle">
+            Hierarchy Drill-Down: City (Kakinada) → Division → Section → Ward → Pole
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <select id="elecFilterDivision" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+              <option value="">All Authorized Divisions</option>
+            </select>
+            <select id="elecFilterSection" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+              <option value="">All Authorized Sections</option>
+            </select>
+            <select id="elecFilterWard" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+              <option value="">All Wards (1–66)</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.resetElectricityFilters()" data-i18n="common.reset">Reset</button>
+          </div>
+        </div>
+      </div>
 
-      <div id="gridTab_feeders" class="grid-subtab-pane">
+      <div id="elecKpiGrid" class="rep-kpi-grid"></div>
+
+      <!-- Tab 1: Overview & Hierarchy Summary -->
+      <div id="elecTab_overview" class="elec-subtab-pane">
+        <div class="grid-2" style="gap: 1rem;">
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3 data-i18n="elec.divSectionTitle">Divisions &amp; Sections Scope (Demo Hierarchy)</h3>
+                <p data-i18n="elec.divSectionDesc">Click or filter above to drill down from Division to Ward and Pole.</p>
+              </div>
+            </div>
+            <div id="elecHierarchySummaryList" class="rep-card-list"></div>
+          </div>
+          <div class="rep-panel">
+            <div class="rep-panel-header">
+              <div>
+                <h3 data-i18n="elec.citizenHazardsTitle">Citizen Electrical Safety &amp; Fault Reports</h3>
+                <p data-i18n="elec.citizenHazardsDesc">Separate coordination view for fallen wires, damaged poles &amp; sparking hazards.</p>
+              </div>
+            </div>
+            <div id="elecCitizenHazardsList" class="rep-card-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Pole Registry, Health & Preventive Maintenance -->
+      <div id="elecTab_poles" class="elec-subtab-pane" style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
-              <h3 data-i18n="grid.feederTitle">33/11 KV Primary Distribution Feeders (Simulated Demo)</h3>
-              <p data-i18n="grid.feederDesc">Representative feeder telemetry displayed separately from municipal workflows.</p>
+              <h3 data-i18n="elec.polesTitle">Electricity Pole Registry &amp; Health Monitoring</h3>
+              <p data-i18n="elec.polesDesc">Unique pole IDs (KKD-WXX-PXXX), condition status, inspection history &amp; lineman assignment.</p>
+            </div>
+            <input type="text" id="elecPoleSearchInput" class="form-input" style="max-width: 280px;" data-i18n-placeholder="elec.poleSearchPh" placeholder="Search Pole ID (KKD-W12-P001), Ward..." oninput="window.filterElectricityPoles()">
+          </div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="elec.colPoleCode">Pole ID</th>
+                  <th data-i18n="elec.colWardLoc">Ward &amp; Location</th>
+                  <th data-i18n="elec.colInfra">Transformer / Feeder</th>
+                  <th data-i18n="elec.colCondition">Condition</th>
+                  <th data-i18n="elec.colLineman">Assigned Lineman</th>
+                  <th data-i18n="common.actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="elecPolesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rep-panel" style="margin-top: 1.25rem;">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.preventiveTitle">Preventive Maintenance Due List</h3>
+              <p data-i18n="elec.preventiveDesc">Poles flagged Inspection Required, Maintenance Required, or Critical requiring preventive dispatch.</p>
             </div>
           </div>
-          <div class="grid-4" id="dedicatedGridFeederList" style="gap: 1rem;"></div>
-          <h4 style="margin: 1.25rem 0 0.65rem; font-size: 1rem; color: var(--text-bright);" data-i18n="grid.outageBoardTitle">Simulated Outage Restoration Status</h4>
-          <div class="outage-board-grid" id="dedicatedGridOutageList"></div>
+          <div id="elecPreventiveList" class="rep-card-list"></div>
         </div>
       </div>
 
-      <div id="gridTab_tickets" class="grid-subtab-pane" style="display: none;">
+      <!-- Tab 3: Lineman Dashboard & Officer Verification -->
+      <div id="elecTab_lineman" class="elec-subtab-pane" style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
-              <h3 data-i18n="grid.ticketsTitle">Electricity Department Grievances (Live SQLite)</h3>
-              <p data-i18n="grid.ticketsDesc">Scoped strictly to electrical &amp; streetlight complaints across Kakinada.</p>
+              <h3 id="elecTasksHeading" data-i18n="elec.tasksTitle">Lineman Assignments &amp; Maintenance Execution</h3>
+              <p id="elecTasksDesc" data-i18n="elec.tasksDesc">Linemen manage assigned pole jobs and upload completion proof; Section/Division Officers verify closure.</p>
+            </div>
+          </div>
+          <div id="elecTasksCardsGrid" class="rep-card-list"></div>
+        </div>
+
+        <div class="rep-panel" id="elecWorkloadPanel" style="margin-top: 1.25rem;">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.workloadTitle">Lineman Workload &amp; Completion Performance</h3>
+              <p data-i18n="elec.workloadDesc">Live counts per lineman across assigned, pending, completed, and overdue work.</p>
             </div>
           </div>
           <div class="cmd-table-container">
             <table class="cmd-table">
               <thead>
                 <tr>
-                  <th data-i18n="corporator.colTicket">Ticket</th>
-                  <th data-i18n="corporator.colComplaint">Complaint &amp; Location</th>
-                  <th data-i18n="grid.colCrew">Assigned Lineman Squad</th>
-                  <th data-i18n="common.severity">Severity</th>
-                  <th data-i18n="common.status">Status</th>
+                  <th data-i18n="elec.colLineman">Lineman</th>
+                  <th data-i18n="elec.colTotalTasks">Total Assigned</th>
+                  <th data-i18n="kpi.pending">Pending</th>
+                  <th data-i18n="elec.colCompleted">Completed</th>
+                  <th data-i18n="elec.colOverdue">Overdue</th>
+                  <th data-i18n="elec.colAvgTime">Avg Completion</th>
                 </tr>
               </thead>
-              <tbody id="dedicatedGridTicketsBody"></tbody>
+              <tbody id="elecWorkloadBody"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <div id="gridTab_crews" class="grid-subtab-pane" style="display: none;">
+      <!-- Tab 4: Transformers & Feeders (Honest Capacity & Fault Tracking) -->
+      <div id="elecTab_transformers" class="elec-subtab-pane" style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
-              <h3 data-i18n="grid.crewsTitle">Registered Electrical Lineman Crews</h3>
-              <p data-i18n="grid.crewsDesc">Field units assigned to electrical &amp; streetlight operations.</p>
+              <h3 data-i18n="elec.trfTitle">Distribution Transformers &amp; Feeders (Demonstration Inventory)</h3>
+              <p data-i18n="elec.trfDesc">Displays registered capacity, feeder link, operational condition, and fault count without fabricated live sensor readings.</p>
             </div>
           </div>
-          <div id="dedicatedGridCrewsList" class="rep-card-list"></div>
+          <div class="cmd-table-container">
+            <table class="cmd-table">
+              <thead>
+                <tr>
+                  <th data-i18n="elec.colTrfId">Transformer ID</th>
+                  <th data-i18n="elec.colWardLoc">Ward &amp; Location</th>
+                  <th data-i18n="elec.colFeeder">Connected Feeder</th>
+                  <th data-i18n="elec.colCapacity">Capacity</th>
+                  <th data-i18n="elec.colFaults">Reported Faults</th>
+                  <th data-i18n="common.status">Status</th>
+                </tr>
+              </thead>
+              <tbody id="elecTransformersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 5: Power Outage Management & Household Notifications -->
+      <div id="elecTab_outages" class="elec-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.outagesTitle">Power Outage Register (Planned Maintenance vs Emergency Failures)</h3>
+              <p data-i18n="elec.outagesDesc">Track active power failures, scheduled maintenance windows, restoration status, and notify affected households.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary elec-outage-writer" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+          </div>
+          <div id="elecOutagesList" class="rep-card-list"></div>
+        </div>
+
+        <div class="rep-panel" style="margin-top: 1.25rem;">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.notifLogTitle">Published Household Outage Notifications (DEMO Preview + Live In-App)</h3>
+              <p data-i18n="elec.notifLogDesc">In-App notifications are delivered live to Ward citizens; SMS &amp; WhatsApp entries show simulated demonstration previews unless gateway keys are configured.</p>
+            </div>
+          </div>
+          <div id="elecNotificationsLogList" class="rep-card-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 6: Outage & Maintenance Analytics -->
+      <div id="elecTab_analytics" class="elec-subtab-pane" style="display: none;">
+        <div class="rep-panel">
+          <div class="rep-panel-header">
+            <div>
+              <h3 data-i18n="elec.analyticsTitle">Electricity Outage &amp; Maintenance Analytics (Demonstration DB Records)</h3>
+              <p data-i18n="elec.analyticsDesc">Computed strictly from registered outages, pole fault counts, and lineman completion timestamps.</p>
+            </div>
+          </div>
+          <div id="elecAnalyticsContainer"></div>
         </div>
       </div>
     </main>
@@ -3901,6 +4071,287 @@
     </div>
   </div>
 
+  <!-- Electricity Department Modals -->
+  <div class="modal-overlay" id="elecPoleDetailModal">
+    <div class="modal-box modal-lg" style="max-width: 720px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 id="elecPoleDetailTitle" style="margin: 0; font-size: 1.15rem; color: var(--text-bright);">Pole Infrastructure Record</h3>
+          <p id="elecPoleDetailSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);">Demonstration infrastructure &amp; maintenance history</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecPoleDetailModal')">✕</button>
+      </div>
+      <div class="modal-body" id="elecPoleDetailBody" style="padding: 1.15rem 1.35rem; max-height: 80vh; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="elecRegisterPoleModal">
+    <div class="modal-box" style="max-width: 560px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="elec.regPoleTitle">Register Electricity Pole</h3>
+          <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary);" data-i18n="elec.regPoleSub">Assign unique Pole ID (e.g. KKD-W12-P008), Ward &amp; Transformer link</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecRegisterPoleModal')">✕</button>
+      </div>
+      <form onsubmit="window.submitElecRegisterPole(event)">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label" data-i18n="elec.colPoleCode">Pole ID *</label>
+              <input type="text" id="elecNewPoleCode" class="form-input" placeholder="e.g. KKD-W12-P008" required>
+            </div>
+            <div>
+              <label class="form-label" data-i18n="common.ward">Ward (1–66) *</label>
+              <input type="number" id="elecNewPoleWard" class="form-input" min="1" max="66" value="12" required>
+            </div>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label">Section *</label>
+              <select id="elecNewPoleSection" class="form-select"></select>
+            </div>
+            <div>
+              <label class="form-label">Transformer</label>
+              <select id="elecNewPoleTransformer" class="form-select"></select>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" data-i18n="elec.colWardLoc">Pole Location / Landmark *</label>
+            <input type="text" id="elecNewPoleLoc" class="form-input" placeholder="e.g. Market Cross Road Lamp Post #8" required>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label" data-i18n="elec.colCondition">Condition Status</label>
+              <select id="elecNewPoleCond" class="form-select">
+                <option value="Healthy">Healthy</option>
+                <option value="Inspection Required">Inspection Required</option>
+                <option value="Maintenance Required">Maintenance Required</option>
+                <option value="Critical">Critical</option>
+                <option value="Under Repair">Under Repair</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" data-i18n="elec.colLineman">Assigned Lineman</label>
+              <select id="elecNewPoleLineman" class="form-select"></select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecRegisterPoleModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="common.submit">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="elecAssignLinemanModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="elec.assignTitle">Assign Lineman to Pole</h3>
+          <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary);" data-i18n="elec.assignSub">Dispatch maintenance or fault repair work order</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecAssignLinemanModal')">✕</button>
+      </div>
+      <form onsubmit="window.submitElecAssignLineman(event)">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label" data-i18n="elec.colPoleCode">Pole ID *</label>
+              <select id="elecAssignPoleSelect" class="form-select" required></select>
+            </div>
+            <div>
+              <label class="form-label" data-i18n="elec.colLineman">Lineman *</label>
+              <select id="elecAssignLinemanSelect" class="form-select" required></select>
+            </div>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label">Fault / Maintenance Type</label>
+              <select id="elecAssignFaultType" class="form-select">
+                <option value="Preventive Maintenance">Preventive Maintenance</option>
+                <option value="Damaged Pole / Bracket Hardware">Damaged Pole / Bracket Hardware</option>
+                <option value="Broken Wire / Arcing Span">Broken Wire / Arcing Span</option>
+                <option value="Transformer Fault">Transformer Fault</option>
+                <option value="Streetlight / Fixture Fault">Streetlight / Fixture Fault</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" data-i18n="common.severity">Priority</label>
+              <select id="elecAssignPriority" class="form-select">
+                <option value="medium">Medium</option>
+                <option value="high" selected>High</option>
+                <option value="critical">Critical Safety Hazard</option>
+                <option value="low">Low (Routine)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Work Instruction / Title *</label>
+            <input type="text" id="elecAssignTitle" class="form-input" placeholder="e.g. Inspect cross-arm and replace pin insulator" required>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecAssignLinemanModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="elec.btnAssignLineman">Assign Lineman</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="elecLinemanActionModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 id="elecLmActionTitle" style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">Update Lineman Work</h3>
+          <p id="elecLmActionSub" style="margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary);">Submit progress, fault details, support request, or completion proof</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecLinemanActionModal')">✕</button>
+      </div>
+      <form onsubmit="window.submitElecLinemanModalAction(event)">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+          <input type="hidden" id="elecLmTaskId">
+          <div>
+            <label class="form-label">Action Type *</label>
+            <select id="elecLmActionSelect" class="form-select" required>
+              <option value="PROGRESS">Update Work In Progress</option>
+              <option value="REPORT_FAULT">Report Damaged Pole / Broken Wire / Transformer Fault</option>
+              <option value="REQUEST_SUPPORT">Request Additional Technical Support</option>
+              <option value="COMPLETE">Submit Maintenance Completion Report</option>
+            </select>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label">Before Photo URL (optional)</label>
+              <input type="text" id="elecLmBeforePhoto" class="form-input" placeholder="assets/civic/electric_hazard.jpg">
+            </div>
+            <div>
+              <label class="form-label">After Photo URL (for completion)</label>
+              <input type="text" id="elecLmAfterPhoto" class="form-input" value="assets/civic/streetlight_fixed.jpg">
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Field Observations / Completion Report *</label>
+            <textarea id="elecLmNotes" class="form-textarea" rows="3" required placeholder="Describe field work performed, fault found, or support needed..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecLinemanActionModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="common.submit">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="elecRegisterOutageModal">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="elec.regOutageTitle">Register Power Outage / Maintenance</h3>
+          <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary);" data-i18n="elec.regOutageSub">Record planned maintenance or unexpected emergency outage</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecRegisterOutageModal')">✕</button>
+      </div>
+      <form onsubmit="window.submitElecRegisterOutage(event)">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label" data-i18n="common.ward">Ward (1–66) *</label>
+              <input type="number" id="elecOutWard" class="form-input" min="1" max="66" value="12" required>
+            </div>
+            <div>
+              <label class="form-label" data-i18n="common.category">Outage Category *</label>
+              <select id="elecOutCategory" class="form-select" required>
+                <option value="Planned maintenance">Planned maintenance</option>
+                <option value="Emergency power failure">Emergency power failure</option>
+                <option value="Transformer fault">Transformer fault</option>
+                <option value="Distribution line fault">Distribution line fault</option>
+                <option value="Damaged electricity pole">Damaged electricity pole</option>
+                <option value="Cable fault">Cable fault</option>
+                <option value="Localized supply interruption">Localized supply interruption</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label">Section *</label>
+              <select id="elecOutSection" class="form-select"></select>
+            </div>
+            <div>
+              <label class="form-label">Est. Duration (Hours)</label>
+              <input type="number" id="elecOutHours" class="form-input" step="0.5" min="0.5" max="48" value="2.5">
+            </div>
+          </div>
+          <div class="grid-2" style="gap: 0.65rem;">
+            <div>
+              <label class="form-label">Affected Area / Locality *</label>
+              <input type="text" id="elecOutArea" class="form-input" placeholder="e.g. Market Gate Lanes 1-4" required>
+            </div>
+            <div>
+              <label class="form-label">Related Pole ID(s)</label>
+              <input type="text" id="elecOutPoles" class="form-input" placeholder="e.g. KKD-W12-P001">
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Outage Reason &amp; Assigned Team *</label>
+            <textarea id="elecOutReason" class="form-textarea" rows="2" required placeholder="Explain cause or scheduled work..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecRegisterOutageModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="elec.btnRegisterOutage">Register Outage</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="elecPublishNotifModal">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="elec.pubNotifTitle">Publish Household Power Notification</h3>
+          <p style="margin: 2px 0 0; font-size: 0.75rem; color: var(--text-secondary);" data-i18n="elec.pubNotifSub">In-App alert delivers live; SMS &amp; WhatsApp display simulated DEMO previews unless configured.</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('elecPublishNotifModal')">✕</button>
+      </div>
+      <form onsubmit="window.submitElecPublishNotif(event)">
+        <div class="modal-body" style="padding: 1.1rem 1.35rem; display: flex; flex-direction: column; gap: 0.7rem;">
+          <input type="hidden" id="elecPubOutageId">
+          <div id="elecPubOutageInfo" style="font-size: 0.82rem; font-weight: 700; color: var(--text-bright);"></div>
+          <div>
+            <label class="form-label">Latest Household Advisory Message *</label>
+            <textarea id="elecPubMessage" class="form-textarea" rows="3" required placeholder="e.g. Feeder isolation active for repair. Expected supply restoration by 05:30 PM IST."></textarea>
+          </div>
+          <div style="font-size: 0.76rem; color: var(--text-secondary); background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.6rem 0.75rem; border-radius: 8px;">
+            <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="IN_APP" checked> In-App (LIVE)</label>
+            <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="EMAIL"> Email</label>
+            <label style="display:inline-flex; align-items:center; gap:0.3rem; margin-right:0.75rem;"><input type="checkbox" class="elec-chan-chk" value="SMS_DEMO" checked> SMS (DEMO)</label>
+            <label style="display:inline-flex; align-items:center; gap:0.3rem;"><input type="checkbox" class="elec-chan-chk" value="WHATSAPP_DEMO" checked> WhatsApp (DEMO)</label>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 0.85rem 1.35rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.6rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.closeModal('elecPublishNotifModal')" data-i18n="common.cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" data-i18n="elec.pubNotifBtn">Publish Household Alert</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Citizen Public Ward Outages & Electrical Safety Modal -->
+  <div class="modal-overlay" id="citizenPublicOutageModal">
+    <div class="modal-box modal-lg" style="max-width: 720px;">
+      <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
+        <div>
+          <h3 style="margin: 0; font-size: 1.15rem; color: var(--text-bright);" data-i18n="elec.citModalTitle">Ward Power Outages &amp; Scheduled Maintenance</h3>
+          <p style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="elec.citModalSub">Public electricity outage advisories, restoration updates &amp; safety warnings</p>
+        </div>
+        <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('citizenPublicOutageModal')">✕</button>
+      </div>
+      <div class="modal-body" id="citizenPublicOutageBody" style="padding: 1.15rem 1.35rem; max-height: 80vh; overflow-y: auto;"></div>
+    </div>
+  </div>
+
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Cache Invalidation & Direct Refresh Script -->
@@ -3912,7 +4363,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v54.0.0') {
+            if (name !== 'clean-safe-india-v55.0.0') {
               caches.delete(name);
             }
           });
@@ -3922,9 +4373,10 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=54.0.0"></script>
-  <script src="js/bundle.js?v=54.0.0"></script>
-  <script src="js/representative.js?v=54.0.0"></script>
-  <script src="js/civic-chatbot.js?v=54.0.0"></script>
+  <script src="js/i18n.js?v=55.0.0"></script>
+  <script src="js/bundle.js?v=55.0.0"></script>
+  <script src="js/representative.js?v=55.0.0"></script>
+  <script src="js/electricity.js?v=55.0.0"></script>
+  <script src="js/civic-chatbot.js?v=55.0.0"></script>
 </body>
 </html>

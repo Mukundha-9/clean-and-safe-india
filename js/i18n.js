@@ -453,10 +453,16 @@
             window.refreshDedicatedAuditDashboard();
           }
         }
-        if (typeof window.renderGridDashboard === 'function') {
-          const gridView = document.getElementById('gridMasterView');
-          if (gridView && gridView.classList.contains('active')) {
-            window.renderGridDashboard();
+        if (typeof window.refreshElectricityDashboard === 'function') {
+          const elecView = document.getElementById('electricityMasterView');
+          if (elecView && elecView.classList.contains('active')) {
+            window.refreshElectricityDashboard();
+          }
+        }
+        if (typeof window.loadCitizenPublicOutageStrip === 'function') {
+          const citView = document.getElementById('citizenMasterView');
+          if (citView && citView.classList.contains('active')) {
+            window.loadCitizenPublicOutageStrip();
           }
         }
       }

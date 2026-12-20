@@ -594,8 +594,27 @@ def enrich_auth_context(conn, auth_user: dict) -> dict:
     # Non-municipal users do not get municipal representative roles
     if dept != 'municipal':
         auth_user['authorizedRoles'] = []
-        auth_user['activeRole'] = dept.upper() if dept else 'CITIZEN'
         auth_user['assignedWardNumber'] = None
+        if dept == 'electricity':
+            cur = conn.cursor()
+            cur.execute('''
+                SELECT elecRole, divisionId, sectionId, wardNumbersJson, linemanCode, designationTitle
+                FROM electricity_user_profiles
+                WHERE LOWER(TRIM(userEmail)) = ? AND isActive = 1
+            ''', (email,))
+            e_row = cur.fetchone()
+            if e_row:
+                ep = dict(e_row)
+                try:
+                    ep['wardNumbers'] = json.loads(ep.pop('wardNumbersJson', '[]') or '[]')
+                except Exception:
+                    ep['wardNumbers'] = []
+                auth_user['activeRole'] = ep['elecRole']
+                auth_user['electricityProfile'] = ep
+            else:
+                auth_user['activeRole'] = 'ELEC_LINEMAN'
+        else:
+            auth_user['activeRole'] = dept.upper() if dept else 'CITIZEN'
         return auth_user
 
     if not roles:

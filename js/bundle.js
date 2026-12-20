@@ -181,12 +181,12 @@
       password: 'KmcDemo@2026',
       role: 'AUDITOR'
     },
-    grid: {
-      department: 'grid',
-      deptTitle: 'Electrical Grid & Substation Operations',
-      email: 'grid@kakinadamc.gov.in',
+    electricity: {
+      department: 'electricity',
+      deptTitle: 'Electricity Department Portal',
+      email: 'elec.admin@kakinadamc.gov.in',
       password: 'KmcDemo@2026',
-      role: 'GRID_OPERATOR'
+      role: 'ELEC_ADMIN'
     }
   };
 
@@ -5514,6 +5514,9 @@
       if (typeof window.fetchCitizenNotifications === 'function') {
         window.fetchCitizenNotifications(true);
       }
+      if (typeof window.loadCitizenPublicOutageStrip === 'function') {
+        window.loadCitizenPublicOutageStrip();
+      }
     } else if (sessionDept === 'municipal') {
       const mView = document.getElementById('municipalMasterView');
       if (mView) mView.classList.add('active');
@@ -5532,12 +5535,12 @@
       if (typeof window.refreshDedicatedAuditDashboard === 'function') {
         window.refreshDedicatedAuditDashboard();
       }
-    } else if (sessionDept === 'grid') {
-      const gView = document.getElementById('gridMasterView');
-      if (gView) gView.classList.add('active');
+    } else if (sessionDept === 'electricity') {
+      const eView = document.getElementById('electricityMasterView');
+      if (eView) eView.classList.add('active');
       if (typeof window.initRealtimeSSE === 'function') window.initRealtimeSSE();
-      if (typeof window.renderGridDashboard === 'function') {
-        window.renderGridDashboard();
+      if (typeof window.refreshElectricityDashboard === 'function') {
+        window.refreshElectricityDashboard();
       }
     } else if (sessionDept === 'food') {
       const fView = document.getElementById('foodSafetyMasterView');
@@ -7663,10 +7666,12 @@
     const emailInput = document.getElementById('authEmailInput');
     const demoEmailEl = document.getElementById('demoCredsEmail');
     const munQuickSel = document.getElementById('municipalRoleQuickSelect');
+    const elecQuickSel = document.getElementById('electricityRoleQuickSelect');
     const deptAcc = SYSTEM_ACCOUNTS[dept] || SYSTEM_ACCOUNTS.citizen;
 
     if (dept === 'citizen') {
       if (munQuickSel) munQuickSel.style.display = 'none';
+      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && deptAcc.email) demoEmailEl.textContent = deptAcc.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderCitizen', 'Citizen Portal Login');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescCitizen', 'Report civic issues, track 48h SLA & earn citizen credits');
@@ -7682,6 +7687,7 @@
       if (emailInput) emailInput.placeholder = "e.g. yourname@gmail.com";
       window.switchCitizenAuthSubMode('signin');
     } else if (dept === 'municipal') {
+      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'flex';
       if (registerHint) registerHint.style.display = 'none';
@@ -7692,6 +7698,7 @@
       window.switchMunicipalAuthSubMode('admin');
     } else if (dept === 'food') {
       if (munQuickSel) munQuickSel.style.display = 'none';
+      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && SYSTEM_ACCOUNTS.food) demoEmailEl.textContent = SYSTEM_ACCOUNTS.food.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderFood', 'Food Safety Authority (FSO) Login');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescFood', 'Official food hygiene inspections & digital QR certification');
@@ -7711,6 +7718,7 @@
       if (regForm) regForm.style.display = 'none';
     } else if (dept === 'audit') {
       if (munQuickSel) munQuickSel.style.display = 'none';
+      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (demoEmailEl && SYSTEM_ACCOUNTS.audit) demoEmailEl.textContent = SYSTEM_ACCOUNTS.audit.email;
       if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderAudit', 'Audit Directorate Login (Read-Only)');
       if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescAudit', 'Independent review of SLA compliance, delayed complaints, and officer accountability');
@@ -7728,26 +7736,28 @@
       const regForm = document.getElementById('authRegisterForm');
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
-    } else if (dept === 'grid') {
+    } else if (dept === 'electricity') {
       if (munQuickSel) munQuickSel.style.display = 'none';
-      if (demoEmailEl && SYSTEM_ACCOUNTS.grid) demoEmailEl.textContent = SYSTEM_ACCOUNTS.grid.email;
-      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderGrid', 'Electrical Grid & Substation Login');
-      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescGrid', 'Monitor electrical complaints, lineman crews, and substation feeder status');
+      if (elecQuickSel) elecQuickSel.style.display = 'block';
+      if (demoEmailEl && SYSTEM_ACCOUNTS.electricity) demoEmailEl.textContent = SYSTEM_ACCOUNTS.electricity.email;
+      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderElectricity', 'Electricity Department Login');
+      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescElectricity', 'City-to-pole distribution maintenance, lineman dispatch & outage advisories');
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-worker";
         submitBtn.style.background = "#1d4ed8";
         submitBtn.style.color = "#ffffff";
-        submitBtn.innerHTML = `<span>⚡</span> ${_bI18n('auth.btnLoginGrid', 'Access Electrical Grid Portal')}`;
+        submitBtn.innerHTML = `<span>⚡</span> ${_bI18n('auth.btnLoginElectricity', 'Access Electricity Department Portal')}`;
       }
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'none';
       if (registerHint) registerHint.style.display = 'none';
-      if (emailInput) emailInput.placeholder = "e.g. grid@kakinadamc.gov.in";
+      if (emailInput) emailInput.placeholder = "e.g. elec.admin@kakinadamc.gov.in";
       const signInForm = document.getElementById('authLoginForm');
       const regForm = document.getElementById('authRegisterForm');
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
     } else if (dept === 'worker') {
+      if (elecQuickSel) elecQuickSel.style.display = 'none';
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'flex';
       if (registerHint) registerHint.style.display = 'none';
@@ -12779,113 +12789,4 @@
     const deptRows = depts.map(d => `<tr><td>${escHtml(_bDept(d.department, d.deptName))}</td><td>${d.total}</td><td>${d.resolved}</td><td>${d.delayed}</td><td>${d.slaCompliancePct}%</td></tr>`).join('');
     win.document.write(`<!DOCTYPE html><html lang="${te ? 'te' : 'en'}"><head><meta charset="utf-8"><title>KMC Audit Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}h1{color:#0b3b75;border-bottom:2px solid #0b3b75;padding-bottom:8px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px;}th{background:#f1f5f9;}</style></head><body><h1>Smart Civic Connect — ${escHtml(te ? 'కాకినాడ మున్సిపల్ కార్పొరేషన్ ఆడిట్ సారాంశ నివేదిక' : 'Kakinada Municipal Corporation Audit Summary')}</h1><p>${escHtml(te ? 'చదవడానికి మాత్రమే • వాస్తవ SQLite ఆడిట్ డేటా' : 'Read-Only Verification • Real SQLite Audit Records')}</p><ul><li>${escHtml(te ? 'మొత్తం ఫిర్యాదులు' : 'Total Audited Complaints')}: <strong>${k.totalComplaints || 0}</strong></li><li>${escHtml(te ? '48గం SLA ప్రమాణాల రేటు' : '48h SLA Compliance')}: <strong>${k.slaCompliancePct ?? 100}%</strong></li><li>${escHtml(te ? 'ఆలస్యమైనవి (>48గం)' : 'Delayed Complaints (>48h)')}: <strong>${k.delayedComplaints || 0}</strong></li><li>${escHtml(te ? 'ఆడిట్ అంశాలు' : 'Audit Events')}: <strong>${k.totalAuditEvents || 0}</strong></li></ul><table><thead><tr><th>${escHtml(te ? 'విభాగం' : 'Department')}</th><th>${escHtml(te ? 'మొత్తం' : 'Total')}</th><th>${escHtml(te ? 'పరిష్కారం' : 'Resolved')}</th><th>${escHtml(te ? 'ఆలస్యం' : 'Delayed')}</th><th>SLA %</th></tr></thead><tbody>${deptRows}</tbody></table><script>window.onload=function(){window.print();};</script></body></html>`);
     win.document.close();
-  };
-
-  // =========================================================================
-  // 17. ELECTRICAL GRID & SUBSTATION PORTAL (STRICTLY ELECTRICITY SCOPE)
-  // =========================================================================
-  window.switchGridSubTab = function(tabName) {
-    document.querySelectorAll('.grid-subtab-pane').forEach(p => { p.style.display = 'none'; });
-    document.querySelectorAll('.grid-nav-btn').forEach(b => b.classList.remove('active'));
-    const pane = document.getElementById(`gridTab_${tabName}`);
-    const btn = document.querySelector(`.grid-nav-btn[data-grid-tab="${tabName}"]`);
-    if (pane) pane.style.display = 'block';
-    if (btn) btn.classList.add('active');
-  };
-
-  window.renderGridDashboard = async function() {
-    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
-    if (!token) return;
-    const te = citLangIsTe();
-    try {
-      const resp = await fetch('/api/grid/dashboard', { headers: { 'Authorization': `Bearer ${token}` } });
-      if (!resp.ok) return;
-      const data = await resp.json();
-      if (!data.success) return;
-
-      const k = data.kpis || {};
-      const kpiEl = document.getElementById('gridKpiGrid');
-      if (kpiEl) {
-        const tiles = [
-          { lbl: te ? 'మొత్తం విద్యుత్ ఫిర్యాదులు' : 'Electrical Complaints', val: k.totalElectricalComplaints || 0, tone: '' },
-          { lbl: te ? 'పెండింగ్ / ప్రగతిలో ఉన్నవి' : 'Active Outage / Light Issues', val: k.activeElectricalComplaints || 0, tone: (k.activeElectricalComplaints || 0) > 0 ? 'danger' : 'ok' },
-          { lbl: te ? 'పరిష్కరించబడినవి' : 'Resolved Issues', val: k.resolvedElectricalComplaints || 0, tone: 'ok' },
-          { lbl: te ? 'లైన్‌మన్ బృందాలు' : 'Lineman Crews', val: k.linemanCrewsCount || 0, tone: '' }
-        ];
-        kpiEl.innerHTML = tiles.map(tl => `
-          <div class="rep-kpi-card ${tl.tone === 'danger' ? 'is-danger' : tl.tone === 'ok' ? 'is-ok' : ''}">
-            <div class="rep-kpi-val">${escHtml(tl.val)}</div>
-            <div class="rep-kpi-lbl">${escHtml(tl.lbl)}</div>
-          </div>
-        `).join('');
-      }
-
-      const fList = document.getElementById('dedicatedGridFeederList');
-      const feeders = data.feeders || [];
-      if (fList) {
-        fList.innerHTML = feeders.map(f => {
-          const isOut = f.status === 'OUTAGE';
-          return `
-            <div class="scada-feeder-card" style="border:1px solid ${isOut ? '#dc2626' : '#cbd5e1'}; border-radius:10px; padding:0.9rem;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-                <span style="font-family:var(--font-mono); font-size:0.74rem; font-weight:700; color:#1d4ed8;">${escHtml(f.id)}</span>
-                <span class="badge ${isOut ? 'badge-escalated' : 'badge-resolved'}">${escHtml(f.status)}</span>
-              </div>
-              <h4 style="margin:0 0 0.45rem; font-size:0.86rem;">${escHtml(f.name)}</h4>
-              <div style="font-size:0.75rem; color:var(--text-secondary); display:grid; grid-template-columns:1fr 1fr; gap:0.3rem;">
-                <div>${escHtml(te ? 'వోల్టేజ్' : 'Volt')}: <strong>${escHtml(f.voltage)} kV</strong></div>
-                <div>${escHtml(te ? 'ఫ్రీక్వెన్సీ' : 'Freq')}: <strong>${escHtml(f.frequency)} Hz</strong></div>
-                <div>${escHtml(te ? 'లోడ్' : 'Load')}: <strong>${escHtml(f.load)} MW</strong></div>
-                <div>${escHtml(te ? 'బ్రేకర్' : 'Breaker')}: <strong>${escHtml(f.breaker)}</strong></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      const oList = document.getElementById('dedicatedGridOutageList');
-      if (oList) {
-        const outages = feeders.filter(f => f.status === 'OUTAGE');
-        oList.innerHTML = outages.length ? outages.map(f => `
-          <div class="outage-card active-outage">
-            <div class="outage-header">
-              <span class="power-status-pill power-status-outage">⚡ ${escHtml(te ? 'ప్రదర్శన అంతరాయం' : 'SIMULATED OUTAGE')}</span>
-              <span class="outage-eta">ETA: ${escHtml(f.etaMinutes || 35)} ${escHtml(te ? 'నిమి' : 'Mins')}</span>
-            </div>
-            <h3 style="font-size:1rem; margin:0.3rem 0;">${escHtml(f.name)}</h3>
-            <div style="font-size:0.8rem; color:var(--text-secondary);">${escHtml(f.cause || '')} • ${escHtml(f.assignedLineman || '')}</div>
-          </div>
-        `).join('') : `<div class="rep-empty-box">${escHtml(te ? 'ప్రస్తుతం అంతరాయాలు లేవు.' : 'Zero simulated outages.')}</div>`;
-      }
-
-      const tBody = document.getElementById('dedicatedGridTicketsBody');
-      if (tBody) {
-        const issues = data.electricalIssues || [];
-        tBody.innerHTML = issues.length ? issues.map(i => `
-          <tr>
-            <td><strong>${escHtml(i.id)}</strong></td>
-            <td data-no-translate="true"><strong>${escHtml(i.title)}</strong><div style="font-size:0.72rem; color:var(--text-secondary);">${escHtml(i.location)}</div></td>
-            <td>${escHtml(i.assignedWorker || _bI18n('common.pendingAssignment', 'Pending Assignment'))}</td>
-            <td><span class="badge sev-${escHtml(i.severity)}">${escHtml((window.CivicI18n && window.CivicI18n.tSeverity) ? window.CivicI18n.tSeverity(i.severity) : i.severity)}</span></td>
-            <td><span class="badge badge-${escHtml(i.status)}">${escHtml(_bStatus(i.status))}</span></td>
-          </tr>
-        `).join('') : `<tr><td colspan="5" style="text-align:center; padding:1.5rem;">${escHtml(te ? 'విద్యుత్ ఫిర్యాదులు లేవు.' : 'No electricity complaints found.')}</td></tr>`;
-      }
-
-      const cList = document.getElementById('dedicatedGridCrewsList');
-      if (cList) {
-        const crews = data.linemanCrews || [];
-        cList.innerHTML = crews.length ? crews.map(c => `
-          <div class="rep-item-card">
-            <div class="rep-item-top">
-              <strong>👷 ${escHtml(c.name)}</strong>
-              <span class="badge badge-assigned">${escHtml(c.currentStatus || 'available')}</span>
-            </div>
-            <div style="font-size:0.78rem; color:var(--text-secondary);">${escHtml(c.specialization || '')} • ${escHtml(te ? 'పూర్తయిన పనులు' : 'Tasks Completed')}: ${escHtml(c.tasksCompleted || 0)}</div>
-          </div>
-        `).join('') : `<div class="rep-empty-box">${escHtml(te ? 'లైన్‌మన్ బృందాలు కనుగొనబడలేదు.' : 'No electrical lineman crews registered.')}</div>`;
-      }
-    } catch (err) {
-      console.warn('Grid dashboard error:', err);
-    }
   };

@@ -3817,6 +3817,10 @@ html[data-lang="te"] .mun-rq-btn {
   color: #0f766e;
 }
 
-.topbar-grid .topbar-brand-title {
-  color: #1d4ed8;
+.topbar-electricity .topbar-brand-title {
+  color: #b45309;
+}
+
+[data-theme="dark"] .topbar-electricity .topbar-brand-title {
+  color: #fbbf24;
 }
