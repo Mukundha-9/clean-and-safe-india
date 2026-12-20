@@ -125,17 +125,17 @@ class TestGovPortalTransformation(unittest.TestCase):
 
     def test_02_separate_electricity_portal_and_integrated_audit_rbac(self):
         # Deprecated standalone audit & grid logins must not authenticate
-        c_old_aud, _ = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
+        c_old_aud, _ = self._login("auditor@municipality.gov.in", "KmcDemo@2026", "audit")
         self.assertIn(c_old_aud, (401, 404))
-        c_el_as_aud, _ = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "audit")
+        c_el_as_aud, _ = self._login("elec.admin@municipality.gov.in", "KmcDemo@2026", "audit")
         self.assertIn(c_el_as_aud, (401, 404))
         c_mo_as_el, _ = self._login("admin@municipality.gov.in", "KmcDemo@2026", "electricity")
         self.assertEqual(c_mo_as_el, 401)
-        c_old_grid, _ = self._login("grid@kakinadamc.gov.in", "KmcDemo@2026", "grid")
+        c_old_grid, _ = self._login("grid@municipality.gov.in", "KmcDemo@2026", "grid")
         self.assertIn(c_old_grid, (401, 404))
 
         # Valid logins (Electricity, Municipal Officer, Citizen)
-        c_el, r_el = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "electricity")
+        c_el, r_el = self._login("elec.admin@municipality.gov.in", "KmcDemo@2026", "electricity")
         self.assertEqual(c_el, 200, r_el)
         el_tok = r_el["token"]
 
@@ -183,7 +183,7 @@ class TestGovPortalTransformation(unittest.TestCase):
         cit_tok = r_cit["token"]
         _, r_mo = self._login("admin@municipality.gov.in", "KmcDemo@2026", "municipal")
         mo_tok = r_mo["token"]
-        _, r_el = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "electricity")
+        _, r_el = self._login("elec.admin@municipality.gov.in", "KmcDemo@2026", "electricity")
         el_tok = r_el["token"]
 
         # Create & resolve a citizen issue
@@ -196,7 +196,7 @@ class TestGovPortalTransformation(unittest.TestCase):
             "categoryName": "Water / Drainage",
             "severity": "medium",
             "state": "Andhra Pradesh",
-            "city": "Kakinada",
+            "city": "Municipal Corporation",
             "wardNumber": 12,
             "ward": "Ward 12 (Market Zone)",
             "street": "Main Road",
@@ -225,7 +225,7 @@ class TestGovPortalTransformation(unittest.TestCase):
         self.assertEqual(r_ro["issue"]["status"], "in_progress")
 
         # Audit log captured CITIZEN_REOPENED cleanly in Municipal Mayor city-wide audit logs
-        _, r_my = self._login("mayor@kakinadamc.gov.in", "KmcDemo@2026", "municipal")
+        _, r_my = self._login("mayor@municipality.gov.in", "KmcDemo@2026", "municipal")
         _, r_al = self._req("GET", "/api/audit-logs", token=r_my["token"])
         reopen_events = [a for a in r_al.get("auditLogs", []) if a.get("issueId") == issue_id and a.get("actionType") == "CITIZEN_REOPENED"]
         self.assertEqual(len(reopen_events), 1, r_al)

@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=56.0.0">
+  <link rel="stylesheet" href="css/theme.css?v=57.1.0">
   <link rel="stylesheet" href="css/civic-chatbot.css?v=51.0.0">
 
   <script>
@@ -128,7 +128,7 @@
         <img src="assets/logo.png" alt="Smart Civic Connect Official Emblem" class="gov-masthead-logo">
         <div>
           <div class="gov-masthead-title" data-i18n="common.appName">Smart Civic Connect</div>
-          <div class="gov-masthead-sub" data-i18n="auth.mastheadSub">Kakinada Municipal Corporation • Civic Grievance &amp; GIS Command</div>
+          <div class="gov-masthead-sub" data-i18n="auth.mastheadSub">Municipal Corporation • Civic Grievance &amp; GIS Command</div>
         </div>
       </div>
       <div class="gov-masthead-actions">
@@ -155,11 +155,11 @@
       <!-- Left Column: Government Presentation & Architecture Overview -->
       <section class="gov-overview-column" aria-label="Platform Overview">
         <div class="gov-eyebrow-pill" data-i18n="auth.eyebrow">
-          Digital Public Governance • Kakinada Municipal Corporation
+          Digital Public Governance • Municipal Corporation
         </div>
         <h1 class="gov-hero-headline" data-i18n="auth.heroTitle">From Civic Complaints to Intelligent Action.</h1>
         <p class="gov-hero-lead" data-i18n="auth.heroLead">
-          An integrated municipal grievance, GIS jurisdiction, and field-operations platform enabling transparent citizen reporting, advisory AI structuring, deterministic 48-hour SLA routing, and verified on-ground resolution across all 66 Kakinada wards.
+          An integrated municipal grievance, GIS jurisdiction, and field-operations platform enabling transparent citizen reporting, advisory AI structuring, deterministic 48-hour SLA routing, and verified on-ground resolution across all 66 municipal wards.
         </p>
 
         <div class="gov-highlights-grid">
@@ -207,7 +207,7 @@
           </div>
           <div class="auth-brand-text">
             <h2 data-i18n="auth.portalTitle">Smart Civic Connect</h2>
-            <p data-i18n="auth.portalSub">Kakinada Municipal Portal • Secure Sign-In</p>
+            <p data-i18n="auth.portalSub">Municipal Corporation Portal • Secure Sign-In</p>
           </div>
         </div>
       <!-- Department Selector Tabs (Citizen, Municipal Admin, Electricity Dept with Integrated Audit, Food Safety) -->
@@ -367,11 +367,11 @@
         <div class="mun-rq-label" data-i18n="auth.kmcRoleBarLabel">Authorized KMC Role Accounts (Single Municipal Login):</div>
         <div class="mun-rq-pills">
           <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ <span data-i18n="auth.roleMo">Municipal Officer</span></button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward12.corporator@kakinadamc.gov.in')">🏛️ <span data-i18n="auth.roleW12">Corporator (W12)</span></button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ <span data-i18n="auth.roleW27">Corporator (W27)</span></button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 <span data-i18n="auth.roleMayor">Mayor (KMC)</span></button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 <span data-i18n="auth.roleDual">Dual Role (W27+Mayor)</span></button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ <span data-i18n="auth.roleAll3">All 3 Roles</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward12.corporator@municipality.gov.in')">🏛️ <span data-i18n="auth.roleW12">Corporator (W12)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@municipality.gov.in')">🏛️ <span data-i18n="auth.roleW27">Corporator (W27)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@municipality.gov.in')">👑 <span data-i18n="auth.roleMayor">Mayor (KMC)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@municipality.gov.in')">🔄 <span data-i18n="auth.roleDual">Dual Role (W27+Mayor)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@municipality.gov.in')">⭐ <span data-i18n="auth.roleAll3">All 3 Roles</span></button>
         </div>
       </div>
 
@@ -445,7 +445,7 @@
         <li class="dash-nav-pill citizen-nav-btn" data-tab="wallet" onclick="window.switchCitizenSubTab('wallet')">
           <span>🏅</span> Credits
         </li>
-        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View Kakinada 66-Ward Corporators & Mayor Directory">
+        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View 66-Ward Corporators & Mayor Directory">
           <span>🏛️</span> KMC 66 Wards
         </li>
       </ul>
@@ -846,7 +846,7 @@
         <li class="dash-nav-pill municipal-nav-btn" data-tab="heatmap" onclick="window.switchMunicipalSubTab('heatmap')">
           <span>🗺️</span> <span data-i18n="municipal.navMap">GIS Map</span>
         </li>
-        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View Kakinada 66-Ward Corporators & Mayor Directory">
+        <li class="dash-nav-pill" onclick="window.openKmcDirectoryModal()" title="View 66-Ward Corporators & Mayor Directory">
           <span>🏛️</span> <span data-i18n="common.kmc66Wards">KMC 66 Wards</span>
         </li>
       </ul>
@@ -882,7 +882,7 @@
           <span style="font-size: 1.3rem;">🏛️</span>
           <div>
             <span style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; font-weight: 700; display: block;">Official Authorized Jurisdiction</span>
-            <strong id="munJurisdictionBadge" style="color: var(--accent-primary); font-size: 0.95rem;">Andhra Pradesh → Kakinada Municipal Corporation (66 Wards)</strong>
+            <strong id="munJurisdictionBadge" style="color: var(--accent-primary); font-size: 0.95rem;">Andhra Pradesh → Municipal Corporation (66 Wards)</strong>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -1434,7 +1434,7 @@
       <footer class="dashboard-footer">
         <div style="font-weight: 700; color: #38bdf8; margin-bottom: 0.25rem;">Integrated Municipal &amp; Electricity Command Center</div>
         <div style="color: var(--text-muted); font-size: 0.8rem;">
-          Kakinada Circle • Municipal Administration &amp; Urban Development Department
+          Municipal Circle • Municipal Administration &amp; Urban Development Department
         </div>
       </footer>
       </div> <!-- /#munDeptPerspectiveWrap -->
@@ -1445,7 +1445,7 @@
       <section id="corporatorPerspectiveView" style="display: none;" aria-label="Corporator Ward Dashboard">
         <div class="rep-hero-banner rep-banner-corporator">
           <div>
-            <div class="rep-eyebrow" data-i18n="corporator.eyebrow">Kakinada Municipal Corporation • Ward Representative Accountability Portal</div>
+            <div class="rep-eyebrow" data-i18n="corporator.eyebrow">Municipal Corporation • Ward Representative Accountability Portal</div>
             <h2 id="corpWardHeading" class="rep-banner-title">Ward — Corporator Dashboard</h2>
             <p id="corpWardSub" class="rep-banner-sub" data-i18n="corporator.subPrefix">Assigned Ward Monitoring • Department Routing &amp; Officer Verification Remain Authoritative</p>
           </div>
@@ -1547,7 +1547,7 @@
       <section id="mayorPerspectiveView" style="display: none;" aria-label="Mayor City Dashboard">
         <div class="rep-hero-banner rep-banner-mayor">
           <div>
-            <div class="rep-eyebrow" data-i18n="mayor.eyebrow">Kakinada Municipal Corporation • City Administration Command</div>
+            <div class="rep-eyebrow" data-i18n="mayor.eyebrow">Municipal Corporation • City Administration Command</div>
             <h2 id="mayorHeadingTitle" class="rep-banner-title">Hon'ble Mayor City Dashboard — Akula Bhavani</h2>
             <p class="rep-banner-sub" data-i18n="mayor.sub">City-Wide Performance Across All 66 Municipal Wards • Real SQLite Metrics Only</p>
           </div>
@@ -1586,7 +1586,7 @@
             <div class="rep-panel-header">
               <div>
                 <h3 data-i18n="mayor.monitorTitle">All 66-Ward City Complaints Monitor</h3>
-                <p data-i18n="mayor.monitorDesc">Filter Kakinada grievances across ward, department, date range, category, severity, status, and SLA status.</p>
+                <p data-i18n="mayor.monitorDesc">Filter municipal grievances across ward, department, date range, category, severity, status, and SLA status.</p>
               </div>
               <span id="mayorQueueCountBadge" class="rep-count-pill">0 complaints</span>
             </div>
@@ -1660,7 +1660,7 @@
             <div class="rep-panel-header">
               <div>
                 <h3>66-Ward Performance Comparison Matrix</h3>
-                <p>Live ward-by-ward totals, pending backlog, 48h escalations, and resolution rate across all 66 Kakinada wards.</p>
+                <p>Live ward-by-ward totals, pending backlog, 48h escalations, and resolution rate across all 66 municipal wards.</p>
               </div>
               <input type="text" id="mayorWardSearchInput" class="form-input" style="max-width: 240px;" placeholder="Search ward or corporator..." oninput="window.renderMayorWardComparisonTable()">
             </div>
@@ -1690,7 +1690,7 @@
             <div class="rep-panel-header">
               <div>
                 <h3>City-Wide 48-Hour SLA Escalation Ledger</h3>
-                <p>All Kakinada grievances that breached 48 hours, with assigned ward corporator and accountable department.</p>
+                <p>All municipal grievances that breached 48 hours, with assigned ward corporator and accountable department.</p>
               </div>
               <div style="display: flex; gap: 0.5rem;">
                 <button type="button" class="btn btn-sm btn-primary" onclick="window.runBackendSlaCheck()">⚡ Run 48h SLA Audit Now</button>
@@ -1755,7 +1755,7 @@
         <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
         <div style="min-width: 0;">
           <div class="topbar-brand-title" id="elecTopbarBrandTitle" data-i18n="elec.brandTitle">Electricity Department Portal</div>
-          <div class="topbar-brand-subtitle" id="elecTopbarBrandSub" data-i18n="elec.brandSub">Kakinada Distribution, Poles, Linemen &amp; Outage Management</div>
+          <div class="topbar-brand-subtitle" id="elecTopbarBrandSub" data-i18n="elec.brandSub">Municipal Distribution, Poles, Linemen &amp; Outage Management</div>
         </div>
       </div>
 
@@ -1830,7 +1830,7 @@
       <div class="rep-panel elec-hierarchy-bar" style="margin-bottom: 1rem; padding: 0.8rem 1rem;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
           <div style="font-size: 0.78rem; font-weight: 800; color: var(--text-bright);" data-i18n="elec.hierarchyTitle">
-            Hierarchy Drill-Down: City (Kakinada) → Division → Section → Ward → Pole
+            Hierarchy Drill-Down: City (Urban Local Body) → Division → Section → Ward → Pole
           </div>
           <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
             <select id="elecFilterDivision" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
@@ -2108,7 +2108,7 @@
           <span style="font-size: 1.3rem;">🥗</span>
           <div>
             <span style="font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; font-weight: 700; display: block;">FSSAI Enforcement Jurisdiction</span>
-            <strong id="foodJurisdictionBadge" style="color: #f59e0b; font-size: 0.95rem;">Andhra Pradesh → Kakinada (City-Wide Food Safety Directorate)</strong>
+            <strong id="foodJurisdictionBadge" style="color: #f59e0b; font-size: 0.95rem;">Andhra Pradesh → Municipal Corporation (City-Wide Food Safety Directorate)</strong>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
@@ -2212,7 +2212,7 @@
       <footer class="dashboard-footer">
         <div style="font-weight: 700; color: #f59e0b; margin-bottom: 0.25rem;">Food Safety & Standards Directorate</div>
         <div style="color: var(--text-muted); font-size: 0.8rem;">
-          Kakinada Circle • Statutory Food Hygiene & Quality Enforcement
+          Municipal Circle • Statutory Food Hygiene & Quality Enforcement
         </div>
       </footer>
     </main>
@@ -2321,7 +2321,7 @@
             <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.88rem; color: #cbd5e1;">
               <div><strong>Squad Lead:</strong> Ramesh</div>
               <div><strong>Designation:</strong> <span style="font-weight: 700; color: #fbbf24;">Squad 4 Field Lead</span></div>
-              <div><strong>Jurisdiction:</strong> Ward 12, Kakinada Municipal Corporation</div>
+              <div><strong>Jurisdiction:</strong> Ward 12, Municipal Corporation</div>
               <div><strong>Specialization:</strong> Commercial Solid Waste & Rapid Compactor Operations</div>
               <div><strong>Assigned Vehicle:</strong> Hydraulic Tipper #AP-05-TX</div>
               <div><strong>Emergency Radio:</strong> Channel 4 (Municipal Control)</div>
@@ -2383,7 +2383,7 @@
             <div class="status-strip-item">
               <div class="gps-status-badge" id="modalGpsStatusText">
                 <span class="gps-pulse-dot"></span>
-                <span>GPS: 16.9600° N, 82.2400° E (Kakinada)</span>
+                <span>GPS: 16.9600° N, 82.2400° E (Municipal Zone)</span>
               </div>
               <button type="button" class="gps-pill-btn" id="modalGpsDetectBtn" onclick="window.detectLiveGPSLocation(false)" title="Re-detect GPS location">
                 <span>📡</span> <span id="modalGpsBtnLabel">Locate</span>
@@ -2630,7 +2630,7 @@
               <div>
                 <label class="form-label" style="font-size: 0.74rem;">City / District:</label>
                 <select id="modalReportCity" class="form-select" onchange="window.handleModalCityChange(this.value)">
-                  <option value="Kakinada" selected>Kakinada</option>
+                  <option value="Municipal Corporation" selected>Municipal Corporation</option>
                   <option value="Visakhapatnam">Visakhapatnam</option>
                 </select>
               </div>
@@ -2661,7 +2661,7 @@
                 </span>
                 <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                   <button type="button" class="btn btn-sm btn-outline" onclick="window.centerReportMapOnKakinada()" style="font-size: 0.69rem; padding: 2px 8px; border-color: rgba(16, 185, 129, 0.4); color: #34d399;">
-                    <span>🏙️</span> View Kakinada
+                    <span>🏙️</span> Center City Map
                   </button>
                   <button type="button" class="btn btn-sm btn-outline" onclick="window.detectLiveGPSLocation(false)" style="font-size: 0.69rem; padding: 2px 8px; border-color: rgba(56, 189, 248, 0.4); color: #38bdf8;">
                     <span>🎯</span> Re-center Live GPS
@@ -2696,7 +2696,7 @@
                 </div>
                 <div>
                   <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Municipal Corporation:</span>
-                  <strong id="modalKmcCorpNameText" style="color: var(--text-bright);">Kakinada</strong>
+                  <strong id="modalKmcCorpNameText" style="color: var(--text-bright);">Municipal Corporation</strong>
                 </div>
                 <div>
                   <span style="color: #94a3b8; font-size: 0.7rem; display: block;">Ward Number:</span>
@@ -2783,7 +2783,7 @@
           <p style="font-size: 0.95rem; color: #cbd5e1; margin-top: 1rem;">This is officially presented to</p>
           <div class="cert-recipient-name" id="certModalRecipientName">Citizen</div>
           <p style="font-size: 0.88rem; color: #94a3b8; max-width: 540px; margin: 0.5rem auto 1.5rem; line-height: 1.6;">
-            In recognition of outstanding civic duty, maintaining a <strong>4-Week Active Streak</strong>, and reporting verified civic hazards leading to prompt 48h resolution in <strong>Andhra Pradesh (Kakinada Municipal Corporation)</strong>.
+            In recognition of outstanding civic duty, maintaining a <strong>4-Week Active Streak</strong>, and reporting verified civic hazards leading to prompt 48h resolution in <strong>Andhra Pradesh (Municipal Corporation)</strong>.
           </p>
 
           <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 1.25rem; font-size: 0.8rem; color: #cbd5e1;">
@@ -2972,7 +2972,7 @@
               <div>
                 <label class="form-label" style="font-size: 0.75rem;">City / District:</label>
                 <select id="foodCitySelect" class="form-select">
-                  <option value="Kakinada" selected>Kakinada</option>
+                  <option value="Municipal Corporation" selected>Municipal Corporation</option>
                   <option value="Visakhapatnam">Visakhapatnam</option>
                   <option value="Hyderabad">Hyderabad</option>
                   <option value="Pune">Pune</option>
@@ -3725,7 +3725,7 @@
                 Wet Waste Dump at Market Entrance
               </h4>
               <div style="font-size: 0.78rem; color: #94a3b8;" id="identityExistingLocation">
-                📍 Kakinada • Ward 12
+                📍 Municipal Area • Ward 12
               </div>
             </div>
             <div style="text-align: right; flex-shrink: 0;">
@@ -3792,7 +3792,7 @@
       <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding: 1.15rem 1.4rem;">
         <div>
           <h3 style="font-size: 1.2rem; color: var(--text-bright); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span>🏛️</span> <span data-i18n="modal.kmcDirTitle">Kakinada Municipal Corporation — 66 Ward Representatives</span>
+            <span>🏛️</span> <span data-i18n="modal.kmcDirTitle">Municipal Corporation — 66 Ward Representatives</span>
           </h3>
           <p style="font-size: 0.75rem; color: #94a3b8; margin: 3px 0 0 0;" data-i18n="modal.kmcDirSub">
             Representative Information Layer • Routing remains under authorized Municipal Commissioner &amp; Department SLA workflow
@@ -3804,7 +3804,7 @@
         <!-- Mayor & GIS Status Header -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
           <div style="padding: 0.85rem 1rem; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35);">
-            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #fbbf24; font-weight: 800;">👑 Mayor — Kakinada Municipal Corporation</div>
+            <div style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: #fbbf24; font-weight: 800;">👑 Mayor — Municipal Corporation</div>
             <div id="kmcDirMayorName" style="font-size: 1.15rem; font-weight: 800; color: var(--text-bright); margin-top: 2px;">Akula Bhavani</div>
             <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">Total Municipal Divisions: 66 Wards</div>
           </div>
@@ -3830,7 +3830,7 @@
 
         <!-- 66-Ward Grid -->
         <div id="kmcDirGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.6rem; max-height: 380px; overflow-y: auto; padding-right: 4px;">
-          <div style="color: #94a3b8; font-size: 0.85rem;">Loading Kakinada 66-ward directory...</div>
+          <div style="color: #94a3b8; font-size: 0.85rem;">Loading 66-ward directory...</div>
         </div>
 
         <div style="margin-top: 0.85rem; padding-top: 0.65rem; border-top: 1px solid var(--border); font-size: 0.72rem; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
@@ -3880,7 +3880,7 @@
       <div class="modal-header" style="padding: 1rem 1.35rem; border-bottom: 1px solid var(--border);">
         <div>
           <h3 id="citProofModalTitle" style="margin: 0; font-size: 1.15rem; color: var(--text-bright);" data-i18n="notifications.proofModalTitle">Before &amp; After Resolution Proof</h3>
-          <p id="citProofModalSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="notifications.proofModalSub">Verified by Kakinada Municipal Corporation</p>
+          <p id="citProofModalSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="notifications.proofModalSub">Verified by Municipal Corporation</p>
         </div>
         <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('citizenProofRatingModal')">✕</button>
       </div>
@@ -4262,7 +4262,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v56.0.0') {
+            if (name !== 'clean-safe-india-v57.1.0') {
               caches.delete(name);
             }
           });
@@ -4272,11 +4272,11 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=56.0.0"></script>
-  <script src="js/branding-header.js?v=56.0.0"></script>
-  <script src="js/bundle.js?v=56.0.0"></script>
-  <script src="js/representative.js?v=56.0.0"></script>
-  <script src="js/electricity.js?v=56.0.0"></script>
-  <script src="js/civic-chatbot.js?v=56.0.0"></script>
+  <script src="js/i18n.js?v=57.1.0"></script>
+  <script src="js/branding-header.js?v=57.1.0"></script>
+  <script src="js/bundle.js?v=57.1.0"></script>
+  <script src="js/representative.js?v=57.1.0"></script>
+  <script src="js/electricity.js?v=57.1.0"></script>
+  <script src="js/civic-chatbot.js?v=57.1.0"></script>
 </body>
 </html>

@@ -154,7 +154,7 @@
 
     if (divSel) {
       var curD = divSel.value;
-      divSel.innerHTML = '<option value="">' + escHtml(isTe() ? 'అన్ని డివిజన్లు (కాకినాడ)' : 'All Divisions (City-Wide)') + '</option>' +
+      divSel.innerHTML = '<option value="">' + escHtml(isTe() ? 'అన్ని డివిజన్లు (నగరవ్యాప్త)' : 'All Divisions (City-Wide)') + '</option>' +
         (data.divisions || []).map(function (d) {
           var label = d.wardRangeLabel || d.id;
           return '<option value="' + escHtml(d.id) + '">' + escHtml(d.name) + ' (' + escHtml(label) + ')</option>';
@@ -604,7 +604,7 @@
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
       a.href = url;
-      a.download = 'kakinada_electricity_audit_log.csv';
+      a.download = 'municipal_electricity_audit_log.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

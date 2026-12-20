@@ -529,7 +529,7 @@ def get_corporator_for_ward(ward_number: Any, db_conn=None) -> Optional[str]:
         try:
             cur = db_conn.cursor()
             cur.execute(
-                "SELECT name FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Corporator' AND ward_number = ?",
+                "SELECT name FROM municipal_representatives WHERE role = 'Corporator' AND ward_number = ?",
                 (w,)
             )
             row = cur.fetchone()
@@ -544,7 +544,7 @@ def get_mayor_name(db_conn=None) -> str:
     if db_conn is not None:
         try:
             cur = db_conn.cursor()
-            cur.execute("SELECT name FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Mayor' LIMIT 1")
+            cur.execute("SELECT name FROM municipal_representatives WHERE role = 'Mayor' LIMIT 1")
             row = cur.fetchone()
             if row:
                 return row['name'] if isinstance(row, dict) or hasattr(row, 'keys') else row[0]
@@ -659,7 +659,7 @@ def identify_kakinada_ward(
             'mayorName': mayor,
             'wardIdentificationStatus': 'OUTER_BOUNDARY_MISSING',
             'requiresVerification': True,
-            'message': 'Kakinada Municipal Corporation outer boundary dataset is missing.'
+            'message': 'Municipal Corporation outer boundary dataset is missing.'
         }
 
     min_lat, min_lng, max_lat, max_lng = outer['bbox']
@@ -685,7 +685,7 @@ def identify_kakinada_ward(
                 'boundaryDistanceMeters': outer_edge_dist,
                 'boundaryDatasetAvailable': load_validated_66_wards(ward_geojson_path) is not None,
                 'candidateWards': [],
-                'message': f'GPS reading (±{int(round(acc_f))}m) lies {outer_edge_dist}m outside Kakinada Municipal Corporation boundary. Do not auto-assign Kakinada ward; verify jurisdiction.'
+                'message': f'GPS reading (±{int(round(acc_f))}m) lies {outer_edge_dist}m outside Municipal Corporation boundary. Do not auto-assign municipal ward; verify jurisdiction.'
             }
         return {
             'success': True,
@@ -700,7 +700,7 @@ def identify_kakinada_ward(
             'boundaryDistanceMeters': outer_edge_dist,
             'boundaryDatasetAvailable': load_validated_66_wards(ward_geojson_path) is not None,
             'candidateWards': [],
-            'message': f'Coordinates ({lat_f:.5f}, {lng_f:.5f}) are outside Kakinada Municipal Corporation limits ({outer_edge_dist:.0f}m from KMC boundary). No Kakinada ward assigned.'
+            'message': f'Coordinates ({lat_f:.5f}, {lng_f:.5f}) are outside Municipal Corporation limits ({outer_edge_dist:.0f}m from boundary). No ward assigned.'
         }
 
     # 3. Inside KMC Limits -> Load Validated 66-Ward Polygon Dataset
@@ -732,8 +732,8 @@ def identify_kakinada_ward(
     if ward_features is None:
         poor_gps = (acc_f is not None and acc_f > POOR_GPS_ACCURACY_THRESHOLD_METERS)
         msg = (
-            "Location verified inside Kakinada Municipal Corporation limits (APSAC boundary), "
-            "but the validated 66-ward GIS polygon dataset (October 2026 delimitation) is not loaded at data/kakinada_66_wards.geojson."
+            "Location verified inside Municipal Corporation limits (APSAC boundary), "
+            "but the validated 66-ward GIS polygon dataset (October 2026 delimitation) is not loaded."
         )
         if poor_gps:
             msg = (
@@ -839,7 +839,7 @@ def identify_kakinada_ward(
             'boundaryDistanceMeters': edge_d,
             'boundaryDatasetAvailable': True,
             'candidateWards': [matched],
-            'message': f"Confirmed inside Kakinada Ward {matched['wardNumber']} ({edge_d}m inside boundary). Corporator: {matched['corporatorName']}."
+            'message': f"Confirmed inside Municipal Ward {matched['wardNumber']} ({edge_d}m inside boundary). Corporator: {matched['corporatorName']}."
         }
 
     # Ambiguous overlap (multiple polygons contain point) or unmapped sliver gap inside KMC limits

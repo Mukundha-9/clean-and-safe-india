@@ -9,7 +9,7 @@ class MapManager {
     this.pickerMap = null;
     this.markers = [];
     this.pickerMarker = null;
-    this.defaultCenter = [16.9600, 82.2400]; // Kakinada Municipal Corporation central coordinates
+    this.defaultCenter = [16.9600, 82.2400]; // Municipal Corporation central coordinates
     this.defaultZoom = 14;
   }
 
@@ -178,13 +178,13 @@ class MapManager {
         (error) => {
           console.warn("GPS Geolocation error/declined, using default local coordinates:", error);
           if (callback) {
-            callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Kakinada");
+            callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Municipal Area");
           }
         }
       );
     } else {
       if (callback) {
-        callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Kakinada");
+        callback(this.defaultCenter[0], this.defaultCenter[1], "Ward 12 Central Market Junction, Municipal Area");
       }
     }
   }

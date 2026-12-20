@@ -215,11 +215,11 @@ def seed_predictive_intelligence_data(conn):
 
         hist_issues = [
             (
-                'ISS-2026-HIST-01', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-01', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Recurring Wet Waste Dump at Market Entrance',
                 'Vegetable and packaging refuse accumulated from morning wholesale trading.',
-                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
+                'Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'bulk', 'HIGH RISK HAZARD', 'resolved',
                 now_ms - (8 * day_ms), now_ms + (40 * 3600 * 1000), 0, now_ms - (7 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
@@ -230,11 +230,11 @@ def seed_predictive_intelligence_data(conn):
                 'HIGH', 12, 'Visual evidence corroborates extensive waste overflow.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-02', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
+                'ISS-2026-HIST-02', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Main Road Junction',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Solid Waste Spillage near Bus Shelter',
                 'Overflowing communal container spilling onto transit corridor.',
-                'Kakinada • Ward 12 (Market Zone), Main Road Junction',
+                'Ward 12 (Market Zone), Main Road Junction',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'STANDARD COMPLAINT', 'resolved',
                 now_ms - (14 * day_ms), now_ms + (34 * 3600 * 1000), 0, now_ms - (12 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
@@ -245,11 +245,11 @@ def seed_predictive_intelligence_data(conn):
                 'HIGH', 12, 'Corroborated by image evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-03', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-03', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Garbage Accumulation (Month -1)',
                 'Secondary refuse pile logged during previous monthly sanitary survey.',
-                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
+                'Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'bulk', 'HISTORICAL LOG', 'resolved',
                 now_ms - (35 * day_ms), now_ms - (33 * day_ms), 0, now_ms - (33 * day_ms), 0,
                 'assets/civic/garbage_dump.jpg', None,
@@ -259,11 +259,11 @@ def seed_predictive_intelligence_data(conn):
                 'sanitation', 'garbage_overflow', 'bulk', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-04', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
+                'ISS-2026-HIST-04', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Main Road Junction',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Carton and Plastic Waste Pile',
                 'Packaging materials dumped near commercial intersection.',
-                'Kakinada • Ward 12 (Market Zone), Main Road Junction',
+                'Ward 12 (Market Zone), Main Road Junction',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (42 * day_ms), now_ms - (40 * day_ms), 0, now_ms - (40 * day_ms), 0,
                 'assets/civic/garbage_dump.jpg', None,
@@ -273,11 +273,11 @@ def seed_predictive_intelligence_data(conn):
                 'sanitation', 'garbage_overflow', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-05', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Gate Cross',
+                'ISS-2026-HIST-05', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Market Gate Cross',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Wet Garbage Pile (Prior Quarter)',
                 'Quarterly baseline audit record of commercial market litter.',
-                'Kakinada • Ward 12 (Market Zone), Market Gate Cross',
+                'Ward 12 (Market Zone), Market Gate Cross',
                 'garbage_overflow', 'Garbage Overflow', '🗑️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (55 * day_ms), now_ms - (53 * day_ms), 0, now_ms - (53 * day_ms), 0,
                 'assets/civic/garbage_overflow.jpg', None,
@@ -287,11 +287,11 @@ def seed_predictive_intelligence_data(conn):
                 'sanitation', 'garbage_overflow', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-06', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Station Approach Road',
+                'ISS-2026-HIST-06', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 7 (Railway Colony)', 'Station Approach Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Severe Crater Pothole near Railway Crossing',
                 'Deep asphalt depression causing vehicular swerving and two-wheeler hazard.',
-                'Kakinada • Ward 7 (Railway Colony), Station Approach Road',
+                'Ward 7 (Railway Colony), Station Approach Road',
                 'pothole', 'Pothole / Road Damage', '🕳️', 'bulk', 'CRITICAL ROAD HAZARD', 'pending',
                 now_ms - (10 * day_ms), now_ms + (38 * 3600 * 1000), 38.0, None, 0,
                 'assets/civic/pothole_damage.jpg', None,
@@ -302,11 +302,11 @@ def seed_predictive_intelligence_data(conn):
                 'HIGH', 12, 'Deep asphalt crater confirmed by image evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-07', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Railway Goods Shed Road',
+                'ISS-2026-HIST-07', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 7 (Railway Colony)', 'Railway Goods Shed Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Repeated Asphalt Erosion & Road Edge Rutting',
                 'Heavy freight transport has caused structural bitumen cracking and potholes.',
-                'Kakinada • Ward 7 (Railway Colony), Railway Goods Shed Road',
+                'Ward 7 (Railway Colony), Railway Goods Shed Road',
                 'road_damage', 'Pothole / Road Damage', '🕳️', 'high', 'HIGH RISK HAZARD', 'resolved',
                 now_ms - (20 * day_ms), now_ms - (18 * day_ms), 0, now_ms - (18 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
@@ -317,11 +317,11 @@ def seed_predictive_intelligence_data(conn):
                 'HIGH', 12, 'Bitumen distress confirmed.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-08', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Station Approach Road',
+                'ISS-2026-HIST-08', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 7 (Railway Colony)', 'Station Approach Road',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Historical Pothole Cluster Log (Day -40)',
                 'Previous bituminous cold-mix repair logged following heavy monsoon shower.',
-                'Kakinada • Ward 7 (Railway Colony), Station Approach Road',
+                'Ward 7 (Railway Colony), Station Approach Road',
                 'pothole', 'Pothole / Road Damage', '🕳️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (40 * day_ms), now_ms - (38 * day_ms), 0, now_ms - (38 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
@@ -331,11 +331,11 @@ def seed_predictive_intelligence_data(conn):
                 'roads', 'pothole', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-09', 'Andhra Pradesh', 'Kakinada', 'Ward 7 (Railway Colony)', 'Railway Staff Quarters Lane',
+                'ISS-2026-HIST-09', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 7 (Railway Colony)', 'Railway Staff Quarters Lane',
                 'roads', 'Infrastructure / Roads', '🛣️',
                 'Historical Broken Road Surface (Day -60)',
                 'Quarterly municipal infrastructure survey record of road weathering.',
-                'Kakinada • Ward 7 (Railway Colony), Railway Staff Quarters Lane',
+                'Ward 7 (Railway Colony), Railway Staff Quarters Lane',
                 'road_damage', 'Pothole / Road Damage', '🕳️', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (60 * day_ms), now_ms - (58 * day_ms), 0, now_ms - (58 * day_ms), 0,
                 'assets/civic/pothole_damage.jpg', None,
@@ -345,26 +345,26 @@ def seed_predictive_intelligence_data(conn):
                 'roads', 'road_damage', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-10', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Canal Bund Road',
+                'ISS-2026-HIST-10', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Canal Bund Road',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Storm Drain Silt Blockage near Culvert 3',
                 'Fallen leaves and plastic debris choking intake grille causing stormwater backup.',
-                'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Canal Bund Road',
+                'Ward 11 (Sarpavaram Junction), Sarpavaram Canal Bund Road',
                 'drain_blockage', 'Drain Blockage / Waterlogging', '🌊', 'high', 'HIGH RISK HAZARD', 'pending',
                 now_ms - (12 * day_ms), now_ms + (36 * 3600 * 1000), 36.0, None, 0,
                 'assets/civic/flooded_drain.jpg', None,
-                'Kakinada Resident', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (11 * day_ms),
+                'Ward Resident', 'user-101', 'K. Mukundha (Zonal Administrator)', now_ms - (11 * day_ms),
                 'Municipal Rapid Squad 4', now_ms - (11 * day_ms), 'Dispatched', 'Suction Machine Truck', 9, '[]', '[]', 0, 0,
                 16.9612, 82.2400, None, None, None, 'CLU-W11-DRA', 70, 0.88, 'Pre-monsoon runoff choke', 48.0, 0.22,
                 'sanitation', 'drain_blockage', 'high', 1, None, 'Standing Water / Waterlogging', 'Demo / Rule-Based',
                 'HIGH', 12, 'Grille blockage verified by photo evidence.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-11', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
+                'ISS-2026-HIST-11', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
                 'sanitation', 'Sanitation & Waste Management', '🏢',
                 'Historical Culvert Silt Accumulation (Day -45)',
                 'Seasonal desilting requirement logged during zonal drainage survey.',
-                'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
+                'Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
                 'drain_blockage', 'Drain Blockage / Waterlogging', '🌊', 'medium', 'HISTORICAL LOG', 'resolved',
                 now_ms - (45 * day_ms), now_ms - (43 * day_ms), 0, now_ms - (43 * day_ms), 0,
                 'assets/civic/flooded_drain.jpg', None,
@@ -374,11 +374,11 @@ def seed_predictive_intelligence_data(conn):
                 'sanitation', 'drain_blockage', 'medium', 1, None, None, None, None, 0, None, 0, 0, None
             ),
             (
-                'ISS-2026-HIST-12', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Food Court Lane 1',
+                'ISS-2026-HIST-12', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Food Court Lane 1',
                 'food_safety', 'Food Safety Department', '🍲',
                 'Street Food Stall: Oil Reheating & Stale Ingredients',
                 'Multiple citizen complaints of reuse of blackened cooking oil and open fly infestation.',
-                'Kakinada • Ward 14 (Bhanugudi Zone), Bhanugudi Food Court Lane 1',
+                'Ward 14 (Bhanugudi Zone), Bhanugudi Food Court Lane 1',
                 'food_hygiene', 'Food Safety', '🍱', 'high', 'STATUTORY VIOLATION', 'pending',
                 now_ms - (16 * day_ms), now_ms + (32 * 3600 * 1000), 32.0, None, 0,
                 'assets/civic/food_stall.jpg', None,
@@ -389,11 +389,11 @@ def seed_predictive_intelligence_data(conn):
                 'HIGH', 12, 'Observable indicators of food hygiene violation.', 1, 1, None
             ),
             (
-                'ISS-2026-HIST-13', 'Andhra Pradesh', 'Kakinada', 'Ward 3 (Residential Colony)', 'Rose Garden Street',
+                'ISS-2026-HIST-13', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 3 (Residential Colony)', 'Rose Garden Street',
                 'water_supply', 'Water Supply', '💧',
                 'Minor Potable Pipeline Joint Seepage',
                 'Mild groundwater dampness reported near municipal water valve chamber.',
-                'Kakinada • Ward 3 (Residential Colony), Rose Garden Street',
+                'Ward 3 (Residential Colony), Rose Garden Street',
                 'water_leakage', 'Water Supply / Pipeline Leakage', '🚰', 'low', 'STANDARD COMPLAINT', 'resolved',
                 now_ms - (50 * day_ms), now_ms - (48 * day_ms), 0, now_ms - (48 * day_ms), 0,
                 'assets/civic/water_leak.jpg', None,

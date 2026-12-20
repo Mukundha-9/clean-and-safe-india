@@ -66,16 +66,16 @@
   // =========================================================================
   const GEOSPATIAL_DIRECTORY = {
     "Andhra Pradesh": {
-      "Kakinada": {
+      "Municipal Corporation": {
         coords: [16.9600, 82.2400],
         wards: (() => {
           const w = {};
-          const kakinadaStreets = [
+          const municipalStreets = [
             "Main Road", "Bhanugudi Junction", "Sarpavaram Junction",
             "Gandhi Nagar", "Surya Rao Pet", "Jagannaickpur Main Road"
           ];
           for (let i = 1; i <= 66; i++) {
-            w[`Ward ${i}`] = kakinadaStreets;
+            w[`Ward ${i}`] = municipalStreets;
           }
           return w;
         })()
@@ -177,7 +177,7 @@
     electricity: {
       department: 'electricity',
       deptTitle: 'Electricity Department Portal',
-      email: 'elec.admin@kakinadamc.gov.in',
+      email: 'elec.admin@municipality.gov.in',
       password: 'KmcDemo@2026',
       role: 'ELEC_ADMIN'
     }
@@ -1459,7 +1459,7 @@
       isDemo: true,
       id: 'ISS-2026-00121',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Canteen Gate Cross',
       department: 'sanitation',
@@ -1467,7 +1467,7 @@
       deptIcon: '🏢',
       title: 'Overflowing Waste Bins Near Canteen Gate',
       description: 'Commercial waste bins overflowing near the canteen entrance causing pedestrian obstruction and hygiene concerns. Bins cleared, sanitized and relocated to designated waste bay.',
-      location: 'Ward 12 (Market Zone), Canteen Gate Cross, Kakinada',
+      location: 'Ward 12 (Market Zone), Canteen Gate Cross',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1507,7 +1507,7 @@
       isDemo: true,
       id: 'ISS-2026-00128',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Road Corner',
       department: 'sanitation',
@@ -1515,7 +1515,7 @@
       deptIcon: '🏢',
       title: 'Open Garbage Dumping Near Market Road',
       description: 'Illegal dumping of commercial cartons and household solid waste along Market Road corner. Entire stretch cleared, disinfected, and anti-dumping signage erected.',
-      location: 'Ward 12 (Market Zone), Market Road Corner, Kakinada',
+      location: 'Ward 12 (Market Zone), Market Road Corner',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1554,7 +1554,7 @@
       isDemo: true,
       id: 'ISS-2026-00123',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Gandhi Statue Main Road',
       department: 'sanitation',
@@ -1562,7 +1562,7 @@
       deptIcon: '🏢',
       title: 'Severe Commercial Waste Overflow at Market Gate',
       description: 'Over 3 tons of rotten municipal and commercial garbage overflowing onto main pedestrian road. Exceeded mandatory 48-Hour SLA period without field clearance. Automatically escalated to Municipal Commissioner Dr. Mahesh Babu & Zonal Health Directorate.',
-      location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Kakinada',
+      location: 'Ward 12 (Market Zone), Gandhi Statue Main Road',
       category: 'garbage_overflow',
       categoryName: 'Sanitation & Waste Management',
       categoryIcon: '🗑️',
@@ -1603,7 +1603,7 @@
       isDemo: true,
       id: 'ISS-2026-00130',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Gandhi Statue Junction',
       department: 'electricity',
@@ -1611,7 +1611,7 @@
       deptIcon: '⚡',
       title: 'Streetlight Failure Near Ward 12',
       description: 'Twin-arm LED streetlights completely non-operational near Gandhi Statue junction, leading to low visibility at night. Replaced faulty ballast and LED driver unit. Full illumination restored.',
-      location: 'Ward 12 (Market Zone), Gandhi Statue Junction, Kakinada',
+      location: 'Ward 12 (Market Zone), Gandhi Statue Junction',
       category: 'electricity',
       categoryName: 'Smart Electricity Department',
       categoryIcon: '💡',
@@ -1650,7 +1650,7 @@
       isDemo: true,
       id: 'ISS-2026-00131',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Road Pavement',
       department: 'water_supply',
@@ -1658,7 +1658,7 @@
       deptIcon: '💧',
       title: 'Water Pipeline Leakage Near Ward 12',
       description: 'Pressurized municipal water distribution main leaking clean drinking water onto Market Road pavement. Isolation valve inspection underway.',
-      location: 'Ward 12 (Market Zone), Market Road Pavement, Kakinada',
+      location: 'Ward 12 (Market Zone), Market Road Pavement',
       category: 'water_leakage',
       categoryName: 'Water Leakage / Water Supply',
       categoryIcon: '🚰',
@@ -1696,7 +1696,7 @@
       isDemo: true,
       id: 'ISS-2026-00124',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Commercial Complex Lane',
       department: 'electricity',
@@ -1704,7 +1704,7 @@
       deptIcon: '⚡',
       title: 'Sparks from 11KV Distribution Transformer',
       description: 'Frequent flashover sparks during peak evening load. Fire hazard to adjacent retail shops.',
-      location: 'Ward 12 (Market Zone), Commercial Complex Lane, Kakinada',
+      location: 'Ward 12 (Market Zone), Commercial Complex Lane',
       category: 'transformer_damage',
       categoryName: 'Damaged Transformer / Sparking',
       categoryIcon: '⚡',
@@ -1741,7 +1741,7 @@
       isDemo: true,
       id: 'ISS-2026-00125',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 14 (Campus Zone)',
       street: 'College Road Food Court',
       department: 'food_safety',
@@ -1749,7 +1749,7 @@
       deptIcon: '🍲',
       title: 'Uncovered Stale Food & Open Drain Violation',
       description: 'Campus Night Shawarma & Grills: Preparing food next to open drain channel without hairnets or sneeze covers.',
-      location: 'Ward 14 (Campus Zone), College Road Food Court, Kakinada',
+      location: 'Ward 14 (Campus Zone), College Road Food Court',
       category: 'food_hygiene',
       categoryName: 'Unhygienic Food Stall / Prep',
       categoryIcon: '🍲',
@@ -1789,7 +1789,7 @@
       isDemo: true,
       id: 'ISS-2026-00128',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       street: 'Market Gate Cross',
       department: 'food_safety',
@@ -1797,7 +1797,7 @@
       deptIcon: '🍲',
       title: 'Stale Burnt Cooking Oil & Toxic Fumes Violation',
       description: 'Sri Krishna Seafood Point: Reusing black rancid cooking oil across multiple frying cycles (TPM 34%).',
-      location: 'Ward 12 (Market Zone), Market Gate Cross, Kakinada',
+      location: 'Ward 12 (Market Zone), Market Gate Cross',
       category: 'food_hygiene',
       categoryName: 'Toxic Oil Reuse Violation',
       categoryIcon: '🍳',
@@ -1836,7 +1836,7 @@
     {
       id: 'ISS-2026-00135',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Smart City Zone 1',
       street: 'Bhanugudi Junction',
       department: 'sanitation',
@@ -1844,7 +1844,7 @@
       deptIcon: '🏢',
       title: 'Water Pipeline Leak & Road Flooding',
       description: 'Underground pipeline burst causing road flooding and hazard for two-wheelers at Bhanugudi.',
-      location: 'Smart City Zone 1, Bhanugudi Junction, Kakinada',
+      location: 'Smart City Zone 1, Bhanugudi Junction',
       category: 'pipeline_leak',
       categoryName: 'Road & Pipeline Hazard',
       categoryIcon: '🚰',
@@ -1855,14 +1855,14 @@
       slaHoursLeft: 43,
       lat: 16.9891,
       lng: 82.2475,
-      reportedBy: 'Kakinada Citizen Group',
+      reportedBy: 'Citizen Group',
       userId: 'user-104',
       upvotes: 31,
       upvotedBy: [],
       imageBefore: 'assets/civic/flooded_drain.jpg',
       imageAfter: null,
       recommendedResource: 'Municipal Water & Sanitation Unit',
-      assignedWorker: 'Kakinada Quick Response Squad',
+      assignedWorker: 'Municipal Quick Response Squad',
       rewardIssued: false,
       fineLevied: 0,
       comments: [
@@ -2287,11 +2287,11 @@
     {
       id: 'FSSAI-AP-2026-089',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       name: 'Annapurna Pure Veg Tiffins',
       owner: 'Venkata Rao',
-      location: 'Main Road, Kakinada',
+      location: 'Main Road, Municipal Area',
       hygieneGrade: 'A+',
       score: '96/100',
       validTill: '31 Dec 2026',
@@ -2302,11 +2302,11 @@
     {
       id: 'FSSAI-AP-2026-112',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 14 (Campus Zone)',
       name: 'Sai Balaji Fast Food & Juices',
       owner: 'M. Srinivas',
-      location: 'College Campus Gate 2, Kakinada',
+      location: 'College Campus Gate 2, Municipal Area',
       hygieneGrade: 'A',
       score: '88/100',
       validTill: '15 Nov 2026',
@@ -2318,11 +2318,11 @@
     {
       id: 'FSSAI-AP-2026-V01',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       name: 'Sri Krishna Seafood & Fast Food Point',
       owner: 'K. Durga Prasad',
-      location: 'Market Gate Cross, Kakinada',
+      location: 'Market Gate Cross, Municipal Area',
       hygieneGrade: 'C',
       score: '42/100',
       validTill: 'Action Required (48h SLA)',
@@ -2338,11 +2338,11 @@
     {
       id: 'FSSAI-AP-2026-V02',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 14 (Campus Zone)',
       name: 'Campus Night Shawarma & Grills',
       owner: 'M. Farooq',
-      location: 'College Road Food Court, Kakinada',
+      location: 'College Road Food Court, Municipal Area',
       hygieneGrade: 'C',
       score: '51/100',
       validTill: 'Action Required (7-Day Notice)',
@@ -2378,11 +2378,11 @@
     {
       id: 'FSSAI-AP-2026-V04',
       state: 'Andhra Pradesh',
-      city: 'Kakinada',
+      city: 'Municipal Corporation',
       ward: 'Ward 12 (Market Zone)',
       name: 'Aditya Highway Dhaba & Fast Food',
       owner: 'R. Koteswara Rao',
-      location: 'Gandhi Statue Main Road, Kakinada',
+      location: 'Gandhi Statue Main Road, Municipal Area',
       hygieneGrade: 'F',
       score: '24/100',
       validTill: 'SEIZED & SUSPENDED',
@@ -2578,7 +2578,7 @@
           {
             author: `${reporterProfile.fullName} (Reporter)`,
             role: 'citizen',
-            text: `Incident reported from ground site (${issueData.lat || 16.9600}° N, ${issueData.lng || 82.2400}° E). Permanent resident: Kakinada (Ward 12).`,
+            text: `Incident reported from ground site (${issueData.lat || 16.9600}° N, ${issueData.lng || 82.2400}° E). Permanent resident: Municipal Area (Ward 12).`,
             time: 'Just now'
           }
         ],
@@ -2942,7 +2942,7 @@
       // Plot All Issues
       renderMapIssueMarkers();
 
-      // Overlay Official APSAC Kakinada Municipal Corporation Outer Boundary (GeoJSON)
+      // Overlay Official APSAC Municipal Corporation Outer Boundary (GeoJSON)
       fetch('/api/kakinada/boundary-geojson')
         .then(r => r.ok ? r.json() : null)
         .then(res => {
@@ -2957,7 +2957,7 @@
               }
             }).bindPopup(`
               <div style="color: #0f172a; font-family: sans-serif;">
-                <div style="font-weight: 800; color: #0284c7;">🏛️ Kakinada Municipal Corporation Limits</div>
+                <div style="font-weight: 800; color: #0284c7;">🏛️ Municipal Corporation Limits</div>
                 <div style="font-size: 0.78rem; color: #475569; margin-top: 2px;">Official APSAC ULB Boundary (Code: 1060 • 66 Wards)</div>
                 <div style="font-size: 0.74rem; margin-top: 4px;">Mayor: <strong>Akula Bhavani</strong></div>
               </div>
@@ -3117,7 +3117,7 @@
   // 5. GEOSPATIAL 4-TIER CASCADING FILTERS & STATE ENGINE
   // =========================================================================
   let selectedState = 'Andhra Pradesh';
-  let selectedCity = 'Kakinada';
+  let selectedCity = 'Municipal Corporation';
   let selectedWard = 'all';
   let selectedStreet = 'all';
   let citizenCategoryFilter = 'all';
@@ -3585,7 +3585,7 @@
 
     const cityData = (GEOSPATIAL_DIRECTORY[state] || {})[city];
     const wardNames = Object.keys(cityData ? cityData.wards : {});
-    if (city === 'Kakinada') {
+    if (city === 'Municipal Corporation') {
       const renderKmcWardControls = () => {
         const bs = (window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus) || {};
         const ward66Loaded = Boolean(bs.ward66BoundaryLoaded);
@@ -3633,7 +3633,7 @@
         }
       }
       window.ensureKmcDirectoryLoaded().then(() => {
-        if (document.getElementById('modalReportCity')?.value === 'Kakinada') {
+        if (document.getElementById('modalReportCity')?.value === 'Municipal Corporation') {
           renderKmcWardControls();
         }
         window.refreshModalKakinadaPanel();
@@ -3651,14 +3651,14 @@
 
   window.handleModalWardChange = function(wardVal) {
     const cityEl = document.getElementById('modalReportCity');
-    if (cityEl && cityEl.value === 'Kakinada') {
+    if (cityEl && cityEl.value === 'Municipal Corporation') {
       const ward66Loaded = Boolean(window.kmcDirectoryCache && window.kmcDirectoryCache.boundaryStatus && window.kmcDirectoryCache.boundaryStatus.ward66BoundaryLoaded);
       if (!ward66Loaded) {
         const match = String(wardVal || '').match(/(\d+)/);
         const wNum = match ? parseInt(match[1], 10) : null;
         if (wNum && wNum >= 1 && wNum <= 66) {
           if (currentKakinadaWardState.inKakinadaLimits === false) {
-            showToast('Coordinates are currently outside Kakinada limits. Move map pin inside Kakinada first.', 'warning', '📍');
+            showToast('Coordinates are currently outside municipal limits. Move map pin inside city limits first.', 'warning', '📍');
           } else {
             currentKakinadaWardState.wardNumber = wNum;
             currentKakinadaWardState.corporatorName = window.getKmcCorporatorLocal(wNum) || null;
@@ -3677,7 +3677,7 @@
         }
       }
       window.refreshModalKakinadaPanel();
-    } else if (cityEl && cityEl.value !== 'Kakinada') {
+    } else if (cityEl && cityEl.value !== 'Municipal Corporation') {
       window.refreshModalKakinadaPanel();
     }
   };
@@ -3705,7 +3705,7 @@
     wardSelect.innerHTML = wardNames.map(w => `<option value="${w}">${w}</option>`).join('');
   };
 
-  function initSetupGeoDropdowns(defaultState = 'Andhra Pradesh', defaultCity = 'Kakinada', defaultWard = 'Ward 12 (Market Zone)') {
+  function initSetupGeoDropdowns(defaultState = 'Andhra Pradesh', defaultCity = 'Municipal Corporation', defaultWard = 'Ward 12 (Market Zone)') {
     const stateSelect = document.getElementById('setupCitizenState');
     if (!stateSelect) return;
 
@@ -3748,7 +3748,7 @@
     }
 
     const defState = currentUser?.jurisdictionState || 'Andhra Pradesh';
-    const defCity = currentUser?.jurisdictionCity || 'Kakinada';
+    const defCity = currentUser?.jurisdictionCity || 'Municipal Corporation';
     const defWard = currentUser?.jurisdictionWard || 'Ward 12 (Market Zone)';
     initSetupGeoDropdowns(defState, defCity, defWard);
 
@@ -4479,7 +4479,7 @@
 
         // 4-Tier Geospatial Filter
         if (selectedState !== 'all') commReports = commReports.filter(i => (i.state || 'Andhra Pradesh') === selectedState);
-        if (selectedCity !== 'all') commReports = commReports.filter(i => (i.city || 'Kakinada') === selectedCity);
+        if (selectedCity !== 'all') commReports = commReports.filter(i => (i.city || 'Municipal Corporation') === selectedCity);
         if (selectedWard !== 'all') commReports = commReports.filter(i => (i.ward || '') === selectedWard);
 
         // Sort: Active first, then newest timestamp descending
@@ -4550,7 +4550,7 @@
     const jurBadge = document.getElementById('munJurisdictionBadge');
     if (jurBadge) {
       const state = user.jurisdictionState || 'Andhra Pradesh';
-      const city = user.jurisdictionCity || 'Kakinada';
+      const city = user.jurisdictionCity || 'Municipal Corporation';
       const ward = user.jurisdictionWard || 'Ward 12 (Market Zone)';
       jurBadge.textContent = `${state} → ${city} → ${ward}`;
     }
@@ -4562,7 +4562,7 @@
       issues = issues.filter(i => (i.state || 'Andhra Pradesh') === selectedState);
     }
     if (selectedCity !== 'all') {
-      issues = issues.filter(i => (i.city || 'Kakinada') === selectedCity);
+      issues = issues.filter(i => (i.city || 'Municipal Corporation') === selectedCity);
     }
     if (selectedWard !== 'all') {
       issues = issues.filter(i => (i.ward || 'Ward 12') === selectedWard || (i.location && i.location.includes(selectedWard.split(' ')[0])));
@@ -4726,7 +4726,7 @@
             const shortDept = (issue.deptName || 'Sanitation').replace(' & Waste Management', '').replace(' Department', '');
             const shortId = issue.id.length > 14 ? '...' + issue.id.slice(-6) : issue.id;
             const cleanLoc = (issue.location || 'Ward 12')
-              .replace(/^Kakinada\s*•\s*/i, '')
+              .replace(/^(?:Kakinada|Municipal\s*(?:Corporation|Area)?)\s*•\s*/i, '')
               .replace(/^Ward\s*\d+\s*\(.*?\),\s*/i, '');
             const cleanTitle = (issue.title || 'Civic Grievance')
               .replace(/Independent Ground Incident Reported/i, 'Ground Incident Reported');
@@ -4901,7 +4901,7 @@
                 </td>
                 <td>
                   <div style="font-size: 0.78rem; color: var(--accent-primary); font-weight: 700;">${escHtml(issue.state || 'Andhra Pradesh')}</div>
-                  <div style="font-size: 0.72rem; color: var(--command-text-muted);">${escHtml(issue.city || 'Kakinada')} • ${escHtml(issue.ward || 'Ward 12')}</div>
+                  <div style="font-size: 0.72rem; color: var(--command-text-muted);">${escHtml(issue.city || 'Municipal Corporation')} • ${escHtml(issue.ward || 'Ward 12')}</div>
                 </td>
                 <td><span class="cat-badge">${escHtml(issue.deptIcon)} ${escHtml(issue.deptName)}</span></td>
                 <td>
@@ -5009,7 +5009,7 @@
     const jurBadge = document.getElementById('foodJurisdictionBadge');
     if (jurBadge) {
       const state = user.jurisdictionState || 'Andhra Pradesh';
-      const city = user.jurisdictionCity || 'Kakinada';
+      const city = user.jurisdictionCity || 'Municipal Corporation';
       jurBadge.textContent = `${state} → ${city} (City-Wide Food Safety Directorate)`;
     }
 
@@ -5023,8 +5023,8 @@
       vendors = vendors.filter(v => (v.state || 'Andhra Pradesh') === selectedState);
     }
     if (selectedCity !== 'all') {
-      foodIssues = foodIssues.filter(i => (i.city || 'Kakinada') === selectedCity);
-      vendors = vendors.filter(v => (v.city || 'Kakinada') === selectedCity);
+      foodIssues = foodIssues.filter(i => (i.city || 'Municipal Corporation') === selectedCity);
+      vendors = vendors.filter(v => (v.city || 'Municipal Corporation') === selectedCity);
     }
     if (selectedWard !== 'all') {
       foodIssues = foodIssues.filter(i => (i.ward || '') === selectedWard || (i.location && i.location.includes(selectedWard.split(' ')[0])));
@@ -5828,7 +5828,7 @@
     if (q.includes('who created') || q.includes('team') || q.includes('author') || q.includes('developer') || q.includes('college') || q.includes('aditya') || q.includes('mentor')) {
       return `
         🎓 <strong>Smart Civic Connect — Project Credits:</strong><br>
-        Innovated by <strong>Team Civic Tech Innovators</strong> (Kakinada Municipal Smart Civic Lab):<br>
+        Innovated by <strong>Team Civic Tech Innovators</strong> (Municipal Smart Civic Lab):<br>
         • 👨‍💻 <strong>K.H. Sameer Reddy</strong> (Research & Operations Lead)<br>
         • 🛠️ <strong>K. Mukundha</strong> (Lead Developer & System Architect)<br>
         • 📢 <strong>N. Ramya Spoorthi</strong> (Communications & Public Safety)<br>
@@ -5951,7 +5951,7 @@
         const pending = issues.filter(i => i.status !== 'resolved');
         return `
           🚨 <strong>48h SLA Escalation Intelligence:</strong><br><br>
-          • <strong>Active Unresolved Queue:</strong> ${pending.length} tickets across Kakinada & regional zones.<br>
+          • <strong>Active Unresolved Queue:</strong> ${pending.length} tickets across Municipal &amp; regional zones.<br>
           • <strong>Highest Priority:</strong> <code>ISS-2026-00124</code> (11KV Transformer Sparking - 30h SLA left).<br>
           • <strong>Auto-Escalation Rule:</strong> Any ticket reaching &lt;6h triggers automated SMS dispatch to Zonal Field Inspector; tickets exceeding 48h are routed to the Municipal Commissioner's red queue.
         `;
@@ -5970,7 +5970,7 @@
       if (q.includes('feeder') || q.includes('scada') || q.includes('power') || q.includes('outage') || q.includes('electric') || q.includes('transformer')) {
         return `
           ⚡ <strong>SCADA Substation 33/11KV Telemetry:</strong><br><br>
-          • <strong>Kakinada Central Substation:</strong> 14/16 Feeders Operational (87.5% Grid Load).<br>
+          • <strong>Municipal Central Substation:</strong> 14/16 Feeders Operational (87.5% Grid Load).<br>
           • <strong>Active Outage:</strong> <em>Feeder #4 (Ward 12 Gandhi Road)</em> — Tripped due to jumper flashover.<br>
           • <strong>Affected Load:</strong> ~450 Commercial & Residential meters.<br>
           • <strong>Deployment:</strong> Lineman Suresh Kumar & Squad B deployed with replacement bushing. ETA: <strong>35 Minutes</strong>.
@@ -5980,7 +5980,7 @@
       if (q.includes('red zone') || q.includes('gis') || q.includes('map') || q.includes('hotspot') || q.includes('priority zone') || q.includes('density')) {
         return `
           🗺️ <strong>GIS High Priority Zone Spatial Cluster Analysis:</strong><br><br>
-          • <strong>Active High Priority Zone #12:</strong> <em>Main Road Market Junction (Ward 12), Kakinada</em> (Pulsing Red Perimeter on GIS Map).<br>
+          • <strong>Active High Priority Zone #12:</strong> <em>Main Road Market Junction (Ward 12)</em> (Pulsing Red Perimeter on GIS Map).<br>
           • <strong>Incident Density:</strong> 3 overlapping complaints (Commercial dumping + Transformer sparking + Street market waste).<br>
           • <strong>Recommendation:</strong> Station a permanent 3-in-1 CCTV pole with ANPR and deploy a dedicated night tipper squad.
         `;
@@ -6377,8 +6377,8 @@
 
     const cityEl = document.getElementById('modalReportCity');
     const defaultKmc = [16.9600, 82.2400];
-    const targetLat = (lat !== null && lat !== undefined) ? lat : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[0] : 16.9600);
-    const targetLng = (lng !== null && lng !== undefined) ? lng : ((cityEl && cityEl.value === 'Kakinada') ? defaultKmc[1] : 82.2400);
+    const targetLat = (lat !== null && lat !== undefined) ? lat : ((cityEl && cityEl.value === 'Municipal Corporation') ? defaultKmc[0] : 16.9600);
+    const targetLng = (lng !== null && lng !== undefined) ? lng : ((cityEl && cityEl.value === 'Municipal Corporation') ? defaultKmc[1] : 82.2400);
 
     if (!reportLocationMapInstance) {
       reportLocationMapInstance = L.map('reportLocationMap', { zoomControl: true }).setView([targetLat, targetLng], acc ? 15 : 13);
@@ -6427,9 +6427,9 @@
       stateEl.value = 'Andhra Pradesh';
       window.handleModalStateChange('Andhra Pradesh');
     }
-    if (cityEl && cityEl.value !== 'Kakinada') {
-      cityEl.value = 'Kakinada';
-      window.handleModalCityChange('Kakinada');
+    if (cityEl && cityEl.value !== 'Municipal Corporation') {
+      cityEl.value = 'Municipal Corporation';
+      window.handleModalCityChange('Municipal Corporation');
     }
     if (reportLocationMapInstance) {
       reportLocationMapInstance.setView([16.9600, 82.2400], 13);
@@ -6443,7 +6443,7 @@
     const cityEl = document.getElementById('modalReportCity');
     if (!panel || !cityEl) return;
 
-    const isKmcCity = (cityEl.value === 'Kakinada');
+    const isKmcCity = (cityEl.value === 'Municipal Corporation');
     const outsideExplicit = (currentKakinadaWardState.inKakinadaLimits === false && isKmcCity);
     const insideKmc = (currentKakinadaWardState.inKakinadaLimits === true);
     const hasCoords = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null && currentDetectedGpsCoords.lng !== null;
@@ -6475,7 +6475,7 @@
     }
     if (latTextEl) latTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lat}° N` : 'Tap Map / Allow GPS';
     if (lngTextEl) lngTextEl.textContent = hasCoords ? `${currentDetectedGpsCoords.lng}° E` : 'Tap Map / Allow GPS';
-    if (corpNameEl) corpNameEl.textContent = insideKmc ? 'Kakinada' : (isKmcCity ? (outsideExplicit ? 'Outside Kakinada Limits' : 'Kakinada') : `${cityEl.value} (Outside KMC)`);
+    if (corpNameEl) corpNameEl.textContent = insideKmc ? 'Municipal Corporation' : (isKmcCity ? (outsideExplicit ? 'Outside Municipal Limits' : 'Municipal Corporation') : `${cityEl.value} (Outside Municipal Limits)`);
 
     const status = currentKakinadaWardState.wardIdentificationStatus || '';
     const wNum = currentKakinadaWardState.wardNumber;
@@ -6486,15 +6486,15 @@
 
     if (outsideExplicit || (!insideKmc && status === 'OUTSIDE_KAKINADA_LIMITS') || status === 'OUTSIDE_OR_BORDER_REQUIRES_VERIFICATION') {
       if (badgeEl) {
-        badgeEl.textContent = 'OUTSIDE KAKINADA LIMITS';
+        badgeEl.textContent = 'OUTSIDE MUNICIPAL LIMITS';
         badgeEl.style.background = 'rgba(239, 68, 68, 0.16)';
         badgeEl.style.color = '#f87171';
         badgeEl.style.borderColor = 'rgba(239, 68, 68, 0.45)';
       }
-      if (wardTextEl) wardTextEl.textContent = isKmcCity ? 'Not Assigned (Outside KMC)' : (document.getElementById('modalReportWard')?.value || 'Outside Kakinada');
+      if (wardTextEl) wardTextEl.textContent = isKmcCity ? 'Not Assigned (Outside Municipal Limits)' : (document.getElementById('modalReportWard')?.value || 'Outside Municipal Limits');
       if (corpTextEl) corpTextEl.textContent = 'Not Applicable';
       if (mayorTextEl) mayorTextEl.textContent = 'Not Applicable';
-      if (detStatusEl) detStatusEl.textContent = 'Outside Kakinada Municipal Limits';
+      if (detStatusEl) detStatusEl.textContent = 'Outside Municipal Limits';
     } else if (status === 'CONFIRMED' && wNum) {
       if (badgeEl) {
         badgeEl.textContent = 'SUCCESSFULLY IDENTIFIED';
@@ -6608,7 +6608,7 @@
         gpsAccuracy: acc,
         locationSource: source,
         message: (data.inKakinadaLimits === true && !data.wardNumber && prevDemoWardNum)
-          ? 'Demo Mode – Manual Ward Selection: Corporator associated for your selected Kakinada ward.'
+          ? 'Demo Mode – Manual Ward Selection: Corporator associated for your selected municipal ward.'
           : (data.message || '')
       };
 
@@ -6618,12 +6618,12 @@
 
       if (data.inKakinadaLimits === true) {
         if (stateEl) stateEl.value = 'Andhra Pradesh';
-        if (cityEl && cityEl.value !== 'Kakinada') {
+        if (cityEl && cityEl.value !== 'Municipal Corporation') {
           window.handleModalStateChange('Andhra Pradesh');
-          cityEl.value = 'Kakinada';
-          window.handleModalCityChange('Kakinada');
-        } else if (cityEl && cityEl.value === 'Kakinada' && !ward66LoadedNow && wardEl && wardEl.options.length <= 2) {
-          window.handleModalCityChange('Kakinada');
+          cityEl.value = 'Municipal Corporation';
+          window.handleModalCityChange('Municipal Corporation');
+        } else if (cityEl && cityEl.value === 'Municipal Corporation' && !ward66LoadedNow && wardEl && wardEl.options.length <= 2) {
+          window.handleModalCityChange('Municipal Corporation');
         }
         if (wardEl) {
           if (data.wardNumber && data.wardIdentificationStatus === 'CONFIRMED') {
@@ -6633,16 +6633,16 @@
           }
         }
         if (data.wardIdentificationStatus === 'CONFIRMED') {
-          showToast(`🏛️ Kakinada Ward ${data.wardNumber} identified! Corporator: ${data.corporatorName}`, 'reward', '✅');
+          showToast(`🏛️ Municipal Ward ${data.wardNumber} identified! Corporator: ${data.corporatorName}`, 'reward', '✅');
         } else if ((data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED' || data.wardIdentificationStatus === 'BOUNDARY_DATASET_MISSING') && !prevDemoWardNum) {
-          showToast('📍 Inside KMC limits — select Ward 1–66 below (Demo Mode – Manual Ward Selection).', 'info', '🏛️');
+          showToast('📍 Inside municipal limits — select Ward 1–66 below (Demo Mode – Manual Ward Selection).', 'info', '🏛️');
         } else if (data.requiresVerification && !prevDemoWardNum) {
           showToast(`⚠️ Flagged for verification (${data.wardIdentificationStatus}). Tap/drag the map pin if GPS is imprecise.`, 'warning', '🏛️');
         }
       } else if (data.inKakinadaLimits === false) {
-        if (cityEl && cityEl.value === 'Kakinada') {
+        if (cityEl && cityEl.value === 'Municipal Corporation') {
           if (wardEl) wardEl.value = '';
-          showToast('⚠️ Selected coordinates are outside Kakinada Municipal Corporation limits. No Kakinada ward assigned.', 'warning', '📍');
+          showToast('⚠️ Selected coordinates are outside Municipal Corporation limits. No ward assigned.', 'warning', '📍');
         }
       }
 
@@ -6679,7 +6679,7 @@
       if (statusText) {
         statusText.innerHTML = `<span style="color:#fbbf24;">Browser blocks GPS on non-HTTPS URLs — open https://clean-and-safe-india.onrender.com or http://localhost:8000, or tap the map below</span>`;
       }
-      currentKakinadaWardState.message = 'Browser Geolocation requires HTTPS (https://clean-and-safe-india.onrender.com) or http://localhost:8000. Tap the map above or click View Kakinada to pin location.';
+      currentKakinadaWardState.message = 'Browser Geolocation requires HTTPS (https://clean-and-safe-india.onrender.com) or http://localhost:8000. Tap the map above or click Center City Map to pin location.';
       window.refreshModalKakinadaPanel();
       return;
     }
@@ -7240,7 +7240,7 @@
           try {
             const newTicket = db.createIssue({
               state: selectedState || 'Andhra Pradesh',
-              city: selectedCity || 'Kakinada',
+              city: selectedCity || 'Municipal Corporation',
               ward: selectedWard !== 'all' ? selectedWard : 'Ward 12 (Market Zone)',
               street: 'Gandhi Statue Main Road',
               department: 'sanitation',
@@ -7248,7 +7248,7 @@
               deptIcon: '🏢',
               title: 'WhatsApp Report: Garbage & Roadside Litter',
               description: 'Geotagged hazard reported via Clean & Safe India WhatsApp Business Bot (+91 90000 00000).',
-              location: 'Ward 12 (Market Zone), Gandhi Statue Main Road, Kakinada',
+              location: 'Ward 12 (Market Zone), Gandhi Statue Main Road',
               category: 'garbage',
               categoryName: 'WhatsApp Citizen Report',
               categoryIcon: '📱',
@@ -7286,7 +7286,7 @@
           try {
             const newTicket = db.createIssue({
               state: selectedState || 'Andhra Pradesh',
-              city: selectedCity || 'Kakinada',
+              city: selectedCity || 'Municipal Corporation',
               ward: selectedWard !== 'all' ? selectedWard : 'Ward 12 (Market Zone)',
               street: 'Commercial Complex Lane',
               department: 'electricity',
@@ -7294,7 +7294,7 @@
               deptIcon: '⚡',
               title: 'WhatsApp Report: Electricity Power Sparking',
               description: 'Power grid fault reported via WhatsApp Business.',
-              location: 'Ward 12 (Market Zone), Commercial Complex Lane, Kakinada',
+              location: 'Ward 12 (Market Zone), Commercial Complex Lane',
               category: 'transformer_damage',
               categoryName: 'Electrical Sparking',
               categoryIcon: '⚡',
@@ -7321,7 +7321,7 @@
         replyContent = `
           📍 <strong>Live GPS Geotag Received:</strong><br>
           • <strong>Coordinates:</strong> 16.9600° N, 82.2400° E<br>
-          • <strong>Ward Jurisdiction:</strong> Ward 12 Market Zone, Kakinada (Andhra Pradesh)<br>
+          • <strong>Ward Jurisdiction:</strong> Ward 12 Market Zone (Andhra Pradesh)<br>
           • <strong>Nearest Municipal Squad:</strong> Collection Truck AP-05-TX (400m away).
         `;
         const curUser = auth.getUser();
@@ -7631,7 +7631,7 @@
         submitBtn.style.color = "";
         submitBtn.innerHTML = `<span>🛡️</span> ${_bI18n('auth.btnLoginMunicipal', 'Access Municipal Command')}`;
       }
-      if (emailInput) emailInput.placeholder = "e.g. official@kakinadamc.gov.in";
+      if (emailInput) emailInput.placeholder = "e.g. official@municipality.gov.in";
       if (demoEmailEl && SYSTEM_ACCOUNTS.municipal) demoEmailEl.textContent = SYSTEM_ACCOUNTS.municipal.email;
     }
     if (typeof window.updateGatewayBrandingPortal === 'function') {
@@ -7728,7 +7728,7 @@
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'none';
       if (registerHint) registerHint.style.display = 'none';
-      if (emailInput) emailInput.placeholder = "e.g. elec.admin@kakinadamc.gov.in";
+      if (emailInput) emailInput.placeholder = "e.g. elec.admin@municipality.gov.in";
       const signInForm = document.getElementById('authLoginForm');
       const regForm = document.getElementById('authRegisterForm');
       if (signInForm) signInForm.style.display = 'block';
@@ -7953,7 +7953,7 @@
     } else if (descInput && descInput.value.trim().length >= 6) {
       window.triggerRealtimeTriage(descInput.value);
     }
-    window.handleModalCityChange(document.getElementById('modalReportCity')?.value || 'Kakinada');
+    window.handleModalCityChange(document.getElementById('modalReportCity')?.value || 'Municipal Corporation');
     window.openModal('reportIssueModal');
     setTimeout(() => {
       const hasLocked = currentGpsLockedByBrowser && currentDetectedGpsCoords.lat !== null;
@@ -8025,7 +8025,7 @@
           : '';
         const ward66Badge = bs.ward66BoundaryLoaded
           ? `<span style="color:#34d399; font-weight:700;">✓ Validated 66-Ward Polygons Active</span>`
-          : `<span style="color:#fbbf24; font-weight:700;">⚠️ 66-Ward Vector Polygons Not Loaded</span> (GPS/Map Pin identifies KMC limits; upload <code>data/kakinada_66_wards.geojson</code> for automatic Ward 1–66 polygon matching)`;
+          : `<span style="color:#fbbf24; font-weight:700;">⚠️ 66-Ward Vector Polygons Not Loaded</span> (GPS/Map Pin identifies municipal limits; upload 66-ward GeoJSON for automatic Ward 1–66 polygon matching)`;
         statusEl.innerHTML = `${outerBadge}${gazetteBadge}<br>${ward66Badge}`;
       }
       window.renderKmcDirectoryGrid(data.corporators || []);
@@ -8089,8 +8089,8 @@
     if (stateEl) stateEl.value = 'Andhra Pradesh';
     window.handleModalStateChange('Andhra Pradesh');
     if (cityEl) {
-      cityEl.value = 'Kakinada';
-      window.handleModalCityChange('Kakinada');
+      cityEl.value = 'Municipal Corporation';
+      window.handleModalCityChange('Municipal Corporation');
     }
     if (wardEl) {
       wardEl.value = `Ward ${num}`;
@@ -8179,9 +8179,9 @@
     const email = user.email || (isDefaultKrish ? 'krish.varma@cleanindia.gov.in' : 'citizen@cleanindia.gov.in');
     const phone = user.phone || (isDefaultKrish ? '+91 94401 88421' : '+91 98480 22334');
     const state = user.jurisdictionState || 'Andhra Pradesh';
-    const city = user.jurisdictionCity || 'Kakinada';
+    const city = user.jurisdictionCity || 'Municipal Corporation';
     const ward = user.jurisdictionWard || 'Ward 12 (Market Zone)';
-    const address = user.permanentAddress || (isDefaultKrish ? 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001' : `${ward}, ${city}, ${state}`);
+    const address = user.permanentAddress || (isDefaultKrish ? 'Plot 18, Main Road Junction, Ward 12, Andhra Pradesh - 533001' : `${ward}, ${city}, ${state}`);
 
     // Compute initials from full name
     let avatar = user.avatar;
@@ -8199,7 +8199,7 @@
     let homeLat = 16.9640;
     let homeLng = 82.2390;
     const cityLower = (city || '').toLowerCase();
-    if (cityLower.includes('kakinada')) {
+    if (cityLower.includes('municipal') || cityLower.includes('kakinada')) {
       homeLat = 16.9891; homeLng = 82.2475;
     } else if (cityLower.includes('visakhapatnam') || cityLower.includes('vizag')) {
       homeLat = 17.7126; homeLng = 83.3235;
@@ -8271,7 +8271,7 @@
     }
 
     const name = (issue && issue.reportedBy) || 'Ward Resident';
-    const city = (issue && issue.city) || (issue && issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue && issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : 'Kakinada');
+    const city = (issue && issue.city) || (issue && issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue && issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : 'Municipal Corporation');
     const state = (issue && issue.state) || (city === 'Chennai' ? 'Tamil Nadu' : city === 'New Delhi' ? 'Delhi NCR' : 'Andhra Pradesh');
     
     return {
@@ -8329,7 +8329,7 @@
     const isCrossCity = distanceKm >= 25;
 
     // Determine Incident Municipal Jurisdiction
-    const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : profile.homeCity || 'Kakinada');
+    const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : profile.homeCity || 'Municipal Corporation');
     const deptName = issue.deptName || 'Municipal Administration & Urban Development';
 
     const crossCityHTML = isCrossCity ? `
@@ -8630,7 +8630,7 @@
       const deptIcon = issue.deptIcon || '🏢';
       const deptName = issue.deptName || 'Sanitation & Civic Works';
       const issueTitle = issue.title || 'Civic Grievance';
-      const issueLocation = issue.location || 'Kakinada, Andhra Pradesh';
+      const issueLocation = issue.location || 'Municipal Corporation, Andhra Pradesh';
       const imgBefore = issue.imageBefore || (issue.department === 'electricity' ? 'assets/civic/electric_hazard.jpg' : issue.department === 'roads' ? 'assets/civic/pothole_damage.jpg' : issue.department === 'water_supply' ? 'assets/civic/water_leak.jpg' : issue.department === 'food_safety' ? 'assets/civic/food_stall.jpg' : 'assets/civic/garbage_overflow.jpg');
 
       // 0. Dual-Location & Verified Reporter Profile Snapshot
@@ -8641,7 +8641,7 @@
       const incidentLng = Number(issue.lng || homeLng);
       const distanceKm = calculateHaversineDistanceKm(homeLat, homeLng, incidentLat, incidentLng);
       const isCrossCity = distanceKm >= 25;
-      const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : reporterProfile.homeCity || 'Kakinada');
+      const incidentCity = issue.city || (issue.location && issue.location.includes('Chennai') ? 'Chennai' : issue.location && issue.location.includes('New Delhi') ? 'New Delhi' : reporterProfile.homeCity || 'Municipal Corporation');
 
       // 1. Deterministic Query: Related issues in same ward & category/department
       const relatedIssues = (db.issues || []).filter(other => {
@@ -9039,7 +9039,7 @@
 
             <div style="margin-top: 0.6rem; font-size: 0.74rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
               <span>${isCrossCity ? '✈️ Cross-City Grievance:' : '📍 Local Ward Grievance:'}</span>
-              <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Kakinada'}</strong>.</span>
+              <span>Ticket allocated to <strong>${deptName} (${incidentCity})</strong> based on incident GPS. Citizen verified at permanent residence in <strong>${reporterProfile.homeCity || 'Municipal Corporation'}</strong>.</span>
             </div>
           </div>
 
@@ -9051,13 +9051,13 @@
                   <span>🏛️</span> MUNICIPAL REPRESENTATIVE &amp; WARD STATUS
                 </span>
                 <span class="badge" style="font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 800; background: ${(issue.wardIdentificationStatus === 'CONFIRMED' || issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION') ? 'rgba(15, 118, 110, 0.14)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'rgba(148, 163, 184, 0.15)' : 'rgba(217, 119, 6, 0.14)'}; color: ${(issue.wardIdentificationStatus === 'CONFIRMED' || issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION') ? 'var(--accent-success)' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'var(--text-secondary)' : 'var(--accent-warning)'}; border: 1px solid currentColor;">
-                  ${issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION' ? 'DEMO MODE – MANUAL WARD' : (issue.wardIdentificationStatus || 'RECORDED')}
+                  ${issue.wardIdentificationStatus === 'DEMO_MANUAL_WARD_SELECTION' ? 'DEMO MODE – MANUAL WARD' : issue.wardIdentificationStatus === 'OUTSIDE_KAKINADA_LIMITS' ? 'OUTSIDE MUNICIPAL LIMITS' : (issue.wardIdentificationStatus || 'RECORDED')}
                 </span>
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.55rem; font-size: 0.78rem;">
                 <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
                   <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Detected / Associated Ward:</span>
-                  <strong style="color: var(--text-bright);">${issue.wardNumber ? `Kakinada Ward ${issue.wardNumber}` : (issue.inKakinadaLimits === 0 ? 'Outside Kakinada Limits' : (issue.ward || 'Not Assigned'))}</strong>
+                  <strong style="color: var(--text-bright);">${issue.wardNumber ? `Municipal Ward ${issue.wardNumber}` : (issue.inKakinadaLimits === 0 ? 'Outside Municipal Limits' : (issue.ward || 'Not Assigned'))}</strong>
                 </div>
                 <div style="background: var(--bg-card); padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border);">
                   <span style="color: var(--text-secondary); font-size: 0.7rem; display: block;">Ward Corporator:</span>
@@ -9412,7 +9412,7 @@
                   ? `<div class="comment-loc-pill" style="margin-top: 4px;">
                        <span>📍 Site: ${incidentLat.toFixed(4)}° N, ${incidentLng.toFixed(4)}° E</span>
                        <span>•</span>
-                       <span>🏠 Resident: Kakinada (Ward 12)</span>
+                       <span>🏠 Resident: Municipal Area (Ward 12)</span>
                      </div>`
                   : '';
 
@@ -9558,7 +9558,7 @@
             </div>
             <h4 style="margin: 0 0 0.35rem 0; color: var(--text-bright); font-size: 1rem;">${escHtml(issue.title)}</h4>
             <div style="font-size: 0.78rem; color: #94a3b8; display: flex; align-items: center; gap: 0.35rem;">
-              <span>📍</span> <span>${escHtml(issue.location || issue.ward || 'Kakinada')}</span>
+              <span>📍</span> <span>${escHtml(issue.location || issue.ward || 'Municipal Area')}</span>
             </div>
             ${isAlreadyAssigned ? `
               <div style="margin-top: 0.6rem; padding: 0.5rem 0.75rem; background: rgba(56, 189, 248, 0.08); border-left: 3px solid #38bdf8; border-radius: 4px; font-size: 0.76rem; color: #cbd5e1;">
@@ -10158,7 +10158,7 @@
         const aiMeta = window.currentAiAnalysisData || {};
         const isAiConfirmed = aiMeta.aiDepartment ? (dept === aiMeta.aiDepartment ? 1 : 0) : 1;
 
-        const isKmcSelected = (city === 'Kakinada');
+        const isKmcSelected = (city === 'Municipal Corporation');
         const effectiveGpsDenied = currentGpsDenied || (isKmcSelected && !currentGpsLockedByBrowser);
         const submitLat = effectiveGpsDenied ? null : currentDetectedGpsCoords.lat;
         const submitLng = effectiveGpsDenied ? null : currentDetectedGpsCoords.lng;
@@ -10177,7 +10177,7 @@
         const baseIssuePayload = {
           state: state,
           city: city,
-          ward: isKmcSelected ? (submitWardNum ? `Ward ${submitWardNum}` : 'Kakinada Municipal Limits') : ward,
+          ward: isKmcSelected ? (submitWardNum ? `Ward ${submitWardNum}` : 'Municipal Corporation Limits') : ward,
           street: street,
           lat: submitLat,
           lng: submitLng,
@@ -10342,7 +10342,7 @@
       const exFollowUpsText = document.getElementById('identityExistingFollowUpsText');
 
       if (exTitleEl) exTitleEl.textContent = existing.title || 'Civic Grievance';
-      if (exLocEl) exLocEl.textContent = `📍 ${existing.location || existing.ward || 'Kakinada'}`;
+      if (exLocEl) exLocEl.textContent = `📍 ${existing.location || existing.ward || 'Municipal Area'}`;
       if (exStatusEl) {
         const st = (existing.workerStatus || existing.status || 'ACTIVE').toUpperCase();
         exStatusEl.textContent = st;
@@ -11693,7 +11693,7 @@
   };
 
   window.connectCctvCommand = function() {
-    showToast('Connecting to Kakinada Central CCTV Surveillance Command...', 'reward', '📹');
+    showToast('Connecting to Municipal Central CCTV Surveillance Command...', 'reward', '📹');
   };
 
   // Field Worker Task En-Route & Arrived Transitions (Stage C: Backend Persisted Lifecycle)
@@ -12449,7 +12449,7 @@
     if (bodyEl) {
       const beforeSrc = safeImgUrl(meta.beforePhoto, 'assets/civic/garbage_pile.jpg');
       const afterSrc = safeImgUrl(meta.afterPhoto, 'assets/civic/clean_street.jpg');
-      const gpsTxt = (meta.lat && meta.lng) ? `${Number(meta.lat).toFixed(5)}° N, ${Number(meta.lng).toFixed(5)}° E` : 'Kakinada Municipal Area';
+      const gpsTxt = (meta.lat && meta.lng) ? `${Number(meta.lat).toFixed(5)}° N, ${Number(meta.lng).toFixed(5)}° E` : 'Municipal Corporation Area';
       const resolvedTxt = formatNotifIst(meta.resolvedTimestamp || meta.verifiedTimestamp || notif.createdAt);
 
       bodyEl.innerHTML = `
@@ -12481,7 +12481,7 @@
           <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
             ${existingRating
               ? escHtml(te ? `మీరు ${existingRating}/5 నక్షత్రాల రేటింగ్ ఇచ్చారు. అవసరమైతే అప్‌డేట్ చేయవచ్చు.` : `You rated this resolution ${existingRating}/5 stars. You can update it below.`)
-              : escHtml(te ? 'పని నాణ్యత ఆధారంగా 1–5 నక్షత్రాల రేటింగ్ ఇవ్వండి.' : 'Confirm the clearance quality and rate Kakinada Municipal Corporation (1–5 stars).')}
+              : escHtml(te ? 'పని నాణ్యత ఆధారంగా 1–5 నక్షత్రాల రేటింగ్ ఇవ్వండి.' : 'Confirm the clearance quality and rate Municipal Corporation (1–5 stars).')}
           </div>
           <div class="cit-stars-row" id="citRatingStarsRow">
             ${renderProofStarButtons(citizenNotifState.selectedRating)}

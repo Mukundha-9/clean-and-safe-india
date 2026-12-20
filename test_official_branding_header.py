@@ -56,6 +56,10 @@ class OfficialBrandingHeaderTests(unittest.TestCase):
     def test_logo_assets_and_shared_script_served_http_200(self):
         assets = [
             '/assets/branding/ap_govt_logo.jpg',
+            '/assets/branding/swachh_bharat_logo.jpg',
+            '/assets/branding/eastern_power_logo.jpg',
+            '/assets/branding/southern_power_ap_logo.jpg',
+            '/assets/branding/food_ministry_logo.jpg',
             '/assets/branding/aditya_university_logo.jpg',
             '/js/branding-header.js',
         ]
@@ -77,8 +81,29 @@ class OfficialBrandingHeaderTests(unittest.TestCase):
         self.assertEqual(html.count('scc-official-banner'), 6)
         self.assertNotIn('ap_govt_logo.jpg', html)
         self.assertNotIn('aditya_university_logo.jpg', html)
-        self.assertIn('js/branding-header.js?v=56.0.0', html)
-        self.assertIn('css/theme.css?v=56.0.0', html)
+        self.assertIn('js/branding-header.js?v=57.1.0', html)
+        self.assertIn('css/theme.css?v=57.1.0', html)
+
+    def test_no_visible_kakinada_word_in_ui_and_translations(self):
+        for rel in (
+            'index.html',
+            'translations/en.json',
+            'translations/te.json',
+            'js/branding-header.js',
+            'js/electricity.js',
+            'js/representative.js',
+            'js/i18n.js',
+            'css/civic-chatbot.css',
+        ):
+            with open(os.path.join(self.base_dir, rel), 'r', encoding='utf-8') as f:
+                txt = f.read()
+            if rel == 'index.html':
+                # Allow internal JS DOM/handler identifiers like modalKakinadaWardPanel / centerReportMapOnKakinada
+                import re
+                txt = re.sub(r'\b(modalKakinadaWardPanel|centerReportMapOnKakinada)\b', '', txt)
+                txt = re.sub(r'<!--.*?-->', '', txt, flags=re.S)
+            self.assertNotIn('kakinada', txt.lower(), f'Found Kakinada in {rel}')
+            self.assertNotIn('కాకినాడ', txt, f'Found Telugu Kakinada in {rel}')
 
     def test_css_sw_and_js_hooks_include_branding_header(self):
         css_path = os.path.join(self.base_dir, 'css', 'theme.css')
@@ -93,6 +118,10 @@ class OfficialBrandingHeaderTests(unittest.TestCase):
             sw = f.read()
         self.assertIn('./js/branding-header.js', sw)
         self.assertIn('./assets/branding/ap_govt_logo.jpg', sw)
+        self.assertIn('./assets/branding/swachh_bharat_logo.jpg', sw)
+        self.assertIn('./assets/branding/eastern_power_logo.jpg', sw)
+        self.assertIn('./assets/branding/southern_power_ap_logo.jpg', sw)
+        self.assertIn('./assets/branding/food_ministry_logo.jpg', sw)
         self.assertIn('./assets/branding/aditya_university_logo.jpg', sw)
 
         for js_rel, fn_name in [

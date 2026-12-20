@@ -103,18 +103,18 @@ class TestElectricityPortal(unittest.TestCase):
 
     def test_01_five_roles_auth_and_grid_removal(self):
         # Legacy grid portal account must not authenticate
-        c_old, _ = self._login("grid@kakinadamc.gov.in", "KmcDemo@2026", "grid")
+        c_old, _ = self._login("grid@municipality.gov.in", "KmcDemo@2026", "grid")
         self.assertIn(c_old, (401, 404))
-        c_old2, _ = self._login("grid@kakinadamc.gov.in", "KmcDemo@2026", "electricity")
+        c_old2, _ = self._login("grid@municipality.gov.in", "KmcDemo@2026", "electricity")
         self.assertIn(c_old2, (401, 404))
 
         accounts = [
-            ("elec.admin@kakinadamc.gov.in", "ELEC_ADMIN"),
-            ("elec.div1@kakinadamc.gov.in", "ELEC_DIVISION_OFFICER"),
-            ("elec.sec12@kakinadamc.gov.in", "ELEC_SECTION_OFFICER"),
-            ("lineman.ramesh@kakinadamc.gov.in", "ELEC_LINEMAN"),
-            ("lineman.suresh@kakinadamc.gov.in", "ELEC_LINEMAN"),
-            ("elec.control@kakinadamc.gov.in", "ELEC_CONTROL_OP"),
+            ("elec.admin@municipality.gov.in", "ELEC_ADMIN"),
+            ("elec.div1@municipality.gov.in", "ELEC_DIVISION_OFFICER"),
+            ("elec.sec12@municipality.gov.in", "ELEC_SECTION_OFFICER"),
+            ("lineman.ramesh@municipality.gov.in", "ELEC_LINEMAN"),
+            ("lineman.suresh@municipality.gov.in", "ELEC_LINEMAN"),
+            ("elec.control@municipality.gov.in", "ELEC_CONTROL_OP"),
         ]
         for email, exp_role in accounts:
             code, res = self._login(email, "KmcDemo@2026", "electricity")
@@ -124,15 +124,15 @@ class TestElectricityPortal(unittest.TestCase):
             self.assertIsNotNone(res.get("token"))
 
         # Cannot log in to municipal or audit using electricity account
-        self.assertEqual(self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "municipal")[0], 401)
+        self.assertEqual(self._login("elec.admin@municipality.gov.in", "KmcDemo@2026", "municipal")[0], 401)
         self.assertEqual(self._login("admin@municipality.gov.in", "KmcDemo@2026", "electricity")[0], 401)
 
     def test_02_city_to_pole_hierarchy_and_role_scoping(self):
-        _, r_adm = self._login("elec.admin@kakinadamc.gov.in")
-        _, r_div = self._login("elec.div1@kakinadamc.gov.in")
-        _, r_sec = self._login("elec.sec12@kakinadamc.gov.in")
-        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
-        _, r_lm2 = self._login("lineman.suresh@kakinadamc.gov.in")
+        _, r_adm = self._login("elec.admin@municipality.gov.in")
+        _, r_div = self._login("elec.div1@municipality.gov.in")
+        _, r_sec = self._login("elec.sec12@municipality.gov.in")
+        _, r_lm1 = self._login("lineman.ramesh@municipality.gov.in")
+        _, r_lm2 = self._login("lineman.suresh@municipality.gov.in")
 
         adm_tok, div_tok, sec_tok = r_adm["token"], r_div["token"], r_sec["token"]
         lm1_tok, lm2_tok = r_lm1["token"], r_lm2["token"]
@@ -163,13 +163,13 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(c5, 200)
         self.assertGreater(len(d_lm1["tasks"]), 0)
         self.assertGreater(len(d_lm2["tasks"]), 0)
-        self.assertTrue(all(t["assignedToEmail"] == "lineman.ramesh@kakinadamc.gov.in" for t in d_lm1["tasks"]))
-        self.assertTrue(all(t["assignedToEmail"] == "lineman.suresh@kakinadamc.gov.in" for t in d_lm2["tasks"]))
+        self.assertTrue(all(t["assignedToEmail"] == "lineman.ramesh@municipality.gov.in" for t in d_lm1["tasks"]))
+        self.assertTrue(all(t["assignedToEmail"] == "lineman.suresh@municipality.gov.in" for t in d_lm2["tasks"]))
 
     def test_03_pole_registration_and_detail_lookup(self):
-        _, r_sec = self._login("elec.sec12@kakinadamc.gov.in")
-        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
-        _, r_ctl = self._login("elec.control@kakinadamc.gov.in")
+        _, r_sec = self._login("elec.sec12@municipality.gov.in")
+        _, r_lm1 = self._login("lineman.ramesh@municipality.gov.in")
+        _, r_ctl = self._login("elec.control@municipality.gov.in")
 
         # Lineman & Control Room Op cannot register new poles (403)
         self.assertEqual(self._req("POST", "/api/electricity/poles", {
@@ -195,7 +195,7 @@ class TestElectricityPortal(unittest.TestCase):
             "transformerId": "TRF-KKD-W12-01",
             "locationLabel": "Municipal Market East Arch",
             "conditionStatus": "Inspection Required",
-            "assignedLinemanEmail": "lineman.ramesh@kakinadamc.gov.in"
+            "assignedLinemanEmail": "lineman.ramesh@municipality.gov.in"
         }, token=r_sec["token"])
         self.assertEqual(c_p, 200, r_p)
         self.assertEqual(r_p["poleCode"], "KKD-W12-P055")
@@ -207,15 +207,15 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(r_det["pole"]["conditionStatus"], "Inspection Required")
 
     def test_04_lineman_assignment_isolation_and_verification_lifecycle(self):
-        _, r_adm = self._login("elec.admin@kakinadamc.gov.in")
-        _, r_sec = self._login("elec.sec12@kakinadamc.gov.in")
-        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
-        _, r_lm2 = self._login("lineman.suresh@kakinadamc.gov.in")
+        _, r_adm = self._login("elec.admin@municipality.gov.in")
+        _, r_sec = self._login("elec.sec12@municipality.gov.in")
+        _, r_lm1 = self._login("lineman.ramesh@municipality.gov.in")
+        _, r_lm2 = self._login("lineman.suresh@municipality.gov.in")
 
         # Assign new task to Lineman Ramesh on Ward 12 Pole KKD-W12-P002
         c_asg, r_asg = self._req("POST", "/api/electricity/tasks/assign", {
             "poleCode": "KKD-W12-P002",
-            "linemanEmail": "lineman.ramesh@kakinadamc.gov.in",
+            "linemanEmail": "lineman.ramesh@municipality.gov.in",
             "faultType": "Cross-Arm Maintenance",
             "priority": "high",
             "title": "Replace rusted bracket on KKD-W12-P002",
@@ -263,8 +263,8 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(pole_after["pole"]["conditionStatus"], "Healthy")
 
     def test_05_outages_household_notifications_public_privacy_and_citizen_bridge(self):
-        _, r_ctl = self._login("elec.control@kakinadamc.gov.in")
-        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
+        _, r_ctl = self._login("elec.control@municipality.gov.in")
+        _, r_lm1 = self._login("lineman.ramesh@municipality.gov.in")
         _, r_cit = self._login("citizen@civictech.in", "KmcDemo@2026", "citizen")
         ctl_tok, cit_tok = r_ctl["token"], r_cit["token"]
 
@@ -344,7 +344,7 @@ class TestElectricityPortal(unittest.TestCase):
             "categoryName": "Fallen Wire / Pole Hazard",
             "severity": "critical",
             "state": "Andhra Pradesh",
-            "city": "Kakinada",
+            "city": "Municipal Corporation",
             "wardNumber": 12,
             "ward": "Ward 12",
             "street": "Market Gate Road",
@@ -384,7 +384,7 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertNotIn("grid.heroTitle", ek)
 
         # Corporator/Mayor must NOT reuse municipal permission as Electricity permission
-        _, r_mayor = self._login("mayor@kakinadamc.gov.in", "KmcDemo@2026", "municipal")
+        _, r_mayor = self._login("mayor@municipality.gov.in", "KmcDemo@2026", "municipal")
         self.assertEqual(self._req("GET", "/api/electricity/dashboard", token=r_mayor["token"])[0], 403)
         self.assertEqual(self._req("POST", "/api/electricity/poles", {"poleCode": "KKD-X", "wardNumber": 1, "locationLabel": "X"}, token=r_mayor["token"])[0], 403)
 
@@ -400,11 +400,11 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertIn('id="elecRoleSwitcherSelect"', html)
 
         # Standalone Audit portal login must be rejected
-        c_old_aud, _ = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
+        c_old_aud, _ = self._login("auditor@municipality.gov.in", "KmcDemo@2026", "audit")
         self.assertIn(c_old_aud, (401, 404))
 
         # Single primary login authorizes all 5 roles for seamless in-dashboard role switching
-        c_adm, r_adm = self._login("elec.admin@kakinadamc.gov.in")
+        c_adm, r_adm = self._login("elec.admin@municipality.gov.in")
         self.assertEqual(c_adm, 200, r_adm)
         tok = r_adm["token"]
         self.assertEqual(
@@ -431,7 +431,7 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(c_sw3, 200, r_sw3)
         _, d_lm = self._req("GET", "/api/electricity/dashboard", token=tok)
         self.assertGreater(len(d_lm["tasks"]), 0)
-        self.assertTrue(all(t["assignedToEmail"] == "lineman.ramesh@kakinadamc.gov.in" for t in d_lm["tasks"]))
+        self.assertTrue(all(t["assignedToEmail"] == "lineman.ramesh@municipality.gov.in" for t in d_lm["tasks"]))
 
         # Switch back to ELEC_ADMIN -> full city-wide access restored
         c_sw4, r_sw4 = self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_ADMIN"}, token=tok)
@@ -440,11 +440,11 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertGreaterEqual(len(d_city["divisions"]), 2)
 
         # Single-role lineman account cannot elevate to ELEC_ADMIN via switch-role (403)
-        _, r_lm1 = self._login("lineman.ramesh@kakinadamc.gov.in")
+        _, r_lm1 = self._login("lineman.ramesh@municipality.gov.in")
         self.assertEqual(self._req("POST", "/api/electricity/switch-role", {"role": "ELEC_ADMIN"}, token=r_lm1["token"])[0], 403)
 
     def test_08_real_world_seed_audit_tab_and_quick_citizen_intimation(self):
-        _, r_adm = self._login("elec.admin@kakinadamc.gov.in")
+        _, r_adm = self._login("elec.admin@municipality.gov.in")
         _, r_mo = self._login("admin@municipality.gov.in", "KmcDemo@2026", "municipal")
         _, r_cit = self._login("citizen@civictech.in", "KmcDemo@2026", "citizen")
         tok = r_adm["token"]

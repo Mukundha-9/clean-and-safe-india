@@ -60,7 +60,7 @@
         logout: 'లాగ్ అవుట్', notifications: 'నోటిఫికేషన్లు', alerts: 'హెచ్చరికలు',
         dailyReport: 'రోజువారీ నివేదిక', selectWard: 'వార్డును ఎంచుకోండి', corporator: 'కార్పొరేటర్',
         mayor: 'మేయర్', municipalOfficer: 'మున్సిపల్ అధికారి', darkMode: 'డార్క్', lightMode: 'లైట్',
-        installApp: 'యాప్ ఇన్‌స్టాల్', kmc66Wards: 'కాకినాడ 66 వార్డులు', originalSubmissionTag: 'పౌరుని మూల ఫిర్యాదు'
+        installApp: 'యాప్ ఇన్‌స్టాల్', kmc66Wards: '66 మున్సిపల్ వార్డులు', originalSubmissionTag: 'పౌరుని మూల ఫిర్యాదు'
       },
       status: {
         pending: 'పెండింగ్‌లో ఉంది', in_progress: 'ప్రగతిలో ఉంది', work_completed: 'ఆమోదం కోసం వేచి ఉంది',
@@ -91,7 +91,7 @@
     'High Priority Zones': 'అత్యధిక ప్రాధాన్యత ప్రాంతాలు',
     'GIS Map': 'GIS మ్యాప్',
     'Audit & Grid': 'ఆడిట్ & గ్రిడ్',
-    'KMC 66 Wards': 'కాకినాడ 66 వార్డులు',
+    'KMC 66 Wards': '66 మున్సిపల్ వార్డులు',
     'Home': 'హోమ్',
     'My Reports': 'నా ఫిర్యాదులు',
     'WhatsApp Bot': 'వాట్సాప్ బాట్',

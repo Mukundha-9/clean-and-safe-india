@@ -2,38 +2,64 @@
   'use strict';
 
   var GOV_LOGO_PATH = 'assets/branding/ap_govt_logo.jpg';
+  var PARTNER_LOGOS = [
+    {
+      src: 'assets/branding/swachh_bharat_logo.jpg',
+      altEn: 'Swachh Bharat Official Logo',
+      altTe: 'స్వచ్ఛ భారత్ అధికారిక లోగో',
+      cls: 'scc-partner-swachh'
+    },
+    {
+      src: 'assets/branding/eastern_power_logo.jpg',
+      altEn: 'Eastern Power Distribution Company Logo',
+      altTe: 'ఈస్టర్న్ పవర్ లోగో',
+      cls: 'scc-partner-eastern'
+    },
+    {
+      src: 'assets/branding/southern_power_ap_logo.jpg',
+      altEn: 'Southern Power AP Logo',
+      altTe: 'సదరన్ పవర్ ఏపీ లోగో',
+      cls: 'scc-partner-southern'
+    },
+    {
+      src: 'assets/branding/food_ministry_logo.jpg',
+      altEn: 'Ministry of Consumer Affairs, Food and Public Distribution Logo',
+      altTe: 'వినియోగదారుల వ్యవహారాలు, ఆహార మరియు ప్రజా పంపిణీ మంత్రిత్వ శాఖ లోగో',
+      cls: 'scc-partner-food'
+    }
+  ];
   var COLLEGE_LOGO_PATH = 'assets/branding/aditya_university_logo.jpg';
 
   var PORTAL_LABELS = {
     gateway: {
       en: 'Unified Civic Governance & Login Portal',
       te: 'సమీకృత పౌర పరిపాలన మరియు లాగిన్ పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Public Grievance & Departmental Access',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • ప్రజా ఫిర్యాదుల మరియు విభాగాల పోర్టల్'
+      subEn: 'Municipal Corporation • Public Grievance & Departmental Access',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • ప్రజా ఫిర్యాదుల మరియు విభాగాల పోర్టల్'
     },
     citizen: {
       en: 'Citizen Services Portal',
       te: 'పౌర సేవల పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Grievance Registration & Tracking',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • ఫిర్యాదు నమోదు మరియు ట్రాకింగ్'
+      subEn: 'Municipal Corporation • Grievance Registration & Tracking',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • ఫిర్యాదు నమోదు మరియు ట్రాకింగ్'
     },
     municipal: {
       en: 'Municipal Administration Portal',
       te: 'మున్సిపల్ పరిపాలన పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Command, SLA & Departmental Operations',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • కమాండ్, SLA మరియు విభాగాల నిర్వహణ'
+      subEn: 'Municipal Corporation • Command, SLA & Departmental Operations',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • కమాండ్, SLA మరియు విభాగాల నిర్వహణ'
     },
     municipal_corporator: {
       en: 'Ward Corporator Management Portal',
       te: 'వార్డు కార్పొరేటర్ నిర్వహణ పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Ward-Level Grievance & SLA Oversight',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • వార్డు స్థాయి ఫిర్యాదులు మరియు SLA పర్యవేక్షణ'
+      subEn: 'Municipal Corporation • Ward-Level Grievance & SLA Oversight',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • వార్డు స్థాయి ఫిర్యాదులు మరియు SLA పర్యవేక్షణ'
     },
     municipal_mayor: {
       en: 'Mayor City-Wide Governance Portal',
       te: 'మేయర్ నగర స్థాయి పరిపాలన పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • All 66 Wards Executive Command',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • 66 వార్డుల నగర స్థాయి పర్యవేక్షణ'
+      subEn: 'Municipal Corporation • All 66 Wards Executive Command',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • 66 వార్డుల నగర స్థాయి పర్యవేక్షణ'
     },
     electricity: {
       en: 'Electricity Department Portal',
@@ -44,14 +70,14 @@
     food: {
       en: 'Food Safety Inspection Portal',
       te: 'ఆహార భద్రత తనిఖీ పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Hygiene Compliance & Enforcement',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • ఆహార పరిశుభ్రత మరియు తనిఖీ విభాగం'
+      subEn: 'Municipal Corporation • Hygiene Compliance & Enforcement',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • ఆహార పరిశుభ్రత మరియు తనిఖీ విభాగం'
     },
     worker: {
       en: 'Field Worker & Crew Portal',
       te: 'క్షేత్ర స్థాయి సిబ్బంది పోర్టల్',
-      subEn: 'Kakinada Municipal Corporation • Ground Resolution & Evidence Dispatch',
-      subTe: 'కాకినాడ మున్సిపల్ కార్పొరేషన్ • క్షేత్రస్థాయి పరిష్కారం మరియు సాక్ష్య నమోదు'
+      subEn: 'Municipal Corporation • Ground Resolution & Evidence Dispatch',
+      subTe: 'మున్సిపల్ కార్పొరేషన్ • క్షేత్రస్థాయి పరిష్కారం మరియు సాక్ష్య నమోదు'
     }
   };
 
@@ -131,14 +157,31 @@
       if (subEl) subEl.textContent = subHeading;
       if (govImg) govImg.alt = leftAlt;
       if (colImg) colImg.alt = rightAlt;
+      for (var p = 0; p < PARTNER_LOGOS.length; p++) {
+        var pMeta = PARTNER_LOGOS[p];
+        var pImg = existingInner.querySelector('.' + pMeta.cls);
+        if (pImg) pImg.alt = isTe ? pMeta.altTe : pMeta.altEn;
+      }
       return;
     }
+
+    var partnerHtml = PARTNER_LOGOS.map(function (pMeta) {
+      var pAlt = isTe ? pMeta.altTe : pMeta.altEn;
+      return (
+        '<div class="scc-logo-frame scc-partner-logo-frame">' +
+          '<img src="' + pMeta.src + '" alt="' + escapeHtml(pAlt) + '" class="scc-official-logo scc-partner-logo ' + pMeta.cls + '" loading="eager" decoding="async" />' +
+        '</div>'
+      );
+    }).join('');
 
     el.innerHTML =
       '<div class="scc-banner-inner">' +
         '<div class="scc-logo-slot scc-logo-slot-left">' +
-          '<div class="scc-logo-frame">' +
+          '<div class="scc-logo-frame scc-main-logo-frame">' +
             '<img src="' + GOV_LOGO_PATH + '" alt="' + escapeHtml(leftAlt) + '" class="scc-official-logo scc-gov-logo" loading="eager" decoding="async" />' +
+          '</div>' +
+          '<div class="scc-partner-logos-row" role="group" aria-label="Partner Department Logos">' +
+            partnerHtml +
           '</div>' +
         '</div>' +
         '<div class="scc-banner-center">' +
@@ -147,7 +190,7 @@
           '<div class="scc-portal-subheading">' + escapeHtml(subHeading) + '</div>' +
         '</div>' +
         '<div class="scc-logo-slot scc-logo-slot-right">' +
-          '<div class="scc-logo-frame">' +
+          '<div class="scc-logo-frame scc-main-logo-frame">' +
             '<img src="' + COLLEGE_LOGO_PATH + '" alt="' + escapeHtml(rightAlt) + '" class="scc-official-logo scc-college-logo" loading="eager" decoding="async" />' +
           '</div>' +
         '</div>' +

@@ -1,7 +1,7 @@
 /* ==========================================================================
    Smart Civic Connect — Login-Free Floating Civic Grievance Chatbot Widget
    Supports English & Telugu (తెలుగు), Web Speech API Voice Input (te-IN / en-IN),
-   File/Photo Upload, 66 Kakinada Wards, Status Tracking & Feedback
+   File/Photo Upload, 66 Municipal Wards, Status Tracking & Feedback
    ========================================================================== */
 (function () {
   'use strict';
@@ -32,14 +32,14 @@
       regInstructionsBody:
         'Share your grievance in one of these ways:\n1. Upload photo/document of the issue (jpeg, png, pdf)\n2. Type your grievance in the chat below\n3. Tap the mic button to speak in Telugu or English',
       selectCatLabel: 'Issue Category *',
-      wardLabel: 'Kakinada Ward (1–66)',
+      wardLabel: 'Municipal Ward (1–66)',
       wardAny: 'Select Ward (Optional / Use GPS)',
       gpsBtn: '📍 Auto GPS',
       gpsFetching: 'Detecting...',
-      gpsSuccess: (w, c) => (w ? `Ward ${w} detected (${c || 'KMC'})` : 'Inside Kakinada Municipal Limits'),
-      gpsOutside: 'Coordinates outside Kakinada limits — please pick Ward 1–66 manually.',
+      gpsSuccess: (w, c) => (w ? `Ward ${w} detected (${c || 'ULB'})` : 'Inside Municipal Limits'),
+      gpsOutside: 'Coordinates outside municipal limits — please pick Ward 1–66 manually.',
       gpsDenied: 'Location permission denied — select Ward 1–66 or enter landmark.',
-      landmarkPh: 'Landmark / Street in Kakinada *',
+      landmarkPh: 'Landmark / Street in Municipal Area *',
       namePh: 'Your Name (Optional)',
       mobilePh: '10-digit Mobile (for status SMS)',
       descPh: 'Describe the civic issue briefly...',
@@ -60,7 +60,7 @@
       feedbackPrompt: 'We value your feedback! Please choose a rating (1–5 stars) and share a quick comment below:',
       feedbackPh: 'Write or speak your feedback (optional)...',
       feedbackSubmitBtn: 'Submit Feedback',
-      feedbackThanks: 'Thank you! Your feedback has been recorded for Kakinada Municipal Governance.',
+      feedbackThanks: 'Thank you! Your feedback has been recorded for Municipal Governance.',
       feedbackPickStar: 'Please tap 1 to 5 stars first.',
       inputPh: 'Type your message... / మీ సందేశాన్ని టైప్ చేయండి...',
       micHint: 'Press the mic to speak clearly in Telugu or English',
@@ -95,14 +95,14 @@
       regInstructionsBody:
         'మీ ఫిర్యాదును ఈ విధంగా పంచుకోండి:\n1. సమస్య ఫోటో / పత్రాన్ని అప్‌లోడ్ చేయండి (jpeg, png, pdf)\n2. క్రింది చాట్‌లో మీ ఫిర్యాదును టైప్ చేయండి\n3. తెలుగు లేదా ఇంగ్లీష్‌లో మాట్లాడటానికి మైక్ బటన్‌ను నొక్కండి',
       selectCatLabel: 'సమస్య వర్గం *',
-      wardLabel: 'కాకినాడ వార్డు సంఖ్య (1–66)',
+      wardLabel: 'మున్సిపల్ వార్డు సంఖ్య (1–66)',
       wardAny: 'వార్డును ఎంచుకోండి (లేదా GPS వాడండి)',
       gpsBtn: '📍 GPS గుర్తింపు',
       gpsFetching: 'గుర్తిస్తోంది...',
-      gpsSuccess: (w, c) => (w ? `వార్డు ${w} గుర్తించబడింది (${c || 'KMC'})` : 'కాకినాడ మున్సిపల్ పరిధిలో ఉంది'),
-      gpsOutside: 'మీ లొకేషన్ కాకినాడ పరిధి వెలుపల ఉంది — దయచేసి వార్డు 1–66 ఎంచుకోండి.',
+      gpsSuccess: (w, c) => (w ? `వార్డు ${w} గుర్తించబడింది (${c || 'ULB'})` : 'మున్సిపల్ పరిధిలో ఉంది'),
+      gpsOutside: 'మీ లొకేషన్ మున్సిపల్ పరిధి వెలుపల ఉంది — దయచేసి వార్డు 1–66 ఎంచుకోండి.',
       gpsDenied: 'GPS అనుమతి నిరాకరించబడింది — వార్డు 1–66 లేదా ల్యాండ్‌మార్క్ నమోదు చేయండి.',
-      landmarkPh: 'కాకినాడలోని ల్యాండ్‌మార్క్ / వీధి *',
+      landmarkPh: 'మున్సిపల్ ప్రాంతంలోని ల్యాండ్‌మార్క్ / వీధి *',
       namePh: 'మీ పేరు (ఐచ్ఛికం)',
       mobilePh: '10 అంకెల మొబైల్ నంబర్ (ఐచ్ఛికం)',
       descPh: 'మీ ఫిర్యాదును క్లుప్తంగా వ్రాయండి...',
@@ -123,7 +123,7 @@
       feedbackPrompt: 'మీ అభిప్రాయం మాకు ఎంతో విలువైనది! దయచేసి 1–5 నక్షత్రాల రేటింగ్ ఇచ్చి మీ సూచనలను వ్రాయండి:',
       feedbackPh: 'మీ అభిప్రాయాన్ని టైప్ చేయండి లేదా మైక్ ద్వారా చెప్పండి...',
       feedbackSubmitBtn: 'అభిప్రాయాన్ని పంపండి',
-      feedbackThanks: 'ధన్యవాదాలు! కాకినాడ మున్సిపల్ పాలన కోసం మీ అభిప్రాయం నమోదు చేయబడింది.',
+      feedbackThanks: 'ధన్యవాదాలు! మున్సిపల్ పాలన కోసం మీ అభిప్రాయం నమోదు చేయబడింది.',
       feedbackPickStar: 'దయచేసి ముందుగా 1 నుండి 5 నక్షత్రాలను ఎంచుకోండి.',
       inputPh: 'మీ సందేశాన్ని టైప్ చేయండి... / Type your message...',
       micHint: 'తెలుగు లేదా ఇంగ్లీష్‌లో స్పష్టంగా మాట్లాడటానికి మైక్ నొక్కండి',
@@ -304,7 +304,7 @@
     let opts = `<option value="">${esc(L.wardAny)}</option>`;
     for (let w = 1; w <= 66; w++) {
       const sel = String(state.form.wardNumber) === String(w) ? 'selected' : '';
-      const label = state.lang === 'te' ? `వార్డు ${w} — కాకినాడ` : `Ward ${w} — Kakinada`;
+      const label = state.lang === 'te' ? `వార్డు ${w} — మున్సిపల్ పరిధి` : `Ward ${w} — Municipal Area`;
       opts += `<option value="${w}" ${sel}>${esc(label)}</option>`;
     }
     return opts;
@@ -630,7 +630,7 @@
     const payload = {
       category: state.form.category || 'Garbage',
       wardNumber: state.form.wardNumber ? Number(state.form.wardNumber) : null,
-      landmark: landmark || 'Kakinada Municipal Area',
+      landmark: landmark || 'Municipal Corporation Area',
       citizenName: (state.form.citizenName || '').trim() || 'Citizen',
       mobile: mobileClean,
       description: desc || `${state.form.category} reported near ${landmark}`,
@@ -664,9 +664,9 @@
         success: true,
         offlineFallback: true,
         ticketId: `SCC-KKD-2026-${rand4}`,
-        ward: payload.wardNumber ? `Ward ${payload.wardNumber}` : 'Kakinada Municipal Limits',
+        ward: payload.wardNumber ? `Ward ${payload.wardNumber}` : 'Municipal Limits',
         wardNumber: payload.wardNumber,
-        corporatorName: payload.wardNumber ? `Ward ${payload.wardNumber} Corporator` : 'Kakinada Municipal Corporation',
+        corporatorName: payload.wardNumber ? `Ward ${payload.wardNumber} Corporator` : 'Municipal Corporation',
         deptName: payload.category,
         categoryName: payload.category,
         statusStage: 'Submitted',
@@ -680,7 +680,7 @@
       mobile: mobileClean,
       categoryName: result.categoryName || payload.category,
       deptName: result.deptName || 'KMC Civic Department',
-      ward: result.ward || 'Kakinada',
+      ward: result.ward || 'Municipal Area',
       wardNumber: result.wardNumber,
       corporatorName: result.corporatorName,
       status: 'pending',
@@ -690,8 +690,8 @@
     });
 
     const wardDisplay = result.corporatorName
-      ? `${result.ward || 'Kakinada'} (${result.corporatorName})`
-      : (result.ward || 'Kakinada Municipal Limits');
+      ? `${result.ward || 'Municipal Area'} (${result.corporatorName})`
+      : (result.ward || 'Municipal Limits');
 
     const confRow = appendBotHtml(`
       <div class="scc-bot-ticket-card">
@@ -794,7 +794,7 @@
         <div class="scc-bot-stage-pill ${pillCls}">${esc(stageLocalized)}</div>
         <div><strong>${esc(L.ticketLabel)}</strong> <code>${esc(tk.ticketId || tk.issueId)}</code></div>
         <div><strong>${esc(tk.categoryName || 'Civic Grievance')}</strong> • ${esc(tk.deptName || 'KMC')}</div>
-        <div><strong>${esc(L.wardInfoLabel)}</strong> ${esc(tk.ward || 'Kakinada')}${tk.corporatorName ? ' (' + esc(tk.corporatorName) + ')' : ''}</div>
+        <div><strong>${esc(L.wardInfoLabel)}</strong> ${esc(tk.ward || 'Municipal Area')}${tk.corporatorName ? ' (' + esc(tk.corporatorName) + ')' : ''}</div>
         <div style="margin-top:3px;color:#475569;font-size:0.72rem;">SLA Remaining: ${esc(tk.slaHoursLeft !== undefined && tk.slaHoursLeft !== null ? tk.slaHoursLeft : 48)}h</div>
         <div class="scc-bot-menu-stack" style="margin-top:8px;">
           <button type="button" class="scc-bot-action-btn" data-scc-back-menu="1">${esc(L.backMenuBtn)}</button>
@@ -1134,7 +1134,7 @@
               <div class="scc-bot-crest" aria-hidden="true">🏛️</div>
               <div class="scc-bot-title-wrap">
                 <h2 class="scc-bot-title" id="sccBotTitleHeading">Smart Civic Connect Bot</h2>
-                <p class="scc-bot-subtitle">Kakinada Municipal Governance • కాకినాడ మున్సిపల్ కార్పొరేషన్</p>
+                <p class="scc-bot-subtitle">Municipal Governance • మున్సిపల్ కార్పొరేషన్</p>
               </div>
             </div>
             <div class="scc-bot-win-controls">

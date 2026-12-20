@@ -95,7 +95,7 @@ def issue_kmc_ward_number(issue: dict):
             pass
 
     city = str(issue.get('city') or '').strip().lower()
-    if city == 'kakinada':
+    if city in ('municipal corporation', 'urban local body', 'municipal area', 'municipal', 'kakinada'):
         for field in (issue.get('ward'), issue.get('location')):
             if field:
                 m = re.search(r'\bward\s*(\d{1,2})\b', str(field), re.IGNORECASE)
@@ -107,13 +107,13 @@ def issue_kmc_ward_number(issue: dict):
 
 
 def is_kmc_issue(issue: dict) -> bool:
-    """True if complaint is part of Kakinada Municipal Corporation scope."""
+    """True if complaint is part of Municipal Corporation scope."""
     if not issue:
         return False
     if issue_kmc_ward_number(issue) is not None:
         return True
     city = str(issue.get('city') or '').strip().lower()
-    return city == 'kakinada'
+    return city in ('municipal corporation', 'urban local body', 'municipal area', 'municipal', 'kakinada')
 
 
 # ------------------------------------------------------------------------------
@@ -347,28 +347,28 @@ def seed_representative_accounts(conn, hash_password_fn, verify_password_fn=None
         ''', (off_email, ts))
 
     # 1. Dedicated Single-Role Mayor Account (Akula Bhavani)
-    mayor_email = 'mayor@kakinadamc.gov.in'
+    mayor_email = 'mayor@municipality.gov.in'
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
             civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
             mustResetPassword, provisionedBy
-        ) VALUES (?, 'user-kmc-mayor', ?, ?, 'municipal', ?, 'KMC-MAYOR-01', 'AB', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
-    ''', (mayor_email, kakinada_gis.KAKINADA_MAYOR, _new_unusable_provision_hash(hash_password_fn), "Hon'ble Mayor — Kakinada Municipal Corporation", ts))
+        ) VALUES (?, 'user-kmc-mayor', ?, ?, 'municipal', ?, 'KMC-MAYOR-01', 'AB', 0, 0, ?, 'Andhra Pradesh', 'Municipal Corporation', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
+    ''', (mayor_email, kakinada_gis.KAKINADA_MAYOR, _new_unusable_provision_hash(hash_password_fn), "Hon'ble Mayor — Municipal Corporation", ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
         VALUES (?, 'MAYOR', NULL, 1, 'SYSTEM_SEED', ?)
     ''', (mayor_email, ts))
-    cur.execute("UPDATE municipal_representatives SET user_email = ? WHERE city = 'Kakinada' AND role = 'Mayor'", (mayor_email,))
+    cur.execute("UPDATE municipal_representatives SET user_email = ?, city = 'Municipal Corporation' WHERE role = 'Mayor'", (mayor_email,))
 
     # 2. Dedicated Dual-Role Representative Account (Ward 27 Corporator + Mayor) for single-login switching
-    dual_email = 'mayor.ward27@kakinadamc.gov.in'
+    dual_email = 'mayor.ward27@municipality.gov.in'
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
             civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
             mustResetPassword, provisionedBy
-        ) VALUES (?, 'user-kmc-dual', ?, ?, 'municipal', 'Mayor & Ward 27 Representative (Dual Role)', 'KMC-REP-DUAL', 'AK', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'Ward 27', 1, 1, 'SYSTEM_PROVISION_PENDING')
+        ) VALUES (?, 'user-kmc-dual', ?, ?, 'municipal', 'Mayor & Ward 27 Representative (Dual Role)', 'KMC-REP-DUAL', 'AK', 0, 0, ?, 'Andhra Pradesh', 'Municipal Corporation', 'Ward 27', 1, 1, 'SYSTEM_PROVISION_PENDING')
     ''', (dual_email, f"{kakinada_gis.KAKINADA_MAYOR} / Ward 27 Desk", _new_unusable_provision_hash(hash_password_fn), ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
@@ -380,13 +380,13 @@ def seed_representative_accounts(conn, hash_password_fn, verify_password_fn=None
     ''', (dual_email, ts))
 
     # 3. Executive Municipal Directorate Triple-Role Account (Municipal Officer + Corporator W12 + Mayor)
-    exec_email = 'commissioner.kmc@kakinadamc.gov.in'
+    exec_email = 'commissioner.kmc@municipality.gov.in'
     cur.execute('''
         INSERT OR IGNORE INTO users (
             email, id, name, password, department, roleTitle, officialId, avatar,
             civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
             mustResetPassword, provisionedBy
-        ) VALUES (?, 'user-kmc-exec', 'KMC Executive Directorate', ?, 'municipal', 'Commissioner & City Directorate (All Municipal Roles)', 'KMC-EXEC-01', 'KD', 0, 0, ?, 'Andhra Pradesh', 'Kakinada', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
+        ) VALUES (?, 'user-kmc-exec', 'Municipal Executive Directorate', ?, 'municipal', 'Commissioner & City Directorate (All Municipal Roles)', 'KMC-EXEC-01', 'KD', 0, 0, ?, 'Andhra Pradesh', 'Municipal Corporation', 'ALL', 1, 1, 'SYSTEM_PROVISION_PENDING')
     ''', (exec_email, _new_unusable_provision_hash(hash_password_fn), ts))
     cur.execute('''
         INSERT OR IGNORE INTO user_roles (user_email, role, ward_number, is_active, assigned_by, assigned_at)
@@ -401,22 +401,22 @@ def seed_representative_accounts(conn, hash_password_fn, verify_password_fn=None
         VALUES (?, 'MAYOR', NULL, 1, 'SYSTEM_SEED', ?)
     ''', (exec_email, ts))
 
-    # 4. All 66 Kakinada Ward Corporator Accounts (strictly single-role CORPORATOR scoped to their ward)
+    # 4. All 66 Ward Corporator Accounts (strictly single-role CORPORATOR scoped to their ward)
     for w_no, corp_name in sorted(kakinada_gis.KAKINADA_CORPORATORS.items()):
-        c_email = f"ward{w_no}.corporator@kakinadamc.gov.in"
+        c_email = f"ward{w_no}.corporator@municipality.gov.in"
         initials = ''.join([p[0].upper() for p in corp_name.split()[:2] if p]) or f"W{w_no}"
         cur.execute('''
             INSERT OR IGNORE INTO users (
                 email, id, name, password, department, roleTitle, officialId, avatar,
                 civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, profileCompleted,
                 mustResetPassword, provisionedBy
-            ) VALUES (?, ?, ?, ?, 'municipal', ?, ?, ?, 0, 0, ?, 'Andhra Pradesh', 'Kakinada', ?, 1, 1, 'SYSTEM_PROVISION_PENDING')
+            ) VALUES (?, ?, ?, ?, 'municipal', ?, ?, ?, 0, 0, ?, 'Andhra Pradesh', 'Municipal Corporation', ?, 1, 1, 'SYSTEM_PROVISION_PENDING')
         ''', (
             c_email,
             f"user-kmc-w{w_no}",
             corp_name,
             _new_unusable_provision_hash(hash_password_fn),
-            f"Ward {w_no} Corporator — Kakinada MC",
+            f"Ward {w_no} Corporator — Municipal Corporation",
             f"KMC-WARD-{w_no:02d}",
             initials[:2],
             ts,
@@ -427,8 +427,8 @@ def seed_representative_accounts(conn, hash_password_fn, verify_password_fn=None
             VALUES (?, 'CORPORATOR', ?, 1, 'SYSTEM_SEED', ?)
         ''', (c_email, w_no, ts))
         cur.execute('''
-            UPDATE municipal_representatives SET user_email = ?
-            WHERE city = 'Kakinada' AND role = 'Corporator' AND ward_number = ?
+            UPDATE municipal_representatives SET user_email = ?, city = 'Municipal Corporation'
+            WHERE role = 'Corporator' AND ward_number = ?
         ''', (c_email, w_no))
 
     # Safe migration: replace any remaining legacy default 'password123' passwords with unique unguessable hashes + flag mustResetPassword = 1
@@ -961,7 +961,7 @@ def get_corporator_complaint_detail(conn, auth_user: dict, issue_id: str):
         if str(iss.get('department') or '').lower() == 'food_safety':
             return None, 403, "Forbidden: Food safety enforcement records cannot be accessed by Municipal representatives."
         if not is_kmc_issue(iss):
-            return None, 403, f"Forbidden: Complaint #{issue_id} is outside Kakinada Municipal Corporation jurisdiction."
+            return None, 403, f"Forbidden: Complaint #{issue_id} is outside Municipal Corporation jurisdiction."
     elif active_role == 'MUNICIPAL_OFFICER':
         if str(iss.get('department') or '').lower() == 'food_safety':
             return None, 403, "Forbidden: Food safety records cannot be accessed by Municipal Officers."
@@ -1083,7 +1083,7 @@ def get_mayor_dashboard_data(conn, auth_user: dict, query_params: dict):
     return {
         'success': True,
         'perspective': 'MAYOR',
-        'city': 'Kakinada Municipal Corporation',
+        'city': 'Municipal Corporation',
         'mayorName': kakinada_gis.KAKINADA_MAYOR,
         'totalWards': 66,
         'metrics': city_metrics,
@@ -1235,7 +1235,7 @@ def process_48h_sla_escalations(conn, reference_now_ms: int = None) -> dict:
         ward_str = f"Ward {wn}" if wn else (iss.get('ward') or iss.get('city') or 'Municipal Limit')
         # Notify Ward Corporator (if ward mapped)
         if wn:
-            corp_email = f"ward{wn}.corporator@kakinadamc.gov.in"
+            corp_email = f"ward{wn}.corporator@municipality.gov.in"
             create_notification_idempotent(
                 conn,
                 recipient_role='CORPORATOR',
@@ -1254,7 +1254,7 @@ def process_48h_sla_escalations(conn, reference_now_ms: int = None) -> dict:
             conn,
             recipient_role='MAYOR',
             ward_number=wn,
-            recipient_email='mayor@kakinadamc.gov.in',
+            recipient_email='mayor@municipality.gov.in',
             notification_type='SLA_48H_ESCALATION',
             severity='critical',
             title=f"City 48H Escalation — {ward_str} (#{iss['id']})",
@@ -1291,12 +1291,12 @@ def generate_daily_report_pdf_bytes(report_row: dict, lang: str = 'en') -> bytes
     metrics = summary.get('metrics') or {}
     lines = []
     if rep_type == 'MAYOR_CITY':
-        lines.append(('H1', "KAKINADA MUNICIPAL CORPORATION - CONSOLIDATED DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
+        lines.append(('H1', "MUNICIPAL CORPORATION - CONSOLIDATED DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
         lines.append(('SUB', f"Mayor: {summary.get('mayorName', kakinada_gis.KAKINADA_MAYOR)} | Scope: All 66 Wards"))
     else:
         wn = report_row.get('wardNumber') or summary.get('wardNumber')
         corp = summary.get('corporatorName') or kakinada_gis.KAKINADA_CORPORATORS.get(int(wn or 1), '')
-        lines.append(('H1', f"KAKINADA MUNICIPAL CORPORATION - WARD {wn} DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
+        lines.append(('H1', f"MUNICIPAL CORPORATION - WARD {wn} DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
         lines.append(('SUB', f"Corporator: {corp} | Mayor: {kakinada_gis.KAKINADA_MAYOR}"))
 
     lines.append(('META', f"Reporting Day: {rep_date} ({p_start} to {p_end})"))
@@ -1329,7 +1329,7 @@ def generate_daily_report_pdf_bytes(report_row: dict, lang: str = 'en') -> bytes
             for hw in high_wards[:10]:
                 lines.append(('ROW', f"  Ward {hw.get('wardNumber')} ({hw.get('corporatorName')}): Total {hw.get('totalComplaints')} | Pending {hw.get('pendingComplaints')} | Overdue {hw.get('overdueComplaints')} | Res {hw.get('resolutionRatePercent')}%"))
         else:
-            lines.append(('ROW', "  No pending ward backlog recorded across Kakinada wards."))
+            lines.append(('ROW', "  No pending ward backlog recorded across municipal wards."))
         lines.append(('HR', ""))
 
     unres = summary.get('unresolvedDetails') or []
@@ -1350,7 +1350,7 @@ def generate_daily_report_pdf_bytes(report_row: dict, lang: str = 'en') -> bytes
     pages_cmds = []
     cur_cmds = [
         "0.06 0.16 0.29 rg 36 772 523 44 re f",
-        "1 1 1 rg BT /F2 12 Tf 48 796 Td (SMART CIVIC CONNECT - KAKINADA MUNICIPAL CORPORATION) Tj ET",
+        "1 1 1 rg BT /F2 12 Tf 48 796 Td (SMART CIVIC CONNECT - MUNICIPAL CORPORATION) Tj ET",
         "0.85 0.91 0.98 rg BT /F1 8.5 Tf 48 781 Td (Official Municipal Accountability & Daily Grievance Report) Tj ET",
     ]
     y = 750
@@ -1516,7 +1516,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
     for w_no in range(1, 67):
         rep_id = f"REP-WARD-{w_no:02d}-{report_date_str}"
         corp_name = kakinada_gis.get_corporator_for_ward(w_no, conn)
-        corp_email = f"ward{w_no}.corporator@kakinadamc.gov.in"
+        corp_email = f"ward{w_no}.corporator@municipality.gov.in"
         w_issues = by_ward[w_no]
         w_escs = escs_by_ward[w_no]
         m = compute_metrics_for_issues(w_issues, escalations_count=len(w_escs), day_start_ms=day_start_ms, day_end_ms=day_end_ms, ref_now_ms=cur_ms)
@@ -1589,7 +1589,7 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
 
     # B. Generate Consolidated Mayor City-Wide Report (wardNumber = 0 enforces UNIQUE)
     mayor_rep_id = f"REP-MAYOR-CITY-{report_date_str}"
-    mayor_email = 'mayor@kakinadamc.gov.in'
+    mayor_email = 'mayor@municipality.gov.in'
     city_m = compute_metrics_for_issues(kmc_issues, escalations_count=len(all_escs), day_start_ms=day_start_ms, day_end_ms=day_end_ms, ref_now_ms=cur_ms)
 
     ward_dist = []
@@ -1620,10 +1620,10 @@ def generate_daily_reports_for_date(conn, report_date_str: str = None, trigger: 
         top_w = highest_pending[0]
         mayor_obs.append(f"Highest pending backlog: Ward {top_w['wardNumber']} ({top_w['corporatorName']}) with {top_w['pendingComplaints'] + top_w['overdueComplaints']} urgent/pending items.")
     if not mayor_obs:
-        mayor_obs.append("All active Kakinada complaints are currently within SLA bounds.")
+        mayor_obs.append("All active municipal complaints are currently within SLA bounds.")
 
     mayor_summary = {
-        'city': 'Kakinada Municipal Corporation',
+        'city': 'Municipal Corporation',
         'mayorName': kakinada_gis.KAKINADA_MAYOR,
         'metrics': city_m,
         'categoryBreakdown': city_m['categoryBreakdown'],
@@ -1716,7 +1716,7 @@ def _build_report_email_content(row: dict) -> tuple:
         summary = {}
     metrics = summary.get('metrics') or {}
     if rep_type == 'MAYOR_CITY':
-        subj = f"Smart Civic Connect - Kakinada City Consolidated Daily Report ({rep_date})"
+        subj = f"Smart Civic Connect - Municipal Corporation Consolidated Daily Report ({rep_date})"
         body = (
             f"Consolidated 66-Ward Daily Report for {rep_date}.\n"
             f"Total KMC: {metrics.get('totalComplaints', 0)}, Received on day: {metrics.get('receivedToday', 0)}, "

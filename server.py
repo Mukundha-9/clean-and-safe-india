@@ -1132,42 +1132,42 @@ def init_database():
 
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', ?, 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('citizen@civictech.in', 'user-101', 'KRISH', ?, 'citizen', 'Verified Citizen Reporter', 'CIT-IND-2026-8941', 'KR', 20, 1, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     # Remove deprecated standalone Audit Portal login (Audit lives inside Electricity & Municipal portals)
-    cursor.execute("DELETE FROM sessions WHERE LOWER(TRIM(email)) = 'auditor@kakinadamc.gov.in'")
-    cursor.execute("DELETE FROM users WHERE LOWER(TRIM(email)) = 'auditor@kakinadamc.gov.in' AND department = 'audit'")
+    cursor.execute("DELETE FROM sessions WHERE LOWER(TRIM(email)) IN ('auditor@kakinadamc.gov.in', 'auditor@municipality.gov.in')")
+    cursor.execute("DELETE FROM users WHERE LOWER(TRIM(email)) IN ('auditor@kakinadamc.gov.in', 'auditor@municipality.gov.in') AND department = 'audit'")
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
-    cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
+    cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'electricity')")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE jurisdictionWard IS NOT NULL AND jurisdictionWard != '' AND permanentAddress IS NOT NULL AND permanentAddress != ''")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) = 'worker4@municipality.gov.in' AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
-    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('citizen@civictech.in', 'mukundha.k@gmail.com') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Municipal Corporation', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Municipal Corporation', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Municipal Corporation', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) = 'worker4@municipality.gov.in' AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Municipal Corporation', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('citizen@civictech.in', 'mukundha.k@gmail.com') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity IN ('Surampalem', 'Kakinada'))")
     cursor.execute("UPDATE users SET civicCredits = 250 WHERE LOWER(email) = 'citizen@civictech.in' AND (civicCredits IS NULL OR civicCredits < 150)")
 
     # Authoritatively backfill/update operational boundaries in workers table
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\"]' WHERE id = 'WRK-SAN-04' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-SAN-01' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
-    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-ELE-02' AND (operationalState IS NULL OR operationalState = '' OR operationalCity = 'Surampalem')")
-    cursor.execute("UPDATE workers SET department = 'roads', operationalState = 'Andhra Pradesh', operationalCity = 'Kakinada', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 7 (Railway Colony)\"]' WHERE id = 'WRK-ROA-03'")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Municipal Corporation', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\"]' WHERE id = 'WRK-SAN-04' AND (operationalState IS NULL OR operationalState = '' OR operationalCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Municipal Corporation', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-SAN-01' AND (operationalState IS NULL OR operationalState = '' OR operationalCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE workers SET operationalState = 'Andhra Pradesh', operationalCity = 'Municipal Corporation', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 14 (Campus Zone)\"]' WHERE id = 'WRK-ELE-02' AND (operationalState IS NULL OR operationalState = '' OR operationalCity IN ('Surampalem', 'Kakinada'))")
+    cursor.execute("UPDATE workers SET department = 'roads', operationalState = 'Andhra Pradesh', operationalCity = 'Municipal Corporation', operationalWards = '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 7 (Railway Colony)\"]' WHERE id = 'WRK-ROA-03'")
     cursor.execute('''
         INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
-        VALUES ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, NULL, 'Andhra Pradesh', 'Kakinada', '[\"Ward 12 (Market Zone)\", \"Ward 12\", \"Ward 11 (Lake View Zone)\", \"Ward 3 (Residential Colony)\"]')
+        VALUES ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, NULL, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 3 (Residential Colony)"]')
     ''')
 
     # Seed Out-of-Jurisdiction Account Shells WITHOUT predictable default passwords
@@ -1181,17 +1181,17 @@ def init_database():
     ''', (_rand_seed_hash(),))
     cursor.execute('''
         INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
-        VALUES ('WRK-SAN-99', 'Squad 99 (Lead: Gopal)', '+91 99001 12233', 'sanitation', 'Remote Outpost Collection', 'available', 16.9850, 82.2650, 5, NULL, 'Andhra Pradesh', 'Kakinada', '[\"Ward 99 (Remote Zone)\"]')
+        VALUES ('WRK-SAN-99', 'Squad 99 (Lead: Gopal)', '+91 99001 12233', 'sanitation', 'Remote Outpost Collection', 'available', 16.9850, 82.2650, 5, NULL, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 99 (Remote Zone)"]')
     ''')
 
     # Note: Do NOT seed predictable static DEMO_TOKEN_* sessions in sessions table.
     now_ms = int(time.time() * 1000)
 
-    # Table: Municipal Representatives Directory (Kakinada Municipal Corporation: Mayor + 66 Ward Corporators)
+    # Table: Municipal Representatives Directory (Mayor + 66 Ward Corporators)
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS municipal_representatives (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            city TEXT NOT NULL DEFAULT 'Kakinada',
+            city TEXT NOT NULL DEFAULT 'Municipal Corporation',
             role TEXT NOT NULL DEFAULT 'Corporator',
             ward_number INTEGER CHECK(ward_number IS NULL OR (ward_number >= 1 AND ward_number <= 66)),
             ward_label TEXT,
@@ -1202,14 +1202,16 @@ def init_database():
         )
     ''')
     cursor.execute('CREATE INDEX IF NOT EXISTS idx_mun_rep_city_ward ON municipal_representatives(city, ward_number)')
+    cursor.execute("UPDATE OR IGNORE municipal_representatives SET city = 'Municipal Corporation' WHERE LOWER(TRIM(city)) = 'kakinada'")
+    cursor.execute("DELETE FROM municipal_representatives WHERE LOWER(TRIM(city)) = 'kakinada'")
 
-    # Seed Kakinada Mayor & 66 Ward Corporators idempotently
+    # Seed Mayor & 66 Ward Corporators idempotently
     cursor.execute('''
         INSERT OR IGNORE INTO municipal_representatives (city, role, ward_number, ward_label, name, updated_at)
-        VALUES ('Kakinada', 'Mayor', NULL, 'Municipal Corporation', ?, ?)
+        VALUES ('Municipal Corporation', 'Mayor', NULL, 'Municipal Corporation', ?, ?)
     ''', (kakinada_gis.KAKINADA_MAYOR, now_ms))
     corp_rows = [
-        ('Kakinada', 'Corporator', w_no, f'Ward {w_no}', corp_name, now_ms)
+        ('Municipal Corporation', 'Corporator', w_no, f'Ward {w_no}', corp_name, now_ms)
         for w_no, corp_name in sorted(kakinada_gis.KAKINADA_CORPORATORS.items())
     ]
     cursor.executemany('''
@@ -1223,11 +1225,11 @@ def init_database():
     cursor.execute('SELECT COUNT(*) FROM workers')
     if cursor.fetchone()[0] == 0:
         seed_workers = [
-            ('WRK-SAN-01', 'Squad 1 (Lead: Ravi Kumar)', '+91 98480 22311', 'sanitation', 'Garbage & Heavy Compactor Operations', 'available', 16.9612, 82.2418, 14, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 14 (Campus Zone)"]'),
-            ('WRK-ELE-02', 'Lineman Squad B (Lead: Suresh Kumar)', '+91 94401 55422', 'electricity', '11KV Substation & Line Repair', 'available', 16.9625, 82.2400, 22, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 14 (Campus Zone)"]'),
-            ('WRK-ROA-03', 'Roads Squad 3 (Lead: Anita Roy)', '+91 99880 33411', 'roads', 'Asphalt Patching & Culvert Desilting', 'available', 16.9595, 82.2430, 9, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 7 (Railway Colony)"]'),
-            ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'busy', 16.9630, 82.2380, 31, 'ISS-2026-00123', 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)"]'),
-            ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, None, 'Andhra Pradesh', 'Kakinada', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 3 (Residential Colony)"]')
+            ('WRK-SAN-01', 'Squad 1 (Lead: Ravi Kumar)', '+91 98480 22311', 'sanitation', 'Garbage & Heavy Compactor Operations', 'available', 16.9612, 82.2418, 14, None, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 14 (Campus Zone)"]'),
+            ('WRK-ELE-02', 'Lineman Squad B (Lead: Suresh Kumar)', '+91 94401 55422', 'electricity', '11KV Substation & Line Repair', 'available', 16.9625, 82.2400, 22, None, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 14 (Campus Zone)"]'),
+            ('WRK-ROA-03', 'Roads Squad 3 (Lead: Anita Roy)', '+91 99880 33411', 'roads', 'Asphalt Patching & Culvert Desilting', 'available', 16.9595, 82.2430, 9, None, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 7 (Railway Colony)"]'),
+            ('WRK-SAN-04', 'Squad 4 (Lead: Ramesh)', '+91 98661 77211', 'sanitation', 'Commercial Market Solid Waste Collection', 'busy', 16.9630, 82.2380, 31, 'ISS-2026-00123', 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)"]'),
+            ('WRK-WAT-05', 'Water Utility Squad 5 (Lead: K. Somaraju)', '+91 94402 66711', 'water_supply', 'Municipal Pipeline Repair & Pressure Valve Maintenance', 'available', 16.9618, 82.2402, 18, None, 'Andhra Pradesh', 'Municipal Corporation', '["Ward 12 (Market Zone)", "Ward 12", "Ward 11 (Lake View Zone)", "Ward 3 (Residential Colony)"]')
         ]
         cursor.executemany('''
             INSERT OR IGNORE INTO workers (id, name, phone, department, specialization, currentStatus, lat, lng, tasksCompleted, currentTaskId, operationalState, operationalCity, operationalWards)
@@ -1269,10 +1271,12 @@ def init_database():
     predictive_engine.seed_predictive_intelligence_data(conn)
     ai_engine.init_ai_settings(conn)
     migrate_demo_images_to_real_world(conn)
+    _migrate_remove_city_kakinada(conn)
     representative_module.init_representative_tables(conn, hash_password, verify_password)
     electricity_module.init_electricity_schema(conn, hash_password)
-    # Backfill Kakinada wardNumber / corporatorName / mayorName on baseline seeded KMC records without overwriting existing values
-    cursor.execute("SELECT id, ward FROM issues WHERE LOWER(COALESCE(city, '')) = 'kakinada' AND wardNumber IS NULL")
+    _migrate_remove_city_kakinada(conn)
+    # Backfill wardNumber / corporatorName / mayorName on baseline seeded municipal records without overwriting existing values
+    cursor.execute("SELECT id, ward FROM issues WHERE LOWER(COALESCE(city, '')) IN ('kakinada', 'municipal corporation', 'urban local body') AND wardNumber IS NULL")
     for k_id, k_ward in cursor.fetchall():
         parsed_w = kakinada_gis.parse_ward_number_from_label(k_ward)
         if parsed_w and 1 <= parsed_w <= 66:
@@ -1287,11 +1291,11 @@ def init_database():
         'admin@municipality.gov.in',
         'fso.officer@foodsafety.gov.in',
         'worker4@municipality.gov.in',
-        'ward12.corporator@kakinadamc.gov.in',
-        'ward27.corporator@kakinadamc.gov.in',
-        'mayor@kakinadamc.gov.in',
-        'mayor.ward27@kakinadamc.gov.in',
-        'commissioner.kmc@kakinadamc.gov.in',
+        'ward12.corporator@municipality.gov.in',
+        'ward27.corporator@municipality.gov.in',
+        'mayor@municipality.gov.in',
+        'mayor.ward27@municipality.gov.in',
+        'commissioner.kmc@municipality.gov.in',
     )
     for dm_email in quick_demo_emails:
         cursor.execute(
@@ -1416,6 +1420,115 @@ def migrate_demo_images_to_real_world(conn):
         conn.commit()
         print(f'[Database] Diversified {len(updates)} issue image records across real-world civic photo pools.')
 
+def _migrate_remove_city_kakinada(conn):
+    """Idempotently scrubs city-specific word 'Kakinada' & '@kakinadamc.gov.in' from existing SQLite DB records."""
+    cur = conn.cursor()
+
+    def _scrub_str(val):
+        if val is None or not isinstance(val, str):
+            return val
+        out = val
+        out = re.sub(r'@kakinadamc\.gov\.in', '@municipality.gov.in', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+Municipal\s+Corporation', 'Municipal Corporation', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+Municipal\s+Limits', 'Municipal Limits', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+Municipal\s+Area', 'Municipal Area', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+Main\s+SS', 'Main SS', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+North\s+Division', 'North Division', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+North\s*&\s*', 'North & ', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s+Central\s*&\s*', 'Central & ', out, flags=re.IGNORECASE)
+        out = re.sub(r'Kakinada\s*•\s*', '', out, flags=re.IGNORECASE)
+        out = re.sub(r',\s*Kakinada\b', '', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\s+MC\b', 'Municipal Corporation', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\s+Ward\b', 'Municipal Ward', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\s+wards\b', 'municipal wards', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\s+Town\b', 'Central Town', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\s+Resident\b', 'Ward Resident', out, flags=re.IGNORECASE)
+        out = re.sub(r'\bKakinada\b', 'Municipal Corporation', out, flags=re.IGNORECASE)
+        out = out.replace('కాకినాడ మున్సిపల్ కార్పొరేషన్', 'మున్సిపల్ కార్పొరేషన్')
+        out = out.replace('కాకినాడ ', 'మున్సిపల్ ')
+        out = out.replace('కాకినాడ', 'మున్సిపల్')
+        return out
+
+    # Email domain migration on users & unique tables (skip or dedup if target already exists)
+    try:
+        cur.execute("SELECT email FROM users WHERE LOWER(email) LIKE '%@kakinadamc.gov.in'")
+        for (old_email,) in cur.fetchall():
+            new_email = re.sub(r'@kakinadamc\.gov\.in', '@municipality.gov.in', old_email, flags=re.IGNORECASE)
+            exists = cur.execute("SELECT 1 FROM users WHERE LOWER(email) = LOWER(?)", (new_email,)).fetchone()
+            if exists:
+                cur.execute("DELETE FROM users WHERE LOWER(email) = LOWER(?)", (old_email,))
+            else:
+                cur.execute("UPDATE users SET email = ? WHERE LOWER(email) = LOWER(?)", (new_email, old_email))
+    except Exception:
+        pass
+
+    for tbl, col in (
+        ('user_roles', 'user_email'),
+        ('sessions', 'email'),
+        ('electricity_user_profiles', 'userEmail'),
+        ('municipal_representatives', 'user_email'),
+        ('notifications', 'recipientEmail'),
+        ('daily_reports', 'recipientEmail'),
+        ('report_delivery_logs', 'recipientEmail'),
+        ('citizen_notifications', 'recipientEmail'),
+        ('electricity_poles', 'assignedLinemanEmail'),
+        ('electricity_lineman_tasks', 'assignedToEmail'),
+        ('electricity_lineman_tasks', 'assignedByEmail'),
+        ('electricity_outages', 'createdByEmail'),
+        ('electricity_audit_logs', 'actorEmail'),
+    ):
+        try:
+            cur.execute(f"SELECT rowid, {col} FROM {tbl} WHERE LOWER(COALESCE({col}, '')) LIKE '%@kakinadamc.gov.in'")
+            for rid, old_v in cur.fetchall():
+                new_v = _scrub_str(old_v)
+                try:
+                    cur.execute(f"UPDATE {tbl} SET {col} = ? WHERE rowid = ?", (new_v, rid))
+                except sqlite3.IntegrityError:
+                    cur.execute(f"DELETE FROM {tbl} WHERE rowid = ?", (rid,))
+        except Exception:
+            pass
+
+    text_targets = [
+        ('users', ['name', 'roleTitle', 'jurisdictionCity', 'permanentAddress']),
+        ('sessions', ['jurisdictionCity', 'permanentAddress', 'name', 'roleTitle', 'ward']),
+        ('workers', ['operationalCity', 'name', 'specialization']),
+        ('issues', ['city', 'ward', 'street', 'location', 'description', 'title', 'reportedBy', 'assignedWorker', 'comments']),
+        ('vendors', ['city', 'location', 'ward', 'name']),
+        ('municipal_representatives', ['city', 'ward_label', 'source_note']),
+        ('notifications', ['title', 'message']),
+        ('citizen_notifications', ['titleEn', 'titleTe', 'messageEn', 'messageTe', 'metaJson', 'stallOrTitle']),
+        ('daily_reports', ['summaryJson']),
+        ('operational_audit_logs', ['supervisorNotes', 'assignedWorker']),
+        ('chatbot_tickets', ['landmark', 'description']),
+        ('electricity_user_profiles', ['designationTitle']),
+        ('electricity_divisions', ['name', 'nameTe', 'city']),
+        ('electricity_sections', ['name', 'substationName']),
+        ('electricity_feeders', ['substationName', 'name']),
+        ('electricity_poles', ['locationLabel', 'faultStatus']),
+        ('electricity_lineman_tasks', ['locationLabel', 'title', 'description']),
+        ('electricity_outages', ['affectedArea', 'reason']),
+        ('electricity_outage_notifications', ['affectedArea', 'reason', 'latestUpdate']),
+        ('electricity_audit_logs', ['details']),
+    ]
+    for tbl, cols in text_targets:
+        for col in cols:
+            try:
+                cur.execute(
+                    f"SELECT rowid, {col} FROM {tbl} WHERE LOWER(COALESCE({col}, '')) LIKE '%kakinada%' OR COALESCE({col}, '') LIKE '%కాకినాడ%'"
+                )
+                rows = cur.fetchall()
+                for rid, old_val in rows:
+                    new_val = _scrub_str(old_val)
+                    if new_val != old_val:
+                        try:
+                            cur.execute(f"UPDATE {tbl} SET {col} = ? WHERE rowid = ?", (new_val, rid))
+                        except sqlite3.IntegrityError:
+                            pass
+            except Exception:
+                pass
+    conn.commit()
+
+
 def seed_initial_data(conn):
     cursor = conn.cursor()
     now = int(time.time() * 1000)
@@ -1424,11 +1537,11 @@ def seed_initial_data(conn):
     seed_issues = [
         # KRISH REPORT 1: Category: Sanitation & Waste Management, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00121', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Canteen Gate Cross',
+            'ISS-2026-00121', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Canteen Gate Cross',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Overflowing Waste Bins Near Canteen Gate',
             'Commercial waste bins overflowing near the canteen entrance causing pedestrian obstruction and hygiene concerns. Bins cleared, sanitized and relocated to designated waste bay.',
-            'Kakinada • Ward 12 (Market Zone), Canteen Gate Cross',
+            'Ward 12 (Market Zone), Canteen Gate Cross',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (30 * 3600 * 1000), now + (18 * 3600 * 1000), 0.0, now - (4 * 3600 * 1000),
@@ -1451,11 +1564,11 @@ def seed_initial_data(conn):
 
         # KRISH REPORT 2: Category: Sanitation & Waste Management, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00128', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Road Corner',
+            'ISS-2026-00128', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Market Road Corner',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Open Garbage Dumping Near Market Road',
             'Illegal dumping of commercial cartons and household solid waste along Market Road corner. Entire stretch cleared, disinfected, and anti-dumping signage erected.',
-            'Kakinada • Ward 12 (Market Zone), Market Road Corner',
+            'Ward 12 (Market Zone), Market Road Corner',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'medium', 'RESOLVED IN 18 HOURS', 'resolved',
             now - (24 * 3600 * 1000), now + (24 * 3600 * 1000), 0.0, now - (6 * 3600 * 1000),
@@ -1477,11 +1590,11 @@ def seed_initial_data(conn):
 
         # KRISH REPORT 3: Category: Sanitation & Waste Management, Status: IN PROGRESS, SLA: 48-HOUR SLA BREACHED / ESCALATED
         (
-            'ISS-2026-00123', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
+            'ISS-2026-00123', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Main Road Junction',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Severe Commercial Waste Overflow at Market Gate',
             'Over 3 tons of rotten municipal and commercial garbage overflowing onto main pedestrian road. Exceeded mandatory 48-Hour SLA period without field clearance. Automatically escalated to Municipal Commissioner & Zonal Health Directorate.',
-            'Kakinada • Ward 12 (Market Zone), Main Road Junction',
+            'Ward 12 (Market Zone), Main Road Junction',
             'garbage_overflow', 'Sanitation & Waste Management', '🗑️',
             'bulk', 'SLA BREACHED (>48H)', 'in_progress',
             now - (58 * 3600 * 1000), now - (10 * 3600 * 1000), 0.0, None,
@@ -1505,11 +1618,11 @@ def seed_initial_data(conn):
 
         # KRISH REPORT 4: Category: Smart Electricity Department, Status: RESOLVED / COMPLETED, SLA: Resolved successfully
         (
-            'ISS-2026-00130', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Gandhi Nagar Junction',
+            'ISS-2026-00130', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Gandhi Nagar Junction',
             'electricity', 'Smart Electricity Department', '⚡',
             'Streetlight Failure Near Ward 12',
             'Twin-arm LED streetlights completely non-operational near Gandhi Nagar junction, leading to low visibility at night. Replaced faulty ballast and LED driver unit. Full illumination restored.',
-            'Kakinada • Ward 12 (Market Zone), Gandhi Nagar Junction',
+            'Ward 12 (Market Zone), Gandhi Nagar Junction',
             'electricity', 'Smart Electricity Department', '💡',
             'medium', 'RESOLVED IN 28 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0.0, now - (8 * 3600 * 1000),
@@ -1531,11 +1644,11 @@ def seed_initial_data(conn):
 
         # KRISH REPORT 5: Category: Water Leakage / Water Supply, Status: IN PROGRESS, SLA: Normal / active SLA window
         (
-            'ISS-2026-00131', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Market Road Pavement',
+            'ISS-2026-00131', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Market Road Pavement',
             'water_supply', 'Water Leakage / Water Supply', '💧',
             'Water Pipeline Leakage Near Ward 12',
             'Pressurized municipal water distribution main leaking clean drinking water onto Market Road pavement. Isolation valve inspection underway.',
-            'Kakinada • Ward 12 (Market Zone), Market Road Pavement',
+            'Ward 12 (Market Zone), Market Road Pavement',
             'water_leakage', 'Water Leakage / Water Supply', '🚰',
             'medium', 'ACTIVE SLA (38H LEFT)', 'in_progress',
             now - (10 * 3600 * 1000), now + (38 * 3600 * 1000), 38.0, None,
@@ -1557,11 +1670,11 @@ def seed_initial_data(conn):
 
         # Other Community & Official Seed Records
         (
-            'ISS-2026-00124', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 'Main Road Junction',
+            'ISS-2026-00124', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 'Main Road Junction',
             'electricity', 'Smart Electricity Department', '⚡',
             '11KV Transformer Sparking & Low Hanging Cable',
             'Dangerous spark discharge observed at 11KV junction pole during wind gust. Risk of electrocution.',
-            'Kakinada • Ward 12 (Market Zone), Main Road Junction',
+            'Ward 12 (Market Zone), Main Road Junction',
             'sparking_wire', 'Sparking Cable / Wire', '⚡', 'bulk', 'CRITICAL LIFE HAZARD', 'pending',
             now - (18 * 3600 * 1000), now + (30 * 3600 * 1000), 29.8, None, 0,
             'assets/civic/electric_hazard.jpg', None,
@@ -1576,11 +1689,11 @@ def seed_initial_data(conn):
             12, 'Mariyamma Vasupilli', 'Akula Bhavani'
         ),
         (
-            'ISS-2026-00125', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Junction Food Court',
+            'ISS-2026-00125', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)', 'Bhanugudi Junction Food Court',
             'food_safety', 'Food Safety Department', '🍲',
             'Swagath Grand: Uncovered Food & High Spoilage Gas',
             'MQ-135 IoT sensor detected 360 PPM ammonia/methane gas near kitchen drain. Food preparation without hairnets.',
-            'Kakinada • Ward 14 (Bhanugudi Zone), Bhanugudi Junction Food Court',
+            'Ward 14 (Bhanugudi Zone), Bhanugudi Junction Food Court',
             'food_hygiene', 'Food Hygiene Violation', '🍲', 'bulk', 'VIOLATION ON NOTICE', 'pending',
             now - (6 * 3600 * 1000), now + (42 * 3600 * 1000), 41.9, None, 0,
             'assets/civic/food_stall.jpg', None,
@@ -1595,11 +1708,11 @@ def seed_initial_data(conn):
             14, 'Padmavathi Makireddy', 'Akula Bhavani'
         ),
         (
-            'ISS-2026-00122', 'Andhra Pradesh', 'Kakinada', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
+            'ISS-2026-00122', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 11 (Sarpavaram Junction)', 'Sarpavaram Main Road',
             'sanitation', 'Sanitation & Waste Management', '🏢',
             'Water Pipeline Leakage & Pothole Formed',
             'Underground valve burst repaired and blacktop restoration completed.',
-            'Kakinada • Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
+            'Ward 11 (Sarpavaram Junction), Sarpavaram Main Road',
             'pothole', 'Pothole / Road Damage', '🕳️', 'medium', 'RESOLVED IN 26 HOURS', 'resolved',
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0, now - (10 * 3600 * 1000), 0,
             'assets/civic/pothole_damage.jpg',
@@ -1647,29 +1760,29 @@ def seed_initial_data(conn):
     # Initial Vendors
     seed_vendors = [
         (
-            'FSSAI-AP-2026-V01', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)',
-            'Annapurna Tiffin Centre', 'K. Satyanarayana', 'Bhanugudi Road, Ward 14, Kakinada',
+            'FSSAI-AP-2026-V01', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)',
+            'Annapurna Tiffin Centre', 'K. Satyanarayana', 'Bhanugudi Road, Ward 14, Municipal Area',
             'A+', '94/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '180 PPM (Safe)', 'All hygiene standards, water potability & hairnet compliance cleared.'
         ),
         (
-            'FSSAI-AP-2026-V04', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)',
-            'Sri Sai Highway Dhaba & Fast Food', 'R. Koteswara Rao', 'Main Road Junction, Ward 12, Kakinada',
+            'FSSAI-AP-2026-V04', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)',
+            'Sri Sai Highway Dhaba & Fast Food', 'R. Koteswara Rao', 'Main Road Junction, Ward 12, Municipal Area',
             'F', '24/100', 'SEIZED & SUSPENDED', 'Dr. Lakshmi Prasad (FSO)', 'CRITICAL UNHYGIENIC VIOLATION',
             1, 'Section 59: Rotten Meat Storage, Reheated Stale Oil (TPM >36%) & Drain Adjacent Prep',
             '₹5,000.00', 'Immediate Suspension & Seizure', '580 PPM (Severe Toxic Ammonia Spoilage)',
             'Complete commercial closure order served. Kitchen sealed under FSSAI Section 38. Confiscation of contaminated food inventory.'
         ),
         (
-            'FSSAI-AP-2026-V09', 'Andhra Pradesh', 'Kakinada', 'Ward 14 (Bhanugudi Zone)',
-            'Swagath Grand Fast Food', 'R. Koteswara Rao', 'Bhanugudi Food Court Lane 2, Kakinada',
+            'FSSAI-AP-2026-V09', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)',
+            'Swagath Grand Fast Food', 'R. Koteswara Rao', 'Bhanugudi Food Court Lane 2, Municipal Area',
             'C', '45/100', 'Action Required (Statutory Notice)', 'Dr. Lakshmi Prasad (FSO)', 'VIOLATION NOTICE ISSUED',
             1, 'Sec 56 FSS Act - Unhygienic preparation area & elevated organic volatile gases',
             '₹2,500.00', '7 Days from Notice', '360 PPM (High Gas Risk)', 'Immediate installation of insect fly-killers and grease trap cleanup required.'
         ),
         (
-            'FSSAI-AP-2026-V02', 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)',
-            'Sri Venkateswara Sweets & Bakers', 'M. Venkatesh', 'Main Road, Ward 12, Kakinada',
+            'FSSAI-AP-2026-V02', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)',
+            'Sri Venkateswara Sweets & Bakers', 'M. Venkatesh', 'Main Road, Ward 12, Municipal Area',
             'A', '89/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '210 PPM (Safe)', 'Temperature control in dairy display units verified compliant.'
         )
@@ -2015,20 +2128,20 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         conn.close()
                         self.send_json_response({'success': False, 'error': f'Forbidden: Ward {assigned_ward} corporator cannot access Ward {req_ward} issues.'}, status=403)
                         return
-                    where_clauses.append("(wardNumber = ? OR (LOWER(TRIM(city)) = 'kakinada' AND (LOWER(TRIM(ward)) = ? OR LOWER(TRIM(ward)) LIKE ?)))")
+                    where_clauses.append("(wardNumber = ? OR (LOWER(TRIM(city)) IN ('municipal corporation', 'urban local body', 'municipal area', 'kakinada') AND (LOWER(TRIM(ward)) = ? OR LOWER(TRIM(ward)) LIKE ?)))")
                     params.extend([int(assigned_ward), f'ward {int(assigned_ward)}', f'ward {int(assigned_ward)} (%'])
                 elif active_role == 'MAYOR':
                     req_city = (query.get('city', [None])[0] or '').strip().lower()
                     req_state = (query.get('state', [None])[0] or '').strip().lower()
-                    if req_city and req_city not in ('all', 'kakinada'):
+                    if req_city and req_city not in ('all', 'municipal corporation', 'urban local body', 'kakinada'):
                         conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Kakinada Municipal Corporation.'}, status=403)
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Municipal Corporation.'}, status=403)
                         return
                     if req_state and req_state not in ('all', 'andhra pradesh'):
                         conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Kakinada Municipal Corporation.'}, status=403)
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Mayor access is restricted to Municipal Corporation.'}, status=403)
                         return
-                    where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada')")
+                    where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) IN ('municipal corporation', 'urban local body', 'kakinada'))")
                     req_ward = query.get('ward', [None])[0]
                     if req_ward and str(req_ward).strip() not in ('', 'all'):
                         try:
@@ -2093,7 +2206,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             # 3b. Independent Audit Directorate: city-wide Kakinada read-only inspection
             elif user_dept == 'audit':
-                where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada')")
+                where_clauses.append("((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) IN ('municipal corporation', 'urban local body', 'kakinada'))")
 
             # 3c. Independent Electricity Department Portal: strictly electricity grievances only
             elif user_dept == 'electricity':
@@ -2199,7 +2312,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 elif active_role == 'MAYOR':
                     if not representative_module.is_kmc_issue(target_issue):
                         conn.close()
-                        self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside Kakinada Municipal Corporation jurisdiction.'}, status=403)
+                        self.send_json_response({'success': False, 'error': 'Forbidden: Incident outside Municipal Corporation jurisdiction.'}, status=403)
                         return
                 else:
                     u_state = auth_user.get('jurisdictionState')
@@ -2396,7 +2509,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             params = []
 
             if u_dept == 'audit':
-                where_parts.append("(i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada')")
+                where_parts.append("(i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) IN ('municipal corporation', 'urban local body', 'kakinada'))")
             elif u_dept in ('food', 'food_safety'):
                 where_parts.append("i.department = 'food_safety'")
                 if auth_user.get('jurisdictionState'):
@@ -2412,11 +2525,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     self.send_json_response({'success': False, 'error': 'Forbidden: Assigned ward required.'}, status=403)
                     return
                 where_parts.append("i.id IS NOT NULL")
-                where_parts.append("(i.wardNumber = ? OR (LOWER(TRIM(i.city)) = 'kakinada' AND LOWER(i.ward) LIKE ?))")
+                where_parts.append("(i.wardNumber = ? OR (LOWER(TRIM(i.city)) IN ('municipal corporation', 'urban local body', 'kakinada') AND LOWER(i.ward) LIKE ?))")
                 params.extend([int(wn), f'ward {int(wn)}%'])
             elif active_role == 'MAYOR':
                 where_parts.append("i.id IS NOT NULL")
-                where_parts.append("((i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada')")
+                where_parts.append("((i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) IN ('municipal corporation', 'urban local body', 'kakinada'))")
             else:
                 where_parts.append("(i.department IS NULL OR i.department != 'food_safety')")
                 if auth_user.get('jurisdictionState'):
@@ -2462,7 +2575,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 50.02,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
+                    'substation': 'Municipal 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
@@ -2474,7 +2587,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 50.01,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
+                    'substation': 'Municipal 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
@@ -2486,7 +2599,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 49.98,
                     'status': 'ONLINE',
                     'breaker': 'CLOSED',
-                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
+                    'substation': 'Municipal 33/11 KV Central (Simulated)',
                     'isSimulated': True
                 },
                 {
@@ -2498,7 +2611,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     'frequency': 0.0,
                     'status': 'OUTAGE',
                     'breaker': 'TRIPPED',
-                    'substation': 'Kakinada 33/11 KV Central (Simulated)',
+                    'substation': 'Municipal 33/11 KV Central (Simulated)',
                     'cause': 'Simulated Feeder Outage Demo Scenario',
                     'assignedLineman': 'Lineman Squad B (Suresh Kumar)',
                     'etaMinutes': 35,
@@ -2510,7 +2623,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'isSimulated': True,
                 'dataType': 'SIMULATED_SCADA_DEMO',
                 'disclaimer': 'SIMULATED / DEMONSTRATION DATA ONLY — Representative feeder values; not connected to live utility SCADA meters.',
-                'substation': 'Kakinada Central 33/11 KV Substation (Simulated Demo)',
+                'substation': 'Municipal Central 33/11 KV Substation (Simulated Demo)',
                 'overallStatus': 'DEMO_SIMULATED_TELEMETRY',
                 'activeFeedersOnline': 3,
                 'totalFeeders': 4,
@@ -2536,7 +2649,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             cur = conn.cursor()
             cur.execute('''
                 SELECT * FROM issues
-                WHERE (wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada'
+                WHERE (wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) IN ('municipal corporation', 'urban local body', 'kakinada')
                 ORDER BY timestamp DESC
             ''')
             issues_list = [dict(r) for r in cur.fetchall()]
@@ -2599,7 +2712,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                        i.title as issueTitle, i.department as issueDept, i.ward as issueWard, i.wardNumber as issueWardNumber
                 FROM operational_audit_logs l
                 LEFT JOIN issues i ON l.issueId = i.id
-                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada'
+                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) IN ('municipal corporation', 'urban local body', 'kakinada')
                 ORDER BY l.timestamp DESC
                 LIMIT 150
             ''')
@@ -2686,7 +2799,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                        COALESCE(l.assignedWorker, '') as assignedWorker, COALESCE(l.supervisorNotes, '') as notes
                 FROM operational_audit_logs l
                 LEFT JOIN issues i ON l.issueId = i.id
-                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) = 'kakinada'
+                WHERE i.id IS NULL OR (i.wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(i.city)) IN ('municipal corporation', 'urban local body', 'kakinada')
                 ORDER BY l.timestamp DESC
                 LIMIT 250
             ''')
@@ -2768,7 +2881,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             raw_b = csv_text.encode('utf-8')
             self.send_response(200)
             self.send_header('Content-Type', 'text/csv; charset=utf-8')
-            self.send_header('Content-Disposition', 'attachment; filename="kakinada_electricity_audit_log.csv"')
+            self.send_header('Content-Disposition', 'attachment; filename="municipal_electricity_audit_log.csv"')
             self.send_header('Content-Length', str(len(raw_b)))
             self.send_cors_headers()
             self.send_security_headers()
@@ -2913,7 +3026,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             q_ward = query.get('ward', [None])[0]
             q_search = (query.get('search', [''])[0] or '').strip().lower()
 
-            cursor.execute("SELECT name, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Mayor' LIMIT 1")
+            cursor.execute("SELECT name, source_note FROM municipal_representatives WHERE role = 'Mayor' LIMIT 1")
             m_row = cursor.fetchone()
             mayor_name = m_row['name'] if m_row else kakinada_gis.KAKINADA_MAYOR
 
@@ -2929,12 +3042,12 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     self.send_json_response({'success': False, 'error': 'Ward parameter must be an integer 1..66.'}, status=400)
                     return
                 cursor.execute(
-                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Corporator' AND ward_number = ?",
+                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE role = 'Corporator' AND ward_number = ?",
                     (w_int,)
                 )
             else:
                 cursor.execute(
-                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE city = 'Kakinada' AND role = 'Corporator' ORDER BY ward_number ASC"
+                    "SELECT ward_number, ward_label, name, role, source_note FROM municipal_representatives WHERE role = 'Corporator' ORDER BY ward_number ASC"
                 )
 
             corps = [dict(r) for r in cursor.fetchall()]
@@ -2964,8 +3077,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             self.send_json_response({
                 'success': True,
-                'city': 'Kakinada',
-                'corporation': 'Kakinada Municipal Corporation',
+                'city': 'Municipal Corporation',
+                'corporation': 'Municipal Corporation',
                 'mayor': mayor_name,
                 'totalWards': 66,
                 'count': len(corps),
@@ -2984,7 +3097,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         if path == '/api/kakinada/boundary-geojson':
             outer = kakinada_gis.load_municipal_outer_boundary()
             if not outer:
-                self.send_json_response({'success': False, 'error': 'Kakinada boundary dataset not found.'}, status=404)
+                self.send_json_response({'success': False, 'error': 'Municipal boundary dataset not found.'}, status=404)
                 return
             self.send_json_response({
                 'success': True,
@@ -2999,7 +3112,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({
                     'success': True,
                     'available': False,
-                    'message': 'Validated 66-ward GeoJSON dataset (data/kakinada_66_wards.geojson) is not loaded.',
+                    'message': 'Validated 66-ward GeoJSON dataset is not loaded.',
                     'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
                 })
                 return
@@ -3491,7 +3604,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             cat_raw = str(body.get('category') or 'garbage').strip()
             desc_raw = str(body.get('description') or body.get('message') or '').strip()
-            landmark_raw = str(body.get('landmark') or body.get('street') or 'Kakinada Municipal Area').strip()[:140]
+            landmark_raw = str(body.get('landmark') or body.get('street') or 'Municipal Corporation Area').strip()[:140]
             cit_name = str(body.get('citizenName') or body.get('name') or 'Citizen').strip()[:60] or 'Citizen'
             mobile_digits = re.sub(r'\D', '', str(body.get('mobile') or body.get('phone') or ''))
             lang = 'te' if str(body.get('language') or '').strip().lower() == 'te' else 'en'
@@ -3537,7 +3650,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     return
                 if not (1 <= req_ward_num <= 66):
                     conn.close()
-                    self.send_json_response({'success': False, 'error': 'Kakinada ward number must be between 1 and 66.'}, status=400)
+                    self.send_json_response({'success': False, 'error': 'Municipal ward number must be between 1 and 66.'}, status=400)
                     return
 
             raw_lat = body.get('lat')
@@ -3570,7 +3683,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     final_corp_name = kakinada_gis.get_corporator_for_ward(final_ward_num, conn)
                     ward_status = 'CHATBOT_MANUAL_WARD'
 
-            ward_label = f"Ward {final_ward_num}" if final_ward_num else "Kakinada Municipal Limits"
+            ward_label = f"Ward {final_ward_num}" if final_ward_num else "Municipal Corporation Limits"
             title_text = (str(body.get('title') or '').strip() or f"{cat_label} — {landmark_raw}")[:120]
             desc_text = (desc_raw or f"{cat_label} reported via Smart Civic Connect Chatbot near {landmark_raw}.")[:1000]
 
@@ -3609,7 +3722,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         rewardIssued, fineLevied, lat, lng, gpsAccuracy, wardNumber, corporatorName, mayorName,
                         wardIdentificationStatus, boundaryDistanceMeters, inKakinadaLimits, evidenceHash
                     ) VALUES (
-                        ?, 'Andhra Pradesh', 'Kakinada', ?, ?, ?, ?, ?, ?, ?,
+                        ?, 'Andhra Pradesh', 'Municipal Corporation', ?, ?, ?, ?, ?, ?, ?,
                         ?, ?, ?, ?, 'high', 'HIGH PRIORITY (BOT)', 'pending',
                         ?, ?, 48.0, 0, ?, ?, ?,
                         ?, ?, 'Submitted via Chatbot — Pending Sachivalayam Dispatch', ?, 1, '[]', ?,
@@ -3618,7 +3731,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     )''',
                     (
                         ticket_id, ward_label, landmark_raw, dept_key, dept_name, dept_icon, title_text, desc_text,
-                        f"Kakinada • {ward_label}, {landmark_raw}", cat_slug, cat_label, cat_icon,
+                        f"{ward_label}, {landmark_raw}", cat_slug, cat_label, cat_icon,
                         now_ms, deadline_ms, safe_img, masked_reporter, bot_actor_id,
                         None, None, squad_name, json.dumps(comments),
                         lat_val, lng_val, float(raw_acc) if raw_acc else None,
@@ -3642,7 +3755,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     (
                         f"AUDIT-BOT-{now_ms}-{secrets.randbelow(900) + 100}",
                         ticket_id, 'Smart Civic Bot', squad_name,
-                        f"Login-free chatbot grievance filed in Kakinada {ward_label}", now_ms
+                        f"Login-free chatbot grievance filed in {ward_label}", now_ms
                     ),
                 )
                 conn.commit()
@@ -3656,7 +3769,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             sse_hub.broadcast('ISSUE_CREATED', {
                 'id': ticket_id,
                 'title': title_text,
-                'city': 'Kakinada',
+                'city': 'Municipal Corporation',
                 'ward': ward_label,
                 'wardNumber': final_ward_num,
                 'corporatorName': final_corp_name,
@@ -3724,7 +3837,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         w_int = int(manual_ward)
                         if not (1 <= w_int <= 66):
                             conn.close()
-                            self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be 1..66.'}, status=400)
+                            self.send_json_response({'success': False, 'error': 'Invalid municipal ward number. Must be 1..66.'}, status=400)
                             return
                     except (TypeError, ValueError):
                         conn.close()
@@ -3745,7 +3858,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         'boundaryDistanceMeters': None,
                         'boundaryDatasetAvailable': kakinada_gis.load_validated_66_wards() is not None,
                         'candidateWards': [],
-                        'message': f'GPS unavailable/denied. Manually associated with Kakinada Ward {w_int} (Corporator: {corp}) — flagged for verification.'
+                        'message': f'GPS unavailable/denied. Manually associated with Municipal Ward {w_int} (Corporator: {corp}) — flagged for verification.'
                     })
                     return
 
@@ -3801,7 +3914,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             kakinada_gis.reset_gis_caches()
             self.send_json_response({
                 'success': True,
-                'message': 'Validated 66-ward Kakinada GeoJSON dataset installed successfully. Automatic GPS ward allocation is now active.',
+                'message': 'Validated 66-ward GeoJSON dataset installed successfully. Automatic GPS ward allocation is now active.',
                 'boundaryStatus': kakinada_gis.get_boundary_dataset_status()
             })
             return
@@ -3857,7 +3970,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             # Authoritative Kakinada Ward & Corporator Validation / GPS Identification Layer
             raw_state = body.get('state', 'Andhra Pradesh')
-            raw_city = body.get('city', 'Kakinada')
+            raw_city = body.get('city', 'Municipal Corporation')
             raw_ward = body.get('ward', 'Ward 12 (Market Zone)')
             raw_street = body.get('street', 'Main Road')
             raw_gps_denied = bool(body.get('gpsDenied', False))
@@ -3866,8 +3979,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 raw_lat = body.get('lat')
                 raw_lng = body.get('lng')
             else:
-                raw_lat = body.get('lat', 16.9600 if raw_city != 'Kakinada' else None)
-                raw_lng = body.get('lng', 82.2400 if raw_city != 'Kakinada' else None)
+                raw_lat = body.get('lat', 16.9600 if raw_city not in ('Municipal Corporation', 'Urban Local Body', 'Kakinada') else None)
+                raw_lng = body.get('lng', 82.2400 if raw_city not in ('Municipal Corporation', 'Urban Local Body', 'Kakinada') else None)
 
             raw_acc = body.get('gpsAccuracy')
             try:
@@ -3881,13 +3994,13 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     req_ward_num = int(body.get('wardNumber'))
                 except (TypeError, ValueError):
                     conn.close()
-                    self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be an integer between 1 and 66.'}, status=400)
+                    self.send_json_response({'success': False, 'error': 'Invalid municipal ward number. Must be an integer between 1 and 66.'}, status=400)
                     return
                 if not (1 <= req_ward_num <= 66):
                     conn.close()
-                    self.send_json_response({'success': False, 'error': 'Invalid Kakinada ward number. Must be between 1 and 66.'}, status=400)
+                    self.send_json_response({'success': False, 'error': 'Invalid municipal ward number. Must be between 1 and 66.'}, status=400)
                     return
-            elif str(raw_city).strip().lower() == 'kakinada':
+            elif str(raw_city).strip().lower() in ('municipal corporation', 'urban local body', 'kakinada'):
                 parsed_from_label = kakinada_gis.parse_ward_number_from_label(raw_ward)
                 if parsed_from_label is not None:
                     req_ward_num = parsed_from_label
@@ -3905,7 +4018,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 final_boundary_dist = gps_eval.get('boundaryDistanceMeters')
 
                 if gps_eval.get('inKakinadaLimits') is True:
-                    raw_city = 'Kakinada'
+                    raw_city = 'Municipal Corporation'
                     final_mayor_name = kakinada_gis.get_mayor_name(conn)
                     eval_status = gps_eval.get('wardIdentificationStatus')
                     if eval_status == 'CONFIRMED' and gps_eval.get('wardNumber'):
@@ -3918,7 +4031,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         final_ward_num = None
                         final_corp_name = None
                         final_ward_status = eval_status
-                        raw_ward = 'Kakinada Municipal Limits (Ward Verification Required)'
+                        raw_ward = 'Municipal Limits (Ward Verification Required)'
                     else:
                         # BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED -> support Demo Mode manual ward 1..66 when provided
                         if req_ward_num is not None and not kakinada_gis.load_validated_66_wards():
@@ -3930,14 +4043,14 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                             final_ward_num = None
                             final_corp_name = None
                             final_ward_status = eval_status or 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
-                            raw_ward = 'Kakinada Municipal Limits (66-Ward GIS Pending)'
+                            raw_ward = 'Municipal Limits (66-Ward GIS Pending)'
                 else:
-                    # Strictly outside Kakinada Municipal Corporation limits -> never assign a Kakinada ward
+                    # Strictly outside Municipal Corporation limits -> never assign a municipal ward
                     final_ward_status = gps_eval.get('wardIdentificationStatus')
                     final_ward_num = None
                     final_corp_name = None
                     final_mayor_name = None
-            elif str(raw_city).strip().lower() == 'kakinada':
+            elif str(raw_city).strip().lower() in ('municipal corporation', 'urban local body', 'kakinada'):
                 final_mayor_name = kakinada_gis.get_mayor_name(conn)
                 if req_ward_num is not None and not kakinada_gis.load_validated_66_wards():
                     final_ward_num = req_ward_num
@@ -3948,7 +4061,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     final_ward_num = None
                     final_corp_name = None
                     final_ward_status = 'GPS_DENIED_MAP_PIN_REQUIRED' if raw_gps_denied else 'MAP_PIN_REQUIRED'
-                    raw_ward = 'Kakinada Municipal Limits (Map Location Pending)'
+                    raw_ward = 'Municipal Limits (Map Location Pending)'
 
             new_issue = {
                 'id': issue_id,
@@ -4993,7 +5106,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             # Auto-generate real-time Citizen In-App Notification
             rec_uid, rec_email, rec_name = _resolve_citizen_recipient(cursor, issue_dict)
             wn_val = representative_module.issue_kmc_ward_number(issue_dict)
-            ward_disp = str(wn_val) if wn_val else str(issue_dict.get('ward') or 'Kakinada').replace('Ward ', '')
+            ward_disp = str(wn_val) if wn_val else str(issue_dict.get('ward') or 'Municipal Area').replace('Ward ', '')
             cat_en = issue_dict.get('categoryName') or issue_dict.get('deptName') or 'Civic Issue'
             cat_te = _translate_cat_te(cat_en, issue_dict.get('department', ''))
             final_after_photo = photo_after or issue_dict.get('imageAfter') or 'assets/civic/clean_street.jpg'
@@ -5054,8 +5167,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     stall_or_title=issue_dict.get('title'),
                     title_en='Issue Resolved!',
                     title_te='సమస్య పరిష్కరించబడింది!',
-                    message_en=f"Your complaint {issue_id} regarding {cat_en} in Ward {ward_disp} has been cleared by Kakinada Municipal Corporation.",
-                    message_te=f"వార్డు {ward_disp} లో {cat_te} కు సంబంధించిన మీ ఫిర్యాదు ({issue_id}) కాకినాడ మున్సిపల్ కార్పొరేషన్ ద్వారా పరిష్కరించబడింది.",
+                    message_en=f"Your complaint {issue_id} regarding {cat_en} in Ward {ward_disp} has been cleared by Municipal Corporation.",
+                    message_te=f"వార్డు {ward_disp} లో {cat_te} కు సంబంధించిన మీ ఫిర్యాదు ({issue_id}) మున్సిపల్ కార్పొరేషన్ ద్వారా పరిష్కరించబడింది.",
                     action_type='VIEW_BEFORE_AFTER_PROOF',
                     action_label_en='View Before & After Proof',
                     action_label_te='ముందు & తర్వాత ఆధారాలు చూడండి',
@@ -5219,7 +5332,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Unauthorized. Only Food Safety Officers may issue statutory notices.'}, status=403)
                 return
 
-            city = body.get('city', 'Kakinada')
+            city = body.get('city', 'Municipal Corporation')
             if auth_user.get('jurisdictionCity') and auth_user.get('jurisdictionCity') != city:
                 conn.close()
                 self.send_json_response({'success': False, 'error': f"Cross-jurisdiction violation notice rejected. FSO jurisdiction is {auth_user.get('jurisdictionCity')}."}, status=403)
@@ -6006,7 +6119,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                     if active_role == 'CORPORATOR' and auth_user.get('assignedWardNumber'):
                         cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' AND wardNumber = ? ORDER BY timestamp DESC LIMIT 25", (int(auth_user['assignedWardNumber']),))
                     elif active_role == 'MAYOR':
-                        cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' AND ((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) = 'kakinada') ORDER BY timestamp DESC LIMIT 25")
+                        cursor.execute("SELECT id, title, department, location, ward, status FROM issues WHERE department != 'food_safety' AND ((wardNumber BETWEEN 1 AND 66) OR LOWER(TRIM(city)) IN ('municipal corporation', 'urban local body', 'kakinada')) ORDER BY timestamp DESC LIMIT 25")
                     elif auth_user.get('jurisdictionCity'):
                         cursor.execute("SELECT id, title, department, location, ward, status, assignedWorker FROM issues WHERE department != 'food_safety' AND city = ? ORDER BY timestamp DESC LIMIT 25", (auth_user['jurisdictionCity'],))
                     else:

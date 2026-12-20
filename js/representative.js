@@ -538,7 +538,7 @@
             <span><strong>${te ? 'వార్డు' : 'Ward'} ${w.wardNumber}</strong> (${esc(w.corporatorName)})</span>
             <span>${te ? 'పెండింగ్:' : 'Pending:'} <strong>${w.pendingComplaints}</strong> • ${te ? 'గడువు దాటినవి:' : 'Overdue:'} <strong style="color:var(--accent-danger);">${w.overdueComplaints}</strong></span>
           </div>
-        `).join('') : `<div class="rep-empty-box">${te ? 'మొత్తం 66 కాకినాడ వార్డులలో పెండింగ్ బాకీ లేదు.' : 'Zero pending ward backlog across all 66 Kakinada wards.'}</div>`;
+        `).join('') : `<div class="rep-empty-box">${te ? 'మొత్తం 66 మున్సిపల్ వార్డులలో పెండింగ్ బాకీ లేదు.' : 'Zero pending ward backlog across all 66 municipal wards.'}</div>`;
       }
 
       // Recurring Civic Issues
@@ -550,7 +550,7 @@
             <span data-no-translate="true"><strong>#${esc(r.id)}</strong> [${te ? 'వా' : 'W'}${esc(r.kmcWardNumber || '-')}] ${esc(r.title)}</span>
             <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(r.id)}')">${te ? 'పరిశీలించండి' : 'Inspect'}</button>
           </div>
-        `).join('') : `<div class="rep-empty-box">${te ? 'కాకినాడలో పునరావృత సమస్యలు గుర్తించబడలేదు.' : 'No recurring or follow-up complaints flagged in Kakinada yet.'}</div>`;
+        `).join('') : `<div class="rep-empty-box">${te ? 'మున్సిపల్ పరిధిలో పునరావృత సమస్యలు గుర్తించబడలేదు.' : 'No recurring or follow-up municipal complaints flagged yet.'}</div>`;
       }
 
       const cntBadge = document.getElementById('mayorQueueCountBadge');
@@ -641,7 +641,7 @@
       }
       if (sEl) {
         sEl.setAttribute('data-no-translate', 'true');
-        const wardLbl = te ? `కాకినాడ వార్డు ${c.kmcWardNumber || '—'}` : `Kakinada Ward ${c.kmcWardNumber || '—'}`;
+        const wardLbl = te ? `మున్సిపల్ వార్డు ${c.kmcWardNumber || '—'}` : `Municipal Ward ${c.kmcWardNumber || '—'}`;
         const corpLbl = _t('common.corporator', 'Corporator');
         const stLbl = _tStatus(c.status);
         sEl.textContent = `${wardLbl} • ${corpLbl}: ${c.corporatorName || 'N/A'} • ${te ? 'స్థితి' : 'Status'}: ${stLbl}`;
@@ -824,8 +824,8 @@
     const te = _isTe();
     const m = (r.summary && r.summary.metrics) || {};
     const title = r.reportType === 'MAYOR_CITY'
-      ? (te ? 'కాకినాడ మున్సిపల్ కార్పొరేషన్ — సమగ్ర మేయర్ రోజువారీ నివేదిక' : 'Kakinada Municipal Corporation — Mayor Consolidated Daily Report')
-      : (te ? `కాకినాడ మున్సిపల్ కార్పొరేషన్ — వార్డు ${r.wardNumber} రోజువారీ నివేదిక` : `Kakinada Municipal Corporation — Ward ${r.wardNumber} Daily Report`);
+      ? (te ? 'మున్సిపల్ కార్పొరేషన్ — సమగ్ర మేయర్ రోజువారీ నివేదిక' : 'Municipal Corporation — Mayor Consolidated Daily Report')
+      : (te ? `మున్సిపల్ కార్పొరేషన్ — వార్డు ${r.wardNumber} రోజువారీ నివేదిక` : `Municipal Corporation — Ward ${r.wardNumber} Daily Report`);
     const subTitle = r.reportType === 'MAYOR_CITY'
       ? `${te ? 'గౌరవ మేయర్' : 'Mayor'}: ${(r.summary && r.summary.mayorName) || 'Akula Bhavani'} | ${te ? 'మొత్తం 66 వార్డులు' : 'All 66 Wards'}`
       : `${te ? 'కార్పొరేటర్' : 'Corporator'}: ${(r.summary && r.summary.corporatorName) || ''} | ${te ? 'మేయర్' : 'Mayor'}: Akula Bhavani`;
