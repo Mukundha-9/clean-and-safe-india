@@ -991,6 +991,34 @@ def init_database():
         )
     ''')
 
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS chatbot_tickets (
+            ticketId TEXT PRIMARY KEY,
+            issueId TEXT NOT NULL,
+            citizenName TEXT,
+            mobileHash TEXT,
+            mobileLast4 TEXT,
+            wardNumber INTEGER,
+            category TEXT,
+            landmark TEXT,
+            description TEXT,
+            attachmentName TEXT,
+            language TEXT DEFAULT 'en',
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_chatbot_mobile_hash ON chatbot_tickets(mobileHash)')
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS chatbot_feedback (
+            id TEXT PRIMARY KEY,
+            ticketId TEXT,
+            rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+            comment TEXT,
+            language TEXT DEFAULT 'en',
+            createdAt INTEGER NOT NULL
+        )
+    ''')
+
     # Safe column migrations for users table
     cursor.execute("PRAGMA table_info(users)")
     existing_user_cols = [row['name'] if isinstance(row, dict) or hasattr(row, 'keys') else row[1] for row in cursor.fetchall()]
@@ -2807,6 +2835,92 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             self.send_json_response({'success': True, 'activeRole': active_role, 'unreadCount': unread_count, 'notifications': notifs})
             return
 
+        # 5d. Login-Free Civic Chatbot Status Check (GET /api/chatbot/status?query=...)
+        if path == '/api/chatbot/status':
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f"chatbot_status:{client_ip}", 60, 60):
+                self.send_json_response({'success': False, 'error': 'Too many status requests. Please wait a minute.'}, status=429)
+                return
+
+            raw_q = (query.get('query', [None])[0] or query.get('q', [None])[0] or '').strip()
+            if not raw_q:
+                self.send_json_response({'success': False, 'error': 'Please enter a Grievance ID (e.g. SCC-KKD-2026-1234) or 10-digit mobile number.'}, status=400)
+                return
+
+            digits_only = re.sub(r'\D', '', raw_q)
+            conn = get_db_connection()
+            cur = conn.cursor()
+            matches = []
+
+            def _map_public_stage(iss_row):
+                st = str(iss_row.get('status') or 'pending').lower()
+                if st == 'resolved':
+                    return 'Resolved'
+                if st in ('in_progress', 'work_completed'):
+                    return 'In Progress'
+                if iss_row.get('assignedWorker'):
+                    return 'Assigned to Ward Sachivalayam'
+                return 'Submitted'
+
+            def _format_ticket(iss_d, bot_row=None):
+                dl = iss_d.get('slaDeadline')
+                sla_left = iss_d.get('slaHoursLeft')
+                if str(iss_d.get('status') or '').lower() == 'resolved':
+                    sla_left = 0.0
+                elif dl:
+                    sla_left = round(max(0.0, (float(dl) - time.time() * 1000.0) / 3600000.0), 1)
+                return {
+                    'ticketId': (bot_row.get('ticketId') if bot_row else None) or iss_d.get('id'),
+                    'issueId': iss_d.get('id'),
+                    'title': iss_d.get('title'),
+                    'categoryName': iss_d.get('categoryName') or iss_d.get('category'),
+                    'deptName': iss_d.get('deptName') or iss_d.get('department'),
+                    'ward': iss_d.get('ward'),
+                    'wardNumber': iss_d.get('wardNumber'),
+                    'corporatorName': iss_d.get('corporatorName'),
+                    'status': iss_d.get('status'),
+                    'statusStage': _map_public_stage(iss_d),
+                    'slaHoursLeft': sla_left,
+                    'createdAt': iss_d.get('timestamp'),
+                    'resolvedTimestamp': iss_d.get('resolvedTimestamp'),
+                }
+
+            if len(digits_only) == 10 and not any(c.isalpha() for c in raw_q):
+                m_hash = hashlib.sha256(digits_only.encode('utf-8')).hexdigest()
+                cur.execute(
+                    '''SELECT t.*, i.* FROM chatbot_tickets t
+                       LEFT JOIN issues i ON i.id = t.issueId
+                       WHERE t.mobileHash = ?
+                       ORDER BY t.createdAt DESC LIMIT 5''',
+                    (m_hash,),
+                )
+                for r in cur.fetchall():
+                    d = dict(r)
+                    if d.get('id'):
+                        matches.append(_format_ticket(d, d))
+            elif _validate_issue_id(raw_q):
+                q_up = raw_q.upper()
+                cur.execute('SELECT * FROM chatbot_tickets WHERE UPPER(ticketId) = ? OR UPPER(issueId) = ? LIMIT 1', (q_up, q_up))
+                bot_r = cur.fetchone()
+                bot_d = dict(bot_r) if bot_r else None
+                iss_lookup = bot_d['issueId'] if bot_d else q_up
+                cur.execute('SELECT * FROM issues WHERE UPPER(id) = ? LIMIT 1', (iss_lookup,))
+                iss_r = cur.fetchone()
+                if iss_r:
+                    matches.append(_format_ticket(dict(iss_r), bot_d))
+            else:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Invalid Grievance ID or 10-digit mobile number format.'}, status=400)
+                return
+
+            conn.close()
+            if not matches:
+                self.send_json_response({'success': False, 'found': False, 'error': 'No grievance found matching that Grievance ID or mobile number.'}, status=404)
+                return
+
+            self.send_json_response({'success': True, 'found': True, 'tickets': matches, 'ticket': matches[0]})
+            return
+
         # 6. Static Asset Serving
         self.serve_static_file(path)
 
@@ -2834,6 +2948,231 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         auth_user_pred = get_authenticated_user(self, conn_pred)
         conn_pred.close()
         if predictive_engine.handle_predictive_post(self, path, body, sse_hub, auth_user=auth_user_pred):
+            return
+
+        # 0c. Login-Free Civic Chatbot Grievance & Feedback Endpoints (POST)
+        if path == '/api/chatbot/grievance':
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f"chatbot_submit:{client_ip}", 25, 600):
+                self.send_json_response({'success': False, 'error': 'Too many chatbot submissions from this address. Please try again later.'}, status=429)
+                return
+
+            cat_raw = str(body.get('category') or 'garbage').strip()
+            desc_raw = str(body.get('description') or body.get('message') or '').strip()
+            landmark_raw = str(body.get('landmark') or body.get('street') or 'Kakinada Municipal Area').strip()[:140]
+            cit_name = str(body.get('citizenName') or body.get('name') or 'Citizen').strip()[:60] or 'Citizen'
+            mobile_digits = re.sub(r'\D', '', str(body.get('mobile') or body.get('phone') or ''))
+            lang = 'te' if str(body.get('language') or '').strip().lower() == 'te' else 'en'
+            if mobile_digits and len(mobile_digits) != 10:
+                self.send_json_response({'success': False, 'error': 'Mobile number must be 10 digits if provided.'}, status=400)
+                return
+
+            if not desc_raw and not cat_raw:
+                self.send_json_response({'success': False, 'error': 'Please describe the issue or select a category.'}, status=400)
+                return
+
+            cat_key = cat_raw.lower()
+            bot_cat_map = {
+                'garbage': ('sanitation', 'Sanitation & Waste Management', '🏢', 'garbage_overflow', 'Garbage Overflow', '🗑️', 'Municipal Rapid Squad 4'),
+                'illegal dumping': ('sanitation', 'Sanitation & Waste Management', '🏢', 'garbage_overflow', 'Illegal Dumping', '🗑️', 'Municipal Rapid Squad 4'),
+                'potholes': ('roads', 'Infrastructure / Roads', '🛣️', 'pothole', 'Pothole / Road Damage', '🕳️', 'Roads Squad 3 (Lead: Anita Roy)'),
+                'traffic': ('roads', 'Infrastructure / Roads', '🛣️', 'road_damage', 'Traffic / Road Obstruction', '🚦', 'Roads Squad 3 (Lead: Anita Roy)'),
+                'street lights': ('electricity', 'Smart Electricity Department', '⚡', 'electricity', 'Streetlight Outage', '💡', 'Lineman Squad B'),
+                'power/electric pole': ('electricity', 'Smart Electricity Department', '⚡', 'sparking_wire', 'Power / Electric Pole Hazard', '⚡', 'Lineman Squad B'),
+                'water leakage': ('water_supply', 'Water Leakage / Water Supply', '💧', 'water_leakage', 'Water Pipeline Leakage', '🚰', 'Water Utility Squad 5 (Lead: K. Somaraju)'),
+                'unhygienic food stall': ('food_safety', 'Food Safety Department', '🍲', 'food_hygiene', 'Unhygienic Food Stall', '🍲', 'Food Safety Officer (Dr. Lakshmi Prasad)'),
+            }
+            matched_cat = None
+            for k, v in bot_cat_map.items():
+                if k in cat_key:
+                    matched_cat = v
+                    break
+            if not matched_cat:
+                matched_cat = bot_cat_map['garbage']
+            dept_key, dept_name, dept_icon, cat_slug, cat_label, cat_icon, squad_name = matched_cat
+
+            conn = get_db_connection()
+            cur = conn.cursor()
+
+            req_ward_num = None
+            if body.get('wardNumber') is not None and str(body.get('wardNumber')).strip() != '':
+                try:
+                    req_ward_num = int(body.get('wardNumber'))
+                except (TypeError, ValueError):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Ward number must be between 1 and 66.'}, status=400)
+                    return
+                if not (1 <= req_ward_num <= 66):
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Kakinada ward number must be between 1 and 66.'}, status=400)
+                    return
+
+            raw_lat = body.get('lat')
+            raw_lng = body.get('lng')
+            raw_acc = body.get('gpsAccuracy')
+            final_ward_num = req_ward_num
+            final_corp_name = kakinada_gis.get_corporator_for_ward(final_ward_num, conn) if final_ward_num else None
+            final_mayor_name = kakinada_gis.get_mayor_name(conn)
+            ward_status = 'CHATBOT_MANUAL_WARD' if final_ward_num else 'BOUNDARY_DATASET_MISSING_MANUAL_WARD_REQUIRED'
+            boundary_dist = None
+            in_kmc = 1
+
+            if raw_lat is not None and raw_lng is not None:
+                try:
+                    gps_eval = kakinada_gis.identify_kakinada_ward(float(raw_lat), float(raw_lng), float(raw_acc) if raw_acc else None, db_conn=conn)
+                    boundary_dist = gps_eval.get('boundaryDistanceMeters')
+                    if gps_eval.get('inKakinadaLimits') is True:
+                        in_kmc = 1
+                        if gps_eval.get('wardIdentificationStatus') == 'CONFIRMED' and gps_eval.get('wardNumber'):
+                            final_ward_num = gps_eval['wardNumber']
+                            final_corp_name = kakinada_gis.get_corporator_for_ward(final_ward_num, conn)
+                            ward_status = 'CONFIRMED'
+                except (TypeError, ValueError):
+                    raw_lat, raw_lng = None, None
+
+            if not final_ward_num:
+                parsed_w = kakinada_gis.parse_ward_number_from_label(f"{landmark_raw} {desc_raw}")
+                if parsed_w and 1 <= parsed_w <= 66:
+                    final_ward_num = parsed_w
+                    final_corp_name = kakinada_gis.get_corporator_for_ward(final_ward_num, conn)
+                    ward_status = 'CHATBOT_MANUAL_WARD'
+
+            ward_label = f"Ward {final_ward_num}" if final_ward_num else "Kakinada Municipal Limits"
+            title_text = (str(body.get('title') or '').strip() or f"{cat_label} — {landmark_raw}")[:120]
+            desc_text = (desc_raw or f"{cat_label} reported via Smart Civic Connect Chatbot near {landmark_raw}.")[:1000]
+
+            while True:
+                ticket_id = f"SCC-KKD-2026-{secrets.randbelow(9000) + 1000}"
+                if not cur.execute('SELECT 1 FROM issues WHERE id = ?', (ticket_id,)).fetchone() and not cur.execute('SELECT 1 FROM chatbot_tickets WHERE ticketId = ?', (ticket_id,)).fetchone():
+                    break
+
+            raw_img = body.get('imageDataUrl') or body.get('imageBefore')
+            safe_img = _sanitize_image_ref(raw_img, default_val=None) or pick_real_world_before_image(dept_key, cat_slug, title_text, ticket_id)
+            attach_name = re.sub(r'[^A-Za-z0-9._-]', '_', str(body.get('attachmentName') or ''))[:80] or None
+
+            now_ms = int(time.time() * 1000)
+            deadline_ms = now_ms + (48 * 3600 * 1000)
+            mob_hash = hashlib.sha256(mobile_digits.encode('utf-8')).hexdigest() if mobile_digits else None
+            mob_last4 = mobile_digits[-4:] if mobile_digits else None
+            bot_actor_id = f"bot-mob-{mob_hash[:12]}" if mob_hash else f"bot-anon-{secrets.token_hex(4)}"
+            masked_reporter = f"{cit_name} (Bot Citizen)"
+
+            lat_val = float(raw_lat) if raw_lat is not None else round(16.955 + ((final_ward_num or 12) % 25) * 0.001, 5)
+            lng_val = float(raw_lng) if raw_lng is not None else round(82.235 + ((final_ward_num or 12) % 20) * 0.001, 5)
+
+            comments = [
+                {'author': 'Smart Civic Bot', 'text': f'Logged without login via Citizen Chatbot ({lang.upper()}). 48h SLA activated.', 'time': 'Just now'},
+            ]
+            if attach_name:
+                comments.append({'author': 'Smart Civic Bot', 'text': f'Attached citizen file: {attach_name}', 'time': 'Just now'})
+
+            try:
+                cur.execute(
+                    '''INSERT INTO issues (
+                        id, state, city, ward, street, department, deptName, deptIcon, title, description,
+                        location, category, categoryName, categoryIcon, severity, severityLabel, status,
+                        timestamp, slaDeadline, slaHoursLeft, isSlaBreached, imageBefore, reportedBy, reportedById,
+                        assignedWorker, assignedTimestamp, workerStatus, recommendedResource, upvotes, upvotedBy, comments,
+                        rewardIssued, fineLevied, lat, lng, gpsAccuracy, wardNumber, corporatorName, mayorName,
+                        wardIdentificationStatus, boundaryDistanceMeters, inKakinadaLimits, evidenceHash
+                    ) VALUES (
+                        ?, 'Andhra Pradesh', 'Kakinada', ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, 'high', 'HIGH PRIORITY (BOT)', 'pending',
+                        ?, ?, 48.0, 0, ?, ?, ?,
+                        ?, ?, 'Submitted via Chatbot — Pending Sachivalayam Dispatch', ?, 1, '[]', ?,
+                        0, 0, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?
+                    )''',
+                    (
+                        ticket_id, ward_label, landmark_raw, dept_key, dept_name, dept_icon, title_text, desc_text,
+                        f"Kakinada • {ward_label}, {landmark_raw}", cat_slug, cat_label, cat_icon,
+                        now_ms, deadline_ms, safe_img, masked_reporter, bot_actor_id,
+                        None, None, squad_name, json.dumps(comments),
+                        lat_val, lng_val, float(raw_acc) if raw_acc else None,
+                        final_ward_num, final_corp_name, final_mayor_name,
+                        ward_status, boundary_dist, in_kmc, compute_evidence_hash(safe_img)
+                    ),
+                )
+                cur.execute(
+                    '''INSERT INTO chatbot_tickets (
+                        ticketId, issueId, citizenName, mobileHash, mobileLast4, wardNumber,
+                        category, landmark, description, attachmentName, language, createdAt
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                    (
+                        ticket_id, ticket_id, cit_name, mob_hash, mob_last4, final_ward_num,
+                        cat_label, landmark_raw, desc_text, attach_name, lang, now_ms
+                    ),
+                )
+                cur.execute(
+                    '''INSERT INTO operational_audit_logs (id, issueId, officer, actionType, assignedWorker, supervisorNotes, timestamp)
+                       VALUES (?, ?, ?, 'CHATBOT_GRIEVANCE_REPORTED', ?, ?, ?)''',
+                    (
+                        f"AUDIT-BOT-{now_ms}-{secrets.randbelow(900) + 100}",
+                        ticket_id, 'Smart Civic Bot', squad_name,
+                        f"Login-free chatbot grievance filed in Kakinada {ward_label}", now_ms
+                    ),
+                )
+                conn.commit()
+            except Exception as err:
+                conn.rollback()
+                conn.close()
+                self.send_json_response({'success': False, 'error': f'Failed to save grievance: {err}'}, status=500)
+                return
+
+            conn.close()
+            sse_hub.broadcast('ISSUE_CREATED', {
+                'id': ticket_id,
+                'title': title_text,
+                'city': 'Kakinada',
+                'ward': ward_label,
+                'wardNumber': final_ward_num,
+                'corporatorName': final_corp_name,
+                'department': dept_key,
+                'deptName': dept_name,
+                'status': 'pending',
+                'timestamp': now_ms,
+                'slaHoursLeft': 48.0,
+            })
+            self.send_json_response({
+                'success': True,
+                'ticketId': ticket_id,
+                'issueId': ticket_id,
+                'ward': ward_label,
+                'wardNumber': final_ward_num,
+                'corporatorName': final_corp_name,
+                'mayorName': final_mayor_name,
+                'department': dept_key,
+                'deptName': dept_name,
+                'categoryName': cat_label,
+                'statusStage': 'Submitted',
+                'slaHoursLeft': 48.0,
+            })
+            return
+
+        if path == '/api/chatbot/feedback':
+            client_ip = self.client_address[0] if self.client_address else 'unknown'
+            if not _check_rate_limit(f"chatbot_feedback:{client_ip}", 30, 600):
+                self.send_json_response({'success': False, 'error': 'Too many feedback submissions. Please try again later.'}, status=429)
+                return
+            try:
+                rating = int(body.get('rating'))
+            except (TypeError, ValueError):
+                rating = 0
+            if not (1 <= rating <= 5):
+                self.send_json_response({'success': False, 'error': 'Please choose a star rating from 1 to 5.'}, status=400)
+                return
+            t_id = str(body.get('ticketId') or '').strip()[:48] or None
+            comment = str(body.get('comment') or '').strip()[:1000]
+            lang = 'te' if str(body.get('language') or '').strip().lower() == 'te' else 'en'
+            fb_id = f"FBK-KKD-{int(time.time() * 1000)}-{secrets.randbelow(900) + 100}"
+            conn = get_db_connection()
+            conn.execute(
+                'INSERT INTO chatbot_feedback (id, ticketId, rating, comment, language, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+                (fb_id, t_id, rating, comment, lang, int(time.time() * 1000)),
+            )
+            conn.commit()
+            conn.close()
+            self.send_json_response({'success': True, 'feedbackId': fb_id, 'rating': rating})
             return
 
         # 0b. REST API: POST /api/kakinada/identify-ward (GPS Point-in-Polygon & Boundary Accuracy Engine)

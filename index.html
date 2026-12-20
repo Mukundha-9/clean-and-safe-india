@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
   <link rel="stylesheet" href="css/theme.css?v=47.0.0">
+  <link rel="stylesheet" href="css/civic-chatbot.css?v=50.0.0">
 
   <script>
     /* Immediate Theme Pre-loader: defaults to Light Government Theme, honors saved preference */
@@ -3644,7 +3645,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v48.0.0') {
+            if (name !== 'clean-safe-india-v50.0.0') {
               caches.delete(name);
             }
           });
@@ -3656,5 +3657,6 @@
   <!-- Universal Engine (Runs in all modes) -->
   <script src="js/bundle.js?v=48.0.0"></script>
   <script src="js/representative.js?v=48.0.0"></script>
+  <script src="js/civic-chatbot.js?v=50.0.0"></script>
 </body>
 </html>

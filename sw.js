@@ -3,12 +3,13 @@
    Provides Offline Support, Asset Caching, Push Notifications & Background Sync
    ========================================================================== */
 
-const CACHE_NAME = 'clean-safe-india-v49.0.0';
+const CACHE_NAME = 'clean-safe-india-v50.0.0';
 const STATIC_ASSETS = [
   './',
   './manifest.json',
   './js/bundle.js',
   './js/representative.js',
+  './js/civic-chatbot.js',
   './css/main.css',
   './css/responsive.css',
   './css/components.css',
@@ -16,6 +17,7 @@ const STATIC_ASSETS = [
   './css/command-center.css',
   './css/electricity.css',
   './css/iot-simulation.css',
+  './css/civic-chatbot.css',
   './assets/logo.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
