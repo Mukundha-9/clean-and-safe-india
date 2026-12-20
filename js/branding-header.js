@@ -90,7 +90,7 @@
     default: 'gateway'
   };
 
-  var activeGatewayDept = 'citizen';
+  var activeGatewayDept = 'default';
 
   function getLang() {
     try {
