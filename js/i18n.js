@@ -444,6 +444,9 @@
         if (typeof window.renderCivicRewardsUI === 'function') {
           window.renderCivicRewardsUI();
         }
+        if (typeof window.renderCitizenNotifDrawer === 'function') {
+          window.renderCitizenNotifDrawer();
+        }
       }
       // Update auth screen dynamic header text if visible
       const authView = document.getElementById('authGatewayView');

@@ -1019,6 +1019,50 @@ def init_database():
         )
     ''')
 
+    # Additive Citizen Notification & Resolution Rating Tables (Zero schema changes to existing tables)
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS citizen_notifications (
+            id TEXT PRIMARY KEY,
+            recipientUserId TEXT,
+            recipientEmail TEXT COLLATE NOCASE,
+            recipientName TEXT,
+            category TEXT NOT NULL CHECK(category IN ('civic', 'food_safety')),
+            notificationType TEXT NOT NULL,
+            relatedIssueId TEXT,
+            relatedVendorId TEXT,
+            wardNumber INTEGER,
+            stallOrTitle TEXT,
+            titleEn TEXT NOT NULL,
+            titleTe TEXT NOT NULL,
+            messageEn TEXT NOT NULL,
+            messageTe TEXT NOT NULL,
+            actionType TEXT NOT NULL,
+            actionLabelEn TEXT,
+            actionLabelTe TEXT,
+            metaJson TEXT,
+            isPublicAlert INTEGER NOT NULL DEFAULT 0,
+            isRead INTEGER NOT NULL DEFAULT 0,
+            readAt INTEGER,
+            createdAt INTEGER NOT NULL,
+            dedupKey TEXT UNIQUE
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_cit_notif_recipient ON citizen_notifications(recipientUserId, recipientEmail, category, createdAt)')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS citizen_resolution_ratings (
+            id TEXT PRIMARY KEY,
+            issueId TEXT NOT NULL,
+            userId TEXT,
+            userEmail TEXT COLLATE NOCASE,
+            rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+            comment TEXT,
+            createdAt INTEGER NOT NULL,
+            UNIQUE(issueId, userId)
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_cit_rating_issue ON citizen_resolution_ratings(issueId, userId)')
+
     # Safe column migrations for users table
     cursor.execute("PRAGMA table_info(users)")
     existing_user_cols = [row['name'] if isinstance(row, dict) or hasattr(row, 'keys') else row[1] for row in cursor.fetchall()]
@@ -1674,6 +1718,22 @@ class SSEBroadcastHub:
                 return False, None
             return True, p
 
+        if event_type == 'CITIZEN_NOTIFICATION':
+            if dept != 'citizen':
+                return False, None
+            u_id = str(user.get('id') or '').strip()
+            u_email = str(user.get('email') or '').strip().lower()
+            u_name = str(user.get('name') or '').strip().lower()
+            rec_id = str(p.get('recipientUserId') or '').strip()
+            rec_email = str(p.get('recipientEmail') or '').strip().lower()
+            rec_name = str(p.get('recipientName') or '').strip().lower()
+            is_pub = bool(p.get('isPublicAlert'))
+            if is_pub:
+                return True, p
+            if (u_id and rec_id and u_id == rec_id) or (u_email and rec_email and u_email == rec_email) or (u_name and rec_name and u_name == rec_name):
+                return True, p
+            return False, None
+
         if event_type in ('FOOD_VIOLATION_LOGGED', 'FOOD_RECTIFIED'):
             if dept not in ('food', 'food_safety'):
                 return False, None
@@ -1724,6 +1784,98 @@ class SSEBroadcastHub:
                 self.clients = [c for c in self.clients if c.get('handler') not in disconnected]
 
 sse_hub = SSEBroadcastHub()
+
+_CAT_TE_MAP = {
+    'garbage': 'చెత్త / ఘన వ్యర్థాలు',
+    'solid waste': 'చెత్త / ఘన వ్యర్థాలు',
+    'pothole': 'గుంతలు / రోడ్డు దెబ్బతినడం',
+    'roads': 'మౌలిక సదుపాయాలు & రహదారులు',
+    'water': 'నీరు / డ్రైనేజీ',
+    'water_supply': 'తాగునీటి సరఫరా & డ్రైనేజీ',
+    'electricity': 'విద్యుత్ / వీధి దీపాలు',
+    'food_safety': 'ఆహార భద్రత & పరిశుభ్రత',
+    'food_hygiene': 'ఆహార భద్రత & పరిశుభ్రత',
+    'general': 'పౌర సమస్య'
+}
+
+def _translate_cat_te(cat_name, dept=''):
+    low = str(cat_name or dept or '').strip().lower()
+    for k, val in _CAT_TE_MAP.items():
+        if k in low:
+            return val
+    return str(cat_name or 'పౌర సమస్య')
+
+def _resolve_citizen_recipient(cursor, issue_dict):
+    rep_id = str((issue_dict or {}).get('reportedById') or '').strip()
+    rep_name = str((issue_dict or {}).get('reportedBy') or '').strip()
+    rec_email = None
+    rec_id = rep_id or None
+    rec_name = rep_name or None
+    if rep_id:
+        cursor.execute("SELECT id, email, name FROM users WHERE department = 'citizen' AND id = ? LIMIT 1", (rep_id,))
+        u = cursor.fetchone()
+        if u:
+            rec_id = u['id']
+            rec_email = u['email']
+            rec_name = u['name'] or rec_name
+    if not rec_email and rep_name:
+        cursor.execute("SELECT id, email, name FROM users WHERE department = 'citizen' AND LOWER(TRIM(name)) = LOWER(TRIM(?)) LIMIT 1", (rep_name,))
+        u = cursor.fetchone()
+        if u:
+            rec_id = rec_id or u['id']
+            rec_email = u['email']
+            rec_name = u['name'] or rec_name
+    return rec_id, rec_email, rec_name
+
+def _insert_citizen_notification(cursor, *, recipient_user_id=None, recipient_email=None, recipient_name=None,
+                                 category='civic', notification_type='CIVIC_ISSUE_RESOLVED',
+                                 related_issue_id=None, related_vendor_id=None, ward_number=None,
+                                 stall_or_title=None, title_en='', title_te='', message_en='', message_te='',
+                                 action_type='VIEW_BEFORE_AFTER_PROOF', action_label_en='', action_label_te='',
+                                 meta=None, is_public_alert=0, dedup_key=None, created_at=None):
+    now_ms = int(created_at or (time.time() * 1000))
+    nid = f"CNOTIF-{now_ms}-{random.randint(1000, 9999)}"
+    dkey = dedup_key or f"{notification_type}:{related_issue_id or related_vendor_id or nid}:{recipient_user_id or recipient_email or 'pub'}"
+    meta_json = json.dumps(meta or {})
+    cursor.execute('''
+        INSERT OR IGNORE INTO citizen_notifications (
+            id, recipientUserId, recipientEmail, recipientName, category, notificationType,
+            relatedIssueId, relatedVendorId, wardNumber, stallOrTitle,
+            titleEn, titleTe, messageEn, messageTe, actionType, actionLabelEn, actionLabelTe,
+            metaJson, isPublicAlert, isRead, readAt, createdAt, dedupKey
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+    ''', (
+        nid, recipient_user_id, recipient_email, recipient_name, category, notification_type,
+        related_issue_id, related_vendor_id, ward_number, stall_or_title,
+        title_en, title_te, message_en, message_te, action_type, action_label_en, action_label_te,
+        meta_json, int(is_public_alert or 0), now_ms, dkey
+    ))
+    if cursor.rowcount > 0:
+        return {
+            'id': nid,
+            'recipientUserId': recipient_user_id,
+            'recipientEmail': recipient_email,
+            'recipientName': recipient_name,
+            'category': category,
+            'notificationType': notification_type,
+            'relatedIssueId': related_issue_id,
+            'relatedVendorId': related_vendor_id,
+            'wardNumber': ward_number,
+            'stallOrTitle': stall_or_title,
+            'titleEn': title_en,
+            'titleTe': title_te,
+            'messageEn': message_en,
+            'messageTe': message_te,
+            'actionType': action_type,
+            'actionLabelEn': action_label_en,
+            'actionLabelTe': action_label_te,
+            'meta': meta or {},
+            'isPublicAlert': int(is_public_alert or 0),
+            'isRead': 0,
+            'readAt': None,
+            'createdAt': now_ms
+        }
+    return None
 
 # Background telemetry ticker (SIMULATED / DEMO fleet GPS for visualization only)
 def background_telemetry_loop():
@@ -2834,6 +2986,83 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             unread_count = sum(1 for n in notifs if n['isRead'] == 0)
             conn.close()
             self.send_json_response({'success': True, 'activeRole': active_role, 'unreadCount': unread_count, 'notifications': notifs})
+            return
+
+        if path == '/api/citizen/notifications':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Citizen access required.'}, status=403)
+                return
+
+            cur = conn.cursor()
+            u_id = str(auth_user.get('id') or '').strip()
+            u_email = str(auth_user.get('email') or '').strip().lower()
+            u_name = str(auth_user.get('name') or '').strip().lower()
+            cat_filter = (query.get('category', [None])[0] or 'all').strip().lower()
+
+            cur.execute('''
+                SELECT cn.*,
+                       CASE WHEN nr.readAt IS NOT NULL OR (cn.isPublicAlert = 0 AND cn.isRead = 1) THEN 1 ELSE 0 END AS userIsRead,
+                       COALESCE(nr.readAt, cn.readAt) AS userReadAt,
+                       cr.rating AS existingRating,
+                       cr.comment AS existingRatingComment,
+                       cr.createdAt AS existingRatedAt
+                FROM citizen_notifications cn
+                LEFT JOIN notification_reads nr
+                    ON nr.notificationId = cn.id AND LOWER(TRIM(nr.userEmail)) = ?
+                LEFT JOIN citizen_resolution_ratings cr
+                    ON cr.issueId = cn.relatedIssueId AND (cr.userId = ? OR LOWER(TRIM(cr.userEmail)) = ?)
+                WHERE (
+                    cn.isPublicAlert = 1
+                    OR (cn.recipientUserId IS NOT NULL AND cn.recipientUserId = ?)
+                    OR (cn.recipientEmail IS NOT NULL AND LOWER(TRIM(cn.recipientEmail)) = ?)
+                    OR (cn.recipientName IS NOT NULL AND ? != '' AND LOWER(TRIM(cn.recipientName)) = ?)
+                )
+                ORDER BY cn.createdAt DESC
+                LIMIT 100
+            ''', (u_email, u_id, u_email, u_id, u_email, u_name, u_name))
+
+            all_rows = []
+            for r in cur.fetchall():
+                d = dict(r)
+                is_read = 1 if int(d.pop('userIsRead', 0) or 0) == 1 else 0
+                read_at = d.pop('userReadAt', None)
+                d['isRead'] = is_read
+                d['readAt'] = read_at if is_read else None
+                try:
+                    d['meta'] = json.loads(d.pop('metaJson', None) or '{}')
+                except Exception:
+                    d['meta'] = {}
+                if d.get('existingRating') is not None:
+                    d['meta']['existingRating'] = int(d['existingRating'])
+                    d['meta']['existingRatingComment'] = d.get('existingRatingComment') or ''
+                    d['meta']['existingRatedAt'] = d.get('existingRatedAt')
+                all_rows.append(d)
+
+            unread_all = sum(1 for n in all_rows if n['isRead'] == 0)
+            unread_civic = sum(1 for n in all_rows if n['isRead'] == 0 and n['category'] == 'civic')
+            unread_food = sum(1 for n in all_rows if n['isRead'] == 0 and n['category'] == 'food_safety')
+
+            if cat_filter in ('civic', 'food_safety'):
+                filtered_rows = [n for n in all_rows if n['category'] == cat_filter]
+            else:
+                filtered_rows = all_rows
+
+            conn.close()
+            self.send_json_response({
+                'success': True,
+                'unreadCount': unread_all,
+                'unreadCivic': unread_civic,
+                'unreadFoodSafety': unread_food,
+                'totalCount': len(all_rows),
+                'notifications': filtered_rows
+            })
             return
 
         # 5d. Login-Free Civic Chatbot Status Check (GET /api/chatbot/status?query=...)
@@ -4455,6 +4684,96 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 now
             ))
 
+            # Auto-generate real-time Citizen In-App Notification
+            rec_uid, rec_email, rec_name = _resolve_citizen_recipient(cursor, issue_dict)
+            wn_val = representative_module.issue_kmc_ward_number(issue_dict)
+            ward_disp = str(wn_val) if wn_val else str(issue_dict.get('ward') or 'Kakinada').replace('Ward ', '')
+            cat_en = issue_dict.get('categoryName') or issue_dict.get('deptName') or 'Civic Issue'
+            cat_te = _translate_cat_te(cat_en, issue_dict.get('department', ''))
+            final_after_photo = photo_after or issue_dict.get('imageAfter') or 'assets/civic/clean_street.jpg'
+            is_food_issue = str(issue_dict.get('department') or '').lower() == 'food_safety'
+            cit_notif = None
+            if is_food_issue:
+                stall_disp = issue_dict.get('vendorName') or issue_dict.get('title') or 'Food Establishment'
+                cit_notif = _insert_citizen_notification(
+                    cursor,
+                    recipient_user_id=rec_uid,
+                    recipient_email=rec_email,
+                    recipient_name=rec_name,
+                    category='food_safety',
+                    notification_type='FOOD_SAFETY_INSPECTION',
+                    related_issue_id=issue_id,
+                    related_vendor_id=issue_dict.get('vendorId'),
+                    ward_number=wn_val,
+                    stall_or_title=stall_disp,
+                    title_en='Food Safety Update!',
+                    title_te='ఆహార భద్రత అప్‌డేట్!',
+                    message_en=f"Food Safety inspection for {stall_disp} (Ticket {issue_id}) is completed: Cleared & Verified ({notes}).",
+                    message_te=f"{stall_disp} (టికెట్ {issue_id}) పై ఆహార భద్రత తనిఖీ పూర్తయింది: పరిశుభ్రత నిర్ధారించబడింది ({notes}).",
+                    action_type='VIEW_INSPECTION_REPORT',
+                    action_label_en='View Inspection Report',
+                    action_label_te='తనిఖీ నివేదిక చూడండి',
+                    meta={
+                        'issueId': issue_id,
+                        'vendorId': issue_dict.get('vendorId'),
+                        'stallName': stall_disp,
+                        'ward': issue_dict.get('ward'),
+                        'wardNumber': wn_val,
+                        'actionTaken': 'Hygiene Verified & Cleared',
+                        'actionTakenTe': 'పరిశుభ్రత నిర్ధారించబడింది',
+                        'inspectionStatus': 'CLEARED',
+                        'officerName': officer_name,
+                        'officerNotes': notes,
+                        'beforePhoto': issue_dict.get('imageBefore'),
+                        'afterPhoto': final_after_photo,
+                        'lat': issue_dict.get('lat'),
+                        'lng': issue_dict.get('lng'),
+                        'resolvedTimestamp': now,
+                        'verifiedTimestamp': now
+                    },
+                    is_public_alert=0,
+                    dedup_key=f"FOOD_RESOLVE:{issue_id}:{now}",
+                    created_at=now
+                )
+            else:
+                cit_notif = _insert_citizen_notification(
+                    cursor,
+                    recipient_user_id=rec_uid,
+                    recipient_email=rec_email,
+                    recipient_name=rec_name,
+                    category='civic',
+                    notification_type='CIVIC_ISSUE_RESOLVED',
+                    related_issue_id=issue_id,
+                    ward_number=wn_val,
+                    stall_or_title=issue_dict.get('title'),
+                    title_en='Issue Resolved!',
+                    title_te='సమస్య పరిష్కరించబడింది!',
+                    message_en=f"Your complaint {issue_id} regarding {cat_en} in Ward {ward_disp} has been cleared by Kakinada Municipal Corporation.",
+                    message_te=f"వార్డు {ward_disp} లో {cat_te} కు సంబంధించిన మీ ఫిర్యాదు ({issue_id}) కాకినాడ మున్సిపల్ కార్పొరేషన్ ద్వారా పరిష్కరించబడింది.",
+                    action_type='VIEW_BEFORE_AFTER_PROOF',
+                    action_label_en='View Before & After Proof',
+                    action_label_te='ముందు & తర్వాత ఆధారాలు చూడండి',
+                    meta={
+                        'issueId': issue_id,
+                        'title': issue_dict.get('title'),
+                        'categoryName': cat_en,
+                        'categoryNameTe': cat_te,
+                        'ward': issue_dict.get('ward'),
+                        'wardNumber': wn_val,
+                        'location': issue_dict.get('location'),
+                        'beforePhoto': issue_dict.get('imageBefore'),
+                        'afterPhoto': final_after_photo,
+                        'lat': issue_dict.get('lat'),
+                        'lng': issue_dict.get('lng'),
+                        'resolvedTimestamp': now,
+                        'verifiedTimestamp': now,
+                        'officerNotes': notes
+                    },
+                    is_public_alert=0,
+                    dedup_key=f"CIVIC_RESOLVE:{issue_id}",
+                    created_at=now
+                )
+
             conn.commit()
 
             cursor.execute('SELECT * FROM issues WHERE id = ?', (issue_id,))
@@ -4465,7 +4784,9 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             sse_hub.broadcast('RESOLUTION_VERIFIED', updated_row)
             sse_hub.broadcast('ISSUE_RESOLVED', updated_row)
-            self.send_json_response({'success': True, 'message': 'Resolution verified and ticket closed successfully.', 'issue': updated_row})
+            if cit_notif:
+                sse_hub.broadcast('CITIZEN_NOTIFICATION', cit_notif)
+            self.send_json_response({'success': True, 'message': 'Resolution verified and ticket closed successfully.', 'issue': updated_row, 'citizenNotification': cit_notif})
             return
 
         # 3. REST API: POST /api/issues/:id/reject-resolution (Officer Resolution Rejection)
@@ -4638,11 +4959,110 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 )
             ''', new_vendor)
 
+            # Check if reporting citizen(s) had open food issues for this stall or explicit issueId
+            req_food_issue_id = (body.get('issueId') or '').strip()
+            now_fv = int(time.time() * 1000)
+            wn_fv = representative_module.issue_kmc_ward_number({'ward': ward, 'location': new_vendor['location']})
+            fv_notifs = []
+            if req_food_issue_id:
+                cursor.execute('SELECT * FROM issues WHERE id = ?', (req_food_issue_id,))
+                f_row = cursor.fetchone()
+                if f_row:
+                    f_dict = dict(f_row)
+                    rec_uid, rec_email, rec_name = _resolve_citizen_recipient(cursor, f_dict)
+                    n_item = _insert_citizen_notification(
+                        cursor,
+                        recipient_user_id=rec_uid,
+                        recipient_email=rec_email,
+                        recipient_name=rec_name,
+                        category='food_safety',
+                        notification_type='FOOD_SAFETY_VIOLATION_NOTICE',
+                        related_issue_id=req_food_issue_id,
+                        related_vendor_id=vendor_id,
+                        ward_number=wn_fv,
+                        stall_or_title=vendor_name,
+                        title_en='Food Safety Update!',
+                        title_te='ఆహార భద్రత అప్‌డేట్!',
+                        message_en=f"Food Safety inspection for {vendor_name} (Ticket {req_food_issue_id}) is completed: Violation Notice & ₹{int(fine_amount)} Fine Issued.",
+                        message_te=f"{vendor_name} (టికెట్ {req_food_issue_id}) పై ఆహార భద్రత తనిఖీ పూర్తయింది: ఉల్లంఘన నోటీసు & ₹{int(fine_amount)} జరిమానా విధించబడింది.",
+                        action_type='VIEW_INSPECTION_REPORT',
+                        action_label_en='View Inspection Report',
+                        action_label_te='తనిఖీ నివేదిక చూడండి',
+                        meta={
+                            'issueId': req_food_issue_id,
+                            'vendorId': vendor_id,
+                            'stallName': vendor_name,
+                            'location': new_vendor['location'],
+                            'actionTaken': f"Violation Notice & ₹{int(fine_amount)} Fine Issued",
+                            'actionTakenTe': f"ఉల్లంఘన నోటీసు & ₹{int(fine_amount)} జరిమానా విధించబడింది",
+                            'inspectionStatus': 'VIOLATION NOTICE ISSUED',
+                            'hygieneScore': '45/100 (Grade C)',
+                            'gasPpm': '360 PPM (High Gas Risk)',
+                            'fineLevied': fine_amount,
+                            'violationClause': clause,
+                            'officerName': new_vendor['inspectedBy'],
+                            'officerNotes': notes,
+                            'afterPhoto': 'assets/civic/food_stall.jpg',
+                            'resolvedTimestamp': now_fv
+                        },
+                        is_public_alert=0,
+                        dedup_key=f"FOOD_VIOL_ISS:{req_food_issue_id}:{vendor_id}",
+                        created_at=now_fv
+                    )
+                    if n_item:
+                        fv_notifs.append(n_item)
+
+            # Public Food Safety Advisory Alert for citizens in the portal
+            pub_alert = _insert_citizen_notification(
+                cursor,
+                recipient_user_id=None,
+                recipient_email=None,
+                recipient_name=None,
+                category='food_safety',
+                notification_type='FOOD_SAFETY_PUBLIC_ALERT',
+                related_issue_id=req_food_issue_id or vendor_id,
+                related_vendor_id=vendor_id,
+                ward_number=wn_fv,
+                stall_or_title=vendor_name,
+                title_en='Food Safety Update!',
+                title_te='ఆహార భద్రత అప్‌డేట్!',
+                message_en=f"Food Safety inspection for {vendor_name} (Ticket {vendor_id}) is completed: Violation Notice & ₹{int(fine_amount)} Fine Issued.",
+                message_te=f"{vendor_name} (టికెట్ {vendor_id}) పై ఆహార భద్రత తనిఖీ పూర్తయింది: ఉల్లంఘన నోటీసు & ₹{int(fine_amount)} జరిమానా విధించబడింది.",
+                action_type='VIEW_INSPECTION_REPORT',
+                action_label_en='View Inspection Report',
+                action_label_te='తనిఖీ నివేదిక చూడండి',
+                meta={
+                    'issueId': req_food_issue_id or vendor_id,
+                    'vendorId': vendor_id,
+                    'stallName': vendor_name,
+                    'location': new_vendor['location'],
+                    'actionTaken': f"Violation Notice & ₹{int(fine_amount)} Fine Issued",
+                    'actionTakenTe': f"ఉల్లంఘన నోటీసు & ₹{int(fine_amount)} జరిమానా విధించబడింది",
+                    'inspectionStatus': 'VIOLATION NOTICE ISSUED',
+                    'hygieneScore': '45/100 (Grade C)',
+                    'gasPpm': '360 PPM (High Gas Risk)',
+                    'fineLevied': fine_amount,
+                    'violationClause': clause,
+                    'officerName': new_vendor['inspectedBy'],
+                    'officerNotes': notes,
+                    'afterPhoto': 'assets/civic/food_stall.jpg',
+                    'resolvedTimestamp': now_fv,
+                    'publicSafetyAlertBadge': True
+                },
+                is_public_alert=1,
+                dedup_key=f"FOOD_PUB_ALERT:{vendor_id}",
+                created_at=now_fv
+            )
+            if pub_alert:
+                fv_notifs.append(pub_alert)
+
             conn.commit()
             conn.close()
 
             sse_hub.broadcast('FOOD_VIOLATION_LOGGED', {'vendor': new_vendor})
-            self.send_json_response({'success': True, 'vendor': new_vendor})
+            for fn in fv_notifs:
+                sse_hub.broadcast('CITIZEN_NOTIFICATION', fn)
+            self.send_json_response({'success': True, 'vendor': new_vendor, 'citizenNotifications': fv_notifs})
             return
 
         # 4. REST API: POST /api/food-rectify
@@ -4687,8 +5107,10 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 self.send_json_response({'success': False, 'error': 'Rectification rejected: Violation is outside officer jurisdiction city.'}, status=403)
                 return
 
+            food_cit_notif = None
             if issue_row:
-                v_id = issue_row['vendorId']
+                issue_dict = dict(issue_row)
+                v_id = issue_dict.get('vendorId')
                 if v_id and outcome == 'passed':
                     cursor.execute('''
                         UPDATE vendors SET
@@ -4701,23 +5123,73 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         WHERE id = ?
                     ''', (f'{score}/100', f'{gas_ppm} PPM (Safe)', v_id))
 
-                comments = json.loads(issue_row['comments'] or '[]')
+                fso_name = auth_user.get('name') or 'Dr. Lakshmi Prasad (FSO)'
+                comments = json.loads(issue_dict.get('comments') or '[]')
                 comments.append({
-                    'author': 'Dr. Lakshmi Prasad (FSO)',
+                    'author': fso_name,
                     'text': f'Re-inspected & Rectified! Gas Reading: {gas_ppm} PPM | Hygiene Score: {score}/100. Outcome: Grade A+ Issued',
                     'time': 'Just now'
                 })
 
                 now = int(time.time() * 1000)
+                rectify_photo = 'assets/civic/food_hygiene_clean.jpg'
                 cursor.execute('''
-                    UPDATE issues SET status = "resolved", resolvedTimestamp = ?, comments = ? WHERE id = ?
-                ''', (now, json.dumps(comments), issue_id))
+                    UPDATE issues SET status = "resolved", resolvedTimestamp = ?, imageAfter = COALESCE(imageAfter, ?), comments = ? WHERE id = ?
+                ''', (now, rectify_photo, json.dumps(comments), issue_id))
+
+                rec_uid, rec_email, rec_name = _resolve_citizen_recipient(cursor, issue_dict)
+                stall_name = issue_dict.get('vendorName') or issue_dict.get('title') or 'Food Establishment'
+                wn_rect = representative_module.issue_kmc_ward_number(issue_dict)
+                action_en = f"Hygiene Verified — Grade A+ Certified ({score}/100)" if outcome == 'passed' else f"Re-inspection Completed — Probation Extended ({score}/100)"
+                action_te = f"పరిశుభ్రత ధృవీకరించబడింది — గ్రేడ్ A+ ({score}/100)" if outcome == 'passed' else f"పునఃతనిఖీ పూర్తయింది — పర్యవేక్షణ పొడిగించబడింది ({score}/100)"
+                food_cit_notif = _insert_citizen_notification(
+                    cursor,
+                    recipient_user_id=rec_uid,
+                    recipient_email=rec_email,
+                    recipient_name=rec_name,
+                    category='food_safety',
+                    notification_type='FOOD_SAFETY_RECTIFIED',
+                    related_issue_id=issue_id,
+                    related_vendor_id=v_id,
+                    ward_number=wn_rect,
+                    stall_or_title=stall_name,
+                    title_en='Food Safety Update!',
+                    title_te='ఆహార భద్రత అప్‌డేట్!',
+                    message_en=f"Food Safety inspection for {stall_name} (Ticket {issue_id}) is completed: {action_en}.",
+                    message_te=f"{stall_name} (టికెట్ {issue_id}) పై ఆహార భద్రత తనిఖీ పూర్తయింది: {action_te}.",
+                    action_type='VIEW_INSPECTION_REPORT',
+                    action_label_en='View Inspection Report',
+                    action_label_te='తనిఖీ నివేదిక చూడండి',
+                    meta={
+                        'issueId': issue_id,
+                        'vendorId': v_id,
+                        'stallName': stall_name,
+                        'location': issue_dict.get('location'),
+                        'wardNumber': wn_rect,
+                        'actionTaken': action_en,
+                        'actionTakenTe': action_te,
+                        'inspectionStatus': 'CLEARED_GRADE_A_PLUS' if outcome == 'passed' else 'PROBATION_EXTENDED',
+                        'hygieneScore': f'{score}/100',
+                        'gasPpm': f'{gas_ppm} PPM',
+                        'fineLevied': issue_dict.get('fineLevied') or 0,
+                        'officerName': fso_name,
+                        'officerNotes': notes,
+                        'beforePhoto': issue_dict.get('imageBefore'),
+                        'afterPhoto': rectify_photo,
+                        'resolvedTimestamp': now
+                    },
+                    is_public_alert=0,
+                    dedup_key=f"FOOD_RECTIFY:{issue_id}",
+                    created_at=now
+                )
 
             conn.commit()
             conn.close()
 
             sse_hub.broadcast('FOOD_RECTIFIED', {'issueId': issue_id, 'outcome': outcome})
-            self.send_json_response({'success': True, 'issueId': issue_id})
+            if food_cit_notif:
+                sse_hub.broadcast('CITIZEN_NOTIFICATION', food_cit_notif)
+            self.send_json_response({'success': True, 'issueId': issue_id, 'citizenNotification': food_cit_notif})
             return
 
         # 5. REST API: POST /api/auth/send-otp (Citizen Registration Verification ONLY)
@@ -6405,6 +6877,126 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             conn.commit()
             conn.close()
             self.send_json_response({'success': True})
+            return
+
+        if path == '/api/citizen/notifications/read':
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Citizen access required.'}, status=403)
+                return
+
+            cur = conn.cursor()
+            u_id = str(auth_user.get('id') or '').strip()
+            u_email = str(auth_user.get('email') or '').strip().lower()
+            u_name = str(auth_user.get('name') or '').strip().lower()
+            notif_id = (body.get('notificationId') or '').strip()
+            mark_all = bool(body.get('markAll'))
+            ts_read = int(time.time() * 1000)
+
+            scope_sql = '''
+                (
+                    isPublicAlert = 1
+                    OR (recipientUserId IS NOT NULL AND recipientUserId = ?)
+                    OR (recipientEmail IS NOT NULL AND LOWER(TRIM(recipientEmail)) = ?)
+                    OR (recipientName IS NOT NULL AND ? != '' AND LOWER(TRIM(recipientName)) = ?)
+                )
+            '''
+            if mark_all:
+                cur.execute(f"SELECT id, isPublicAlert FROM citizen_notifications WHERE {scope_sql}", (u_id, u_email, u_name, u_name))
+                for nid_row, is_pub in cur.fetchall():
+                    cur.execute('INSERT OR IGNORE INTO notification_reads (userEmail, notificationId, readAt) VALUES (?, ?, ?)', (u_email, nid_row, ts_read))
+                    if int(is_pub or 0) == 0:
+                        cur.execute('UPDATE citizen_notifications SET isRead = 1, readAt = ? WHERE id = ? AND isRead = 0', (ts_read, nid_row))
+            elif notif_id:
+                cur.execute(f"SELECT id, isPublicAlert FROM citizen_notifications WHERE id = ? AND {scope_sql}", (notif_id, u_id, u_email, u_name, u_name))
+                found = cur.fetchone()
+                if not found:
+                    conn.close()
+                    self.send_json_response({'success': False, 'error': 'Notification not found.'}, status=404)
+                    return
+                cur.execute('INSERT OR IGNORE INTO notification_reads (userEmail, notificationId, readAt) VALUES (?, ?, ?)', (u_email, notif_id, ts_read))
+                if int(found[1] or 0) == 0:
+                    cur.execute('UPDATE citizen_notifications SET isRead = 1, readAt = ? WHERE id = ?', (ts_read, notif_id))
+            conn.commit()
+            conn.close()
+            self.send_json_response({'success': True})
+            return
+
+        if (path.startswith('/api/citizen/issues/') and path.endswith('/rate')) or path == '/api/citizen/rate-resolution':
+            issue_id = (body.get('issueId') or '').strip() if path == '/api/citizen/rate-resolution' else path.split('/')[4].strip()
+            conn = get_db_connection()
+            auth_user = get_authenticated_user(self, conn)
+            if not auth_user:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Authentication required.'}, status=401)
+                return
+            if auth_user.get('department') != 'citizen':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Only verified citizens may submit resolution ratings.'}, status=403)
+                return
+
+            try:
+                rating_val = int(body.get('rating'))
+            except Exception:
+                rating_val = 0
+            if rating_val < 1 or rating_val > 5:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Rating must be between 1 and 5 stars.'}, status=400)
+                return
+            comment_txt = str(body.get('comment') or '').strip()[:500]
+
+            cur = conn.cursor()
+            cur.execute('SELECT * FROM issues WHERE id = ?', (issue_id,))
+            i_row = cur.fetchone()
+            if not i_row:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Complaint record not found.'}, status=404)
+                return
+            issue_d = dict(i_row)
+            if str(issue_d.get('status') or '').lower() != 'resolved':
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Only resolved complaints can be rated.'}, status=400)
+                return
+
+            u_id = str(auth_user.get('id') or '').strip()
+            u_email = str(auth_user.get('email') or '').strip().lower()
+            u_name = str(auth_user.get('name') or '').strip().lower()
+            rep_id = str(issue_d.get('reportedById') or '').strip()
+            rep_name = str(issue_d.get('reportedBy') or '').strip().lower()
+
+            cur.execute('''
+                SELECT 1 FROM citizen_notifications
+                WHERE relatedIssueId = ?
+                  AND ((recipientUserId IS NOT NULL AND recipientUserId = ?)
+                    OR (recipientEmail IS NOT NULL AND LOWER(TRIM(recipientEmail)) = ?))
+                LIMIT 1
+            ''', (issue_id, u_id, u_email))
+            has_notif = cur.fetchone() is not None
+            is_owner = has_notif or (u_id and rep_id and u_id == rep_id) or (u_name and rep_name and u_name == rep_name)
+            if not is_owner:
+                conn.close()
+                self.send_json_response({'success': False, 'error': 'Forbidden: Only the reporting citizen can rate this resolution.'}, status=403)
+                return
+
+            now_r = int(time.time() * 1000)
+            r_id = f"CRATE-{now_r}-{random.randint(100, 999)}"
+            cur.execute('''
+                INSERT INTO citizen_resolution_ratings (id, issueId, userId, userEmail, rating, comment, createdAt)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(issueId, userId) DO UPDATE SET
+                    rating = excluded.rating,
+                    comment = excluded.comment,
+                    createdAt = excluded.createdAt
+            ''', (r_id, issue_id, u_id, u_email, rating_val, comment_txt, now_r))
+            conn.commit()
+            conn.close()
+            self.send_json_response({'success': True, 'issueId': issue_id, 'rating': rating_val, 'comment': comment_txt, 'ratedAt': now_r})
             return
 
         self.send_json_response({'error': 'Not Found'}, status=404)

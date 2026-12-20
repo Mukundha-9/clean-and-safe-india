@@ -3348,3 +3348,310 @@ html[data-lang="te"] .mun-rq-btn {
     font-size: 0.7rem;
   }
 }
+
+/* ============================================================================
+   CITIZEN IN-APP NOTIFICATION BELL, DRAWER & PROOF MODALS
+   ============================================================================ */
+.cit-notif-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cit-notif-bell-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--bg-elevated, #ffffff);
+  color: var(--text-bright, #0f172a);
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.cit-notif-bell-btn:hover {
+  transform: translateY(-1px);
+  border-color: #2563eb;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+}
+
+.cit-notif-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--bg-card, #ffffff);
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+}
+
+.cit-notif-drawer {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 390px;
+  max-width: min(94vw, 410px);
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+  z-index: 9500;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.cit-notif-drawer-head {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background: linear-gradient(135deg, rgba(11, 59, 117, 0.06), rgba(16, 185, 129, 0.05));
+}
+
+.cit-notif-drawer-head h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-bright, #0f172a);
+}
+
+.cit-notif-drawer-sub {
+  font-size: 0.7rem;
+  color: var(--text-secondary, #64748b);
+  display: block;
+  margin-top: 2px;
+}
+
+.cit-notif-icon-btn {
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--bg-elevated, #f8fafc);
+  color: var(--text-bright, #0f172a);
+  border-radius: 8px;
+  padding: 0.26rem 0.5rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.cit-notif-markall-btn {
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  border-radius: 8px;
+  padding: 0.28rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-theme="dark"] .cit-notif-markall-btn {
+  color: #60a5fa;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.cit-notif-tabs {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  background: var(--bg-elevated, #f8fafc);
+}
+
+.cit-notif-tab {
+  flex: 1;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #475569);
+  border-radius: 8px;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+
+.cit-notif-tab.active {
+  background: #0b3b75;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 59, 117, 0.24);
+}
+
+.cit-tab-cnt {
+  font-size: 0.65rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.cit-notif-tab.active .cit-tab-cnt {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.cit-notif-list {
+  max-height: 410px;
+  overflow-y: auto;
+  padding: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.cit-notif-item {
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  padding: 0.72rem 0.8rem;
+  background: var(--bg-elevated, #ffffff);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cit-notif-item.unread {
+  border-left: 4px solid #10b981;
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.cit-notif-item.unread.food-type {
+  border-left-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.cit-notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.cit-notif-item-title {
+  font-weight: 800;
+  font-size: 0.84rem;
+  color: var(--text-bright, #0f172a);
+}
+
+.cit-notif-item-msg {
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: var(--text-secondary, #334155);
+  margin: 0.2rem 0 0.55rem 0;
+}
+
+.cit-notif-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.cit-notif-time {
+  font-size: 0.68rem;
+  color: var(--text-muted, #64748b);
+}
+
+.cit-notif-cta-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 0.32rem 0.68rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(135deg, #0b3b75, #1d4ed8);
+  color: #ffffff;
+}
+
+.cit-notif-cta-btn.food-cta {
+  background: linear-gradient(135deg, #d97706, #b45309);
+}
+
+.cit-proof-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+
+.cit-proof-photo-card {
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-elevated, #f8fafc);
+}
+
+.cit-proof-photo-card img {
+  width: 100%;
+  height: 185px;
+  object-fit: cover;
+  display: block;
+}
+
+.cit-proof-photo-cap {
+  padding: 0.45rem 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-bright, #0f172a);
+}
+
+.cit-rating-box {
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.07);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-top: 0.85rem;
+}
+
+.cit-stars-row {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.7rem;
+}
+
+.cit-star-btn {
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: #94a3b8;
+  font-size: 1.35rem;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.cit-star-btn.active {
+  color: #f59e0b;
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  transform: scale(1.06);
+}
+
+@media (max-width: 640px) {
+  .cit-notif-drawer {
+    position: fixed;
+    top: 64px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+  }
+}

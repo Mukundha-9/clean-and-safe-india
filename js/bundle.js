@@ -3181,6 +3181,7 @@
 
   function playNotificationSound(type = 'chime') {
     try {
+      if (localStorage.getItem('scc_notif_muted') === '1') return;
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
@@ -3315,6 +3316,10 @@
       showToast('🔮 High Priority Zones updated with latest telemetry', 'info', '🔮');
     } else if (packet.type === 'PREVENTIVE_ACTION_CREATED' || packet.type === 'PREVENTIVE_ACTION_UPDATED') {
       renderPredictiveHotspotsUI();
+    } else if (packet.type === 'CITIZEN_NOTIFICATION') {
+      if (typeof window.handleIncomingCitizenNotification === 'function') {
+        window.handleIncomingCitizenNotification(packet.payload);
+      }
     }
   }
 
@@ -3346,6 +3351,7 @@
       console.warn('SSE connection skipped:', e);
     }
   }
+  window.initRealtimeSSE = initRealtimeSSE;
 
   // =========================================================================
   // LIVE 1-SECOND SLA COUNTDOWN ENGINE
@@ -5486,6 +5492,14 @@
       }
 
       renderCitizenDashboard();
+      if (typeof window.initRealtimeSSE === 'function') {
+        window.initRealtimeSSE();
+      } else if (typeof initRealtimeSSE === 'function') {
+        initRealtimeSSE();
+      }
+      if (typeof window.fetchCitizenNotifications === 'function') {
+        window.fetchCitizenNotifications(true);
+      }
     } else if (sessionDept === 'municipal') {
       const mView = document.getElementById('municipalMasterView');
       if (mView) mView.classList.add('active');
@@ -11968,3 +11982,488 @@
   try {
     window.initTheme();
   } catch (e) {}
+
+  // =========================================================================
+  // 14. CITIZEN IN-APP NOTIFICATION BELL, DRAWER, PROOF & INSPECTION MODALS
+  // =========================================================================
+  const citizenNotifState = {
+    items: [],
+    activeTab: 'all',
+    drawerOpen: false,
+    lastToken: null,
+    selectedRating: 5
+  };
+
+  function citLangIsTe() {
+    return window.CivicI18n && window.CivicI18n.getLanguage && window.CivicI18n.getLanguage() === 'te';
+  }
+
+  function citT(key, fallback) {
+    if (window.CivicI18n && typeof window.CivicI18n.t === 'function') {
+      const val = window.CivicI18n.t(key);
+      if (val && val !== key) return val;
+    }
+    return fallback;
+  }
+
+  function getNotifSeenStorageKey() {
+    const u = (typeof auth !== 'undefined' && auth.getUser) ? auth.getUser() : null;
+    return `scc_cit_toast_seen_${(u && (u.id || u.email)) || 'anon'}`;
+  }
+
+  function getSeenToastIds() {
+    try {
+      const raw = localStorage.getItem(getNotifSeenStorageKey());
+      return new Set(JSON.parse(raw || '[]'));
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function markToastIdSeen(notifId) {
+    if (!notifId) return;
+    try {
+      const s = getSeenToastIds();
+      s.add(notifId);
+      localStorage.setItem(getNotifSeenStorageKey(), JSON.stringify(Array.from(s).slice(-120)));
+    } catch (_) {}
+  }
+
+  function formatNotifIst(ms) {
+    if (!ms) return '';
+    try {
+      return new Date(Number(ms)).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function updateMuteButtonUI() {
+    const btn = document.getElementById('citizenNotifMuteBtn');
+    if (!btn) return;
+    const isMuted = localStorage.getItem('scc_notif_muted') === '1';
+    btn.textContent = isMuted ? '🔇' : '🔊';
+    btn.title = isMuted ? citT('notifications.soundMuted', 'Muted') : citT('notifications.soundOn', 'Sound On');
+    btn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
+  }
+
+  window.toggleCitizenNotifMute = function() {
+    const nextMuted = localStorage.getItem('scc_notif_muted') !== '1';
+    try {
+      localStorage.setItem('scc_notif_muted', nextMuted ? '1' : '0');
+    } catch (_) {}
+    updateMuteButtonUI();
+    showToast(
+      nextMuted
+        ? (citLangIsTe() ? 'నోటిఫికేషన్ శబ్దం మ్యూట్ చేయబడింది' : 'Notification sound muted')
+        : (citLangIsTe() ? 'నోటిఫికేషన్ శబ్దం ఆన్ చేయబడింది' : 'Notification sound enabled'),
+      'info',
+      nextMuted ? '🔇' : '🔊'
+    );
+  };
+
+  function showCitizenInteractiveToast(notif) {
+    if (!notif) return;
+    const container = document.getElementById('toastContainer');
+    if (!container) return;
+    const te = citLangIsTe();
+    const title = te ? (notif.titleTe || notif.titleEn) : (notif.titleEn || notif.titleTe);
+    const msg = te ? (notif.messageTe || notif.messageEn) : (notif.messageEn || notif.messageTe);
+    const cta = te ? (notif.actionLabelTe || notif.actionLabelEn || 'చూడండి') : (notif.actionLabelEn || notif.actionLabelTe || 'View');
+    const isFood = notif.category === 'food_safety';
+
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + (isFood ? '' : 'toast-reward');
+    toast.style.maxWidth = '390px';
+    toast.innerHTML = `
+      <div style="display:flex; align-items:flex-start; gap:0.7rem; flex:1; min-width:0;">
+        <span style="font-size:1.25rem; line-height:1.2;">${isFood ? '🍲' : '✅'}</span>
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:800; font-size:0.86rem; color:var(--text-bright);">${escHtml(title)}</div>
+          <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px; line-height:1.35;">${escHtml(msg)}</div>
+          <button type="button" class="cit-notif-cta-btn ${isFood ? 'food-cta' : ''}" style="margin-top:0.45rem;" data-cit-notif-open="${escHtml(notif.id)}">
+            ${escHtml(cta)} →
+          </button>
+        </div>
+      </div>
+      <button type="button" class="cit-toast-dismiss" style="background:none; border:none; font-size:1rem; cursor:pointer; color:var(--text-secondary);">✕</button>
+    `;
+    const dismissBtn = toast.querySelector('.cit-toast-dismiss');
+    if (dismissBtn) dismissBtn.addEventListener('click', () => toast.remove());
+    container.appendChild(toast);
+    playNotificationSound(isFood && notif.notificationType === 'FOOD_SAFETY_PUBLIC_ALERT' ? 'alert' : 'chime');
+    setTimeout(() => { if (toast.parentElement) toast.remove(); }, 7500);
+  }
+
+  function updateCitizenNotifBadges() {
+    const items = citizenNotifState.items || [];
+    const unreadTotal = items.filter(n => !n.isRead).length;
+    const allBadge = document.getElementById('citizenNotifUnreadBadge');
+    if (allBadge) {
+      allBadge.textContent = unreadTotal > 99 ? '99+' : String(unreadTotal);
+      allBadge.style.display = unreadTotal > 0 ? 'inline-block' : 'none';
+    }
+    const cAll = document.getElementById('citTabCntAll');
+    const cCiv = document.getElementById('citTabCntCivic');
+    const cFood = document.getElementById('citTabCntFood');
+    if (cAll) cAll.textContent = String(items.length);
+    if (cCiv) cCiv.textContent = String(items.filter(n => n.category === 'civic').length);
+    if (cFood) cFood.textContent = String(items.filter(n => n.category === 'food_safety').length);
+  }
+
+  window.renderCitizenNotifDrawer = function() {
+    updateMuteButtonUI();
+    updateCitizenNotifBadges();
+    const listEl = document.getElementById('citizenNotifList');
+    if (!listEl) return;
+
+    const te = citLangIsTe();
+    const tab = citizenNotifState.activeTab || 'all';
+    const filtered = (citizenNotifState.items || []).filter(n => tab === 'all' || n.category === tab);
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div style="text-align:center; padding:1.75rem 1rem; color:var(--text-muted); font-size:0.82rem;">🔔 ${escHtml(citT('notifications.empty', 'You have no notifications yet.'))}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(n => {
+      const isFood = n.category === 'food_safety';
+      const title = te ? (n.titleTe || n.titleEn) : (n.titleEn || n.titleTe);
+      const msg = te ? (n.messageTe || n.messageEn) : (n.messageEn || n.messageTe);
+      const cta = te
+        ? (n.actionLabelTe || (isFood ? 'తనిఖీ నివేదిక చూడండి' : 'ముందు & తర్వాత ఆధారాలు చూడండి'))
+        : (n.actionLabelEn || (isFood ? 'View Inspection Report' : 'View Before & After Proof'));
+      const pubAlert = n.isPublicAlert || (n.meta && n.meta.publicSafetyAlertBadge);
+      const savedRating = n.meta && n.meta.existingRating;
+      return `
+        <div class="cit-notif-item ${n.isRead ? '' : 'unread'} ${isFood ? 'food-type' : ''}">
+          <div class="cit-notif-item-top">
+            <div class="cit-notif-item-title">${isFood ? '🍲' : '✅'} ${escHtml(title)}</div>
+            ${pubAlert ? `<span class="badge" style="font-size:0.62rem; padding:2px 6px; background:rgba(239,68,68,0.14); color:#ef4444; border:1px solid rgba(239,68,68,0.35);">⚠️ ${escHtml(citT('notifications.publicSafetyAlertBadge', 'PUBLIC SAFETY ALERT'))}</span>` : (!n.isRead ? `<span style="width:8px; height:8px; border-radius:50%; background:${isFood ? '#f59e0b' : '#10b981'}; display:inline-block;"></span>` : '')}
+          </div>
+          <p class="cit-notif-item-msg">${escHtml(msg)}</p>
+          <div class="cit-notif-item-foot">
+            <span class="cit-notif-time">${escHtml(formatNotifIst(n.createdAt))}</span>
+            <div style="display:flex; align-items:center; gap:0.4rem;">
+              ${savedRating ? `<span style="font-size:0.7rem; font-weight:700; color:#f59e0b;">★ ${savedRating}/5</span>` : ''}
+              <button type="button" class="cit-notif-cta-btn ${isFood ? 'food-cta' : ''}" data-cit-notif-open="${escHtml(n.id)}">
+                ${escHtml(cta)}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  window.fetchCitizenNotifications = async function(showToastForUnseen = false) {
+    const user = (typeof auth !== 'undefined' && auth.getUser) ? auth.getUser() : null;
+    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+    if (!user || user.department !== 'citizen' || !token) return;
+
+    try {
+      const resp = await fetch('/api/citizen/notifications', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data.success) return;
+
+      const items = Array.isArray(data.notifications) ? data.notifications : [];
+      citizenNotifState.items = items;
+      try { localStorage.setItem('scc_cit_notifs_v1', JSON.stringify(items)); } catch (_) {}
+
+      if (showToastForUnseen) {
+        const seen = getSeenToastIds();
+        const unseenUnread = items.filter(n => !n.isRead && !seen.has(n.id));
+        if (unseenUnread.length > 0) {
+          unseenUnread.slice(0, 2).forEach(n => {
+            markToastIdSeen(n.id);
+            showCitizenInteractiveToast(n);
+          });
+          unseenUnread.slice(2).forEach(n => markToastIdSeen(n.id));
+        }
+      }
+      window.renderCitizenNotifDrawer();
+    } catch (err) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('scc_cit_notifs_v1') || '[]');
+        if (Array.isArray(cached) && cached.length) {
+          citizenNotifState.items = cached;
+          window.renderCitizenNotifDrawer();
+        }
+      } catch (_) {}
+    }
+  };
+
+  window.handleIncomingCitizenNotification = function(notif) {
+    if (!notif || !notif.id) return;
+    const user = (typeof auth !== 'undefined' && auth.getUser) ? auth.getUser() : null;
+    if (!user || user.department !== 'citizen') return;
+
+    const existingIdx = citizenNotifState.items.findIndex(x => x.id === notif.id);
+    if (existingIdx !== -1) {
+      citizenNotifState.items[existingIdx] = notif;
+    } else {
+      citizenNotifState.items.unshift(notif);
+    }
+    try { localStorage.setItem('scc_cit_notifs_v1', JSON.stringify(citizenNotifState.items)); } catch (_) {}
+    window.renderCitizenNotifDrawer();
+
+    const seen = getSeenToastIds();
+    if (!seen.has(notif.id)) {
+      markToastIdSeen(notif.id);
+      showCitizenInteractiveToast(notif);
+    }
+  };
+
+  window.toggleCitizenNotifDrawer = function() {
+    const drawer = document.getElementById('citizenNotifDrawer');
+    const bell = document.getElementById('citizenNotifBellBtn');
+    if (!drawer) return;
+    const nextOpen = drawer.style.display === 'none' || !drawer.style.display;
+    drawer.style.display = nextOpen ? 'flex' : 'none';
+    citizenNotifState.drawerOpen = nextOpen;
+    if (bell) bell.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (nextOpen) {
+      window.fetchCitizenNotifications(false);
+    }
+  };
+
+  window.switchCitizenNotifTab = function(category, btnEl) {
+    citizenNotifState.activeTab = category || 'all';
+    document.querySelectorAll('.cit-notif-tab').forEach(b => b.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    window.renderCitizenNotifDrawer();
+  };
+
+  window.markAllCitizenNotificationsRead = async function() {
+    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+    citizenNotifState.items = (citizenNotifState.items || []).map(n => ({ ...n, isRead: 1 }));
+    window.renderCitizenNotifDrawer();
+    if (token) {
+      try {
+        await fetch('/api/citizen/notifications/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({ markAll: true })
+        });
+      } catch (_) {}
+    }
+  };
+
+  async function markSingleCitizenNotifRead(notifId) {
+    const item = (citizenNotifState.items || []).find(n => n.id === notifId);
+    if (item && !item.isRead) {
+      item.isRead = 1;
+      window.renderCitizenNotifDrawer();
+    }
+    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+    if (token && notifId) {
+      fetch('/api/citizen/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ notificationId: notifId })
+      }).catch(() => {});
+    }
+  }
+
+  function renderProofStarButtons(selectedVal) {
+    let html = '';
+    for (let s = 1; s <= 5; s++) {
+      html += `<button type="button" class="cit-star-btn ${s <= selectedVal ? 'active' : ''}" data-cit-star="${s}" aria-label="${s} star">★</button>`;
+    }
+    return html;
+  }
+
+  window.openCitizenNotifAction = function(notifId) {
+    const notif = (citizenNotifState.items || []).find(n => n.id === notifId);
+    if (!notif) return;
+    markSingleCitizenNotifRead(notifId);
+
+    const drawer = document.getElementById('citizenNotifDrawer');
+    if (drawer) drawer.style.display = 'none';
+    const te = citLangIsTe();
+    const meta = notif.meta || {};
+
+    if (notif.actionType === 'VIEW_INSPECTION_REPORT' || notif.category === 'food_safety') {
+      const titleEl = document.getElementById('citFoodReportTitle');
+      const subEl = document.getElementById('citFoodReportSub');
+      const bodyEl = document.getElementById('citFoodReportBody');
+      if (titleEl) titleEl.textContent = citT('notifications.foodReportTitle', 'Food Safety Inspection Report');
+      if (subEl) subEl.textContent = `${meta.stallName || notif.stallOrTitle || 'Food Establishment'} • ${meta.issueId || notif.relatedIssueId || notif.relatedVendorId || ''}`;
+      if (bodyEl) {
+        const actionTxt = te ? (meta.actionTakenTe || meta.actionTaken || notif.messageTe) : (meta.actionTaken || notif.messageEn);
+        const afterImg = safeImgUrl(meta.afterPhoto || 'assets/civic/food_hygiene_clean.jpg', 'assets/civic/food_hygiene_clean.jpg');
+        const fineTxt = Number(meta.fineLevied) > 0 ? `₹${Number(meta.fineLevied).toLocaleString('en-IN')}` : (te ? 'లేవు' : 'None');
+        bodyEl.innerHTML = `
+          <div class="rep-detail-grid">
+            <div><span>${escHtml(te ? 'సంస్థ పేరు' : 'Establishment')}</span><strong>${escHtml(meta.stallName || notif.stallOrTitle || 'Food Stall')}</strong></div>
+            <div><span>${escHtml(te ? 'టికెట్ / విక్రేత ఐడి' : 'Ticket / Vendor ID')}</span><strong>${escHtml(meta.issueId || notif.relatedIssueId || meta.vendorId || '—')}</strong></div>
+            <div><span>${escHtml(te ? 'తనిఖీ స్థితి' : 'Inspection Outcome')}</span><strong>${escHtml(actionTxt)}</strong></div>
+            <div><span>${escHtml(te ? 'పరిశుభ్రత స్కోర్' : 'Hygiene Score')}</span><strong>${escHtml(meta.hygieneScore || 'Verified')}</strong></div>
+            <div><span>${escHtml(te ? 'MQ-135 గ్యాస్ రీడింగ్' : 'MQ-135 Gas Sensor')}</span><strong>${escHtml(meta.gasPpm || 'Safe Range')}</strong></div>
+            <div><span>${escHtml(te ? 'జరిమానా' : 'Fine Imposed')}</span><strong>${escHtml(fineTxt)}</strong></div>
+            <div><span>${escHtml(te ? 'తనిఖీ అధికారి' : 'Inspecting FSO')}</span><strong>${escHtml(meta.officerName || 'Food Safety Officer')}</strong></div>
+            <div><span>${escHtml(te ? 'పూర్తయిన సమయం' : 'Completed At')}</span><strong>${escHtml(formatNotifIst(meta.resolvedTimestamp || notif.createdAt))}</strong></div>
+          </div>
+          ${meta.officerNotes ? `
+            <div class="rep-detail-block" style="margin-top:0.85rem;">
+              <h4>${escHtml(te ? 'అధికారి వ్యాఖ్యలు' : 'Officer Remarks')}</h4>
+              <p>${escHtml(meta.officerNotes)}</p>
+            </div>` : ''}
+          <div class="cit-proof-photo-card" style="margin-top:0.9rem;">
+            <img src="${escHtml(afterImg)}" alt="Verified Food Inspection Photo">
+            <div class="cit-proof-photo-cap">🍲 ${escHtml(te ? 'ధృవీకరించబడిన ఆహార తనిఖీ ఫోటో' : 'Verified Inspection & Compliance Photo')}</div>
+          </div>
+        `;
+      }
+      window.openModal('citizenFoodReportModal');
+      return;
+    }
+
+    // Civic Issue: Before & After Proof + 1-5 Star Rating Modal
+    const titleEl = document.getElementById('citProofModalTitle');
+    const subEl = document.getElementById('citProofModalSub');
+    const bodyEl = document.getElementById('citProofModalBody');
+    const issueId = notif.relatedIssueId || meta.issueId || '';
+    const existingRating = Number(meta.existingRating) || 0;
+    citizenNotifState.selectedRating = existingRating || 5;
+
+    if (titleEl) titleEl.textContent = citT('notifications.proofModalTitle', 'Before & After Resolution Proof');
+    if (subEl) subEl.textContent = `${te ? 'టికెట్' : 'Ticket'} #${issueId} • ${te ? 'వార్డు' : 'Ward'} ${meta.wardNumber || notif.wardNumber || '—'}`;
+    if (bodyEl) {
+      const beforeSrc = safeImgUrl(meta.beforePhoto, 'assets/civic/garbage_pile.jpg');
+      const afterSrc = safeImgUrl(meta.afterPhoto, 'assets/civic/clean_street.jpg');
+      const gpsTxt = (meta.lat && meta.lng) ? `${Number(meta.lat).toFixed(5)}° N, ${Number(meta.lng).toFixed(5)}° E` : 'Kakinada Municipal Area';
+      const resolvedTxt = formatNotifIst(meta.resolvedTimestamp || meta.verifiedTimestamp || notif.createdAt);
+
+      bodyEl.innerHTML = `
+        <div class="cit-proof-photos-grid">
+          <div class="cit-proof-photo-card">
+            <img src="${escHtml(beforeSrc)}" alt="Before Photo">
+            <div class="cit-proof-photo-cap">📸 ${escHtml(citT('notifications.beforePhotoLabel', 'Original Before Photo'))}</div>
+          </div>
+          <div class="cit-proof-photo-card" style="border-color:rgba(16,185,129,0.5);">
+            <img src="${escHtml(afterSrc)}" alt="After Photo">
+            <div class="cit-proof-photo-cap" style="color:#059669;">✅ ${escHtml(citT('notifications.afterPhotoLabel', 'Verified After Resolution Photo'))}</div>
+          </div>
+        </div>
+        <div class="rep-detail-grid">
+          <div><span>${escHtml(te ? 'టికెట్ ఐడి' : 'Ticket ID')}</span><strong>${escHtml(issueId)}</strong></div>
+          <div><span>${escHtml(te ? 'వార్డు' : 'Municipal Ward')}</span><strong>${escHtml(te ? `వార్డు ${meta.wardNumber || notif.wardNumber || '—'}` : `Ward ${meta.wardNumber || notif.wardNumber || '—'}`)}</strong></div>
+          <div><span>${escHtml(te ? 'GPS స్థానం' : 'GPS Coordinates')}</span><strong>${escHtml(gpsTxt)}</strong></div>
+          <div><span>${escHtml(te ? 'పరిష్కార సమయం (IST)' : 'Resolved Timestamp')}</span><strong>${escHtml(resolvedTxt)}</strong></div>
+        </div>
+        ${meta.officerNotes ? `
+          <div class="rep-detail-block" style="margin-top:0.75rem;">
+            <h4>${escHtml(te ? 'మున్సిపల్ ధృవీకరణ గమనిక' : 'Municipal Verification Remarks')}</h4>
+            <p>${escHtml(meta.officerNotes)}</p>
+          </div>` : ''}
+        <div class="cit-rating-box" id="citRatingBoxWrap">
+          <div style="font-weight:800; font-size:0.9rem; color:var(--text-bright);">
+            ⭐ ${escHtml(citT('notifications.confirmRateHeading', 'Confirm & Rate Resolution'))}
+          </div>
+          <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
+            ${existingRating
+              ? escHtml(te ? `మీరు ${existingRating}/5 నక్షత్రాల రేటింగ్ ఇచ్చారు. అవసరమైతే అప్‌డేట్ చేయవచ్చు.` : `You rated this resolution ${existingRating}/5 stars. You can update it below.`)
+              : escHtml(te ? 'పని నాణ్యత ఆధారంగా 1–5 నక్షత్రాల రేటింగ్ ఇవ్వండి.' : 'Confirm the clearance quality and rate Kakinada Municipal Corporation (1–5 stars).')}
+          </div>
+          <div class="cit-stars-row" id="citRatingStarsRow">
+            ${renderProofStarButtons(citizenNotifState.selectedRating)}
+          </div>
+          <textarea id="citRatingCommentInput" class="form-textarea" rows="2" placeholder="${escHtml(te ? 'మీ అభిప్రాయాన్ని నమోదు చేయండి (ఐచ్ఛికం)...' : 'Share optional feedback about resolution quality...')}" style="font-size:0.8rem; margin-bottom:0.65rem;">${escHtml(meta.existingRatingComment || '')}</textarea>
+          <button type="button" id="citRateSubmitBtn" class="btn btn-primary btn-sm" data-cit-rate-submit="${escHtml(issueId)}" data-cit-notif-id="${escHtml(notif.id)}">
+            <span>✓</span> ${escHtml(citT('notifications.submitRatingBtn', 'Submit Resolution Rating'))}
+          </button>
+        </div>
+      `;
+    }
+    window.openModal('citizenProofRatingModal');
+  };
+
+  window.submitCitizenResolutionRating = async function(issueId, notifId) {
+    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+    if (!token || !issueId) return;
+    const rating = citizenNotifState.selectedRating || 5;
+    const comment = (document.getElementById('citRatingCommentInput')?.value || '').trim();
+    const btn = document.getElementById('citRateSubmitBtn');
+    if (btn) btn.disabled = true;
+
+    try {
+      const resp = await fetch(`/api/citizen/issues/${encodeURIComponent(issueId)}/rate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ rating, comment })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        showToast(data.error || 'Could not save rating.', 'error', '⚠️');
+        return;
+      }
+      citizenNotifState.items.forEach(n => {
+        if (n.relatedIssueId === issueId || n.id === notifId) {
+          n.meta = n.meta || {};
+          n.meta.existingRating = rating;
+          n.meta.existingRatingComment = comment;
+          n.meta.existingRatedAt = data.ratedAt;
+        }
+      });
+      try { localStorage.setItem('scc_cit_notifs_v1', JSON.stringify(citizenNotifState.items)); } catch (_) {}
+      window.renderCitizenNotifDrawer();
+      showToast(
+        citLangIsTe() ? `మీ ${rating}/5 రేటింగ్ నమోదు చేయబడింది. ధన్యవాదాలు!` : `Resolution confirmed with ${rating}/5 star rating. Thank you!`,
+        'reward',
+        '⭐'
+      );
+      window.closeModal('citizenProofRatingModal');
+    } catch (err) {
+      showToast('Network error submitting rating.', 'error', '⚠️');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  };
+
+  document.addEventListener('click', function(ev) {
+    const openBtn = ev.target && ev.target.closest ? ev.target.closest('[data-cit-notif-open]') : null;
+    if (openBtn) {
+      ev.stopPropagation();
+      const nid = openBtn.getAttribute('data-cit-notif-open');
+      if (nid) window.openCitizenNotifAction(nid);
+      return;
+    }
+    const starBtn = ev.target && ev.target.closest ? ev.target.closest('[data-cit-star]') : null;
+    if (starBtn) {
+      const val = parseInt(starBtn.getAttribute('data-cit-star'), 10);
+      if (val >= 1 && val <= 5) {
+        citizenNotifState.selectedRating = val;
+        const row = document.getElementById('citRatingStarsRow');
+        if (row) row.innerHTML = renderProofStarButtons(val);
+      }
+      return;
+    }
+    const rateSubmit = ev.target && ev.target.closest ? ev.target.closest('[data-cit-rate-submit]') : null;
+    if (rateSubmit) {
+      const iid = rateSubmit.getAttribute('data-cit-rate-submit');
+      const nid = rateSubmit.getAttribute('data-cit-notif-id');
+      window.submitCitizenResolutionRating(iid, nid);
+      return;
+    }
+    // Close drawer cleanly on outside click
+    const drawer = document.getElementById('citizenNotifDrawer');
+    const anchor = document.getElementById('citizenNotifAnchor');
+    if (drawer && drawer.style.display !== 'none' && anchor && !anchor.contains(ev.target)) {
+      drawer.style.display = 'none';
+      citizenNotifState.drawerOpen = false;
+      const bell = document.getElementById('citizenNotifBellBtn');
+      if (bell) bell.setAttribute('aria-expanded', 'false');
+    }
+  });
