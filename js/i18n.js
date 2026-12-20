@@ -485,6 +485,9 @@
       if (typeof window.refreshPublicPortalLanguage === 'function') {
         window.refreshPublicPortalLanguage();
       }
+      if (typeof window.renderOfficialReferencePanels === 'function') {
+        window.renderOfficialReferencePanels();
+      }
     } catch (e) {
       console.warn('[CivicI18n] Dynamic refresh notice:', e);
     }

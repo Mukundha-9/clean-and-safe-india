@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=58.0.0">
+  <link rel="stylesheet" href="css/theme.css?v=58.1.0">
   <link rel="stylesheet" href="css/civic-chatbot.css?v=51.0.0">
 
   <script>
@@ -994,6 +994,8 @@
     </header>
 
     <main class="app-container">
+      <!-- Official Department Reference (Municipal Administration Only) -->
+      <div class="scc-official-ref-slot" data-official-dept="municipal"></div>
       <div id="munDeptPerspectiveWrap">
       <!-- Official Authorized Government Jurisdiction Badge (Authoritative Server-Enforced Territory) -->
       <div class="location-filter-bar" style="border-color: var(--border); background: var(--bg-card); display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1.25rem; border-radius: var(--radius-md); flex-wrap: wrap; gap: 0.75rem; box-shadow: var(--shadow-sm);">
@@ -1946,6 +1948,8 @@
       </div>
 
       <!-- Hierarchical Drill-Down Filter Bar: City -> Division -> Section -> Ward -->
+      <!-- Official Department Reference (Electricity Department Only) -->
+      <div class="scc-official-ref-slot" data-official-dept="electricity"></div>
       <div class="rep-panel elec-hierarchy-bar" style="margin-bottom: 1rem; padding: 0.8rem 1rem;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
           <div style="font-size: 0.78rem; font-weight: 800; color: var(--text-bright);" data-i18n="elec.hierarchyTitle">
@@ -2236,6 +2240,9 @@
           </span>
         </div>
       </div>
+
+      <!-- Official Department Reference (Food Commission Only) -->
+      <div class="scc-official-ref-slot" data-official-dept="food"></div>
 
       <!-- Subview 1: Food Complaints & Violations -->
       <div id="foodTab_complaints" class="food-subview">
@@ -4394,6 +4401,7 @@
   <script src="js/i18n.js?v=58.0.0"></script>
   <script src="js/branding-header.js?v=58.0.1"></script>
   <script src="js/public-portal.js?v=58.0.0"></script>
+  <script src="js/official-directory.js?v=58.1.0"></script>
   <script src="js/bundle.js?v=58.0.0"></script>
   <script src="js/representative.js?v=58.0.0"></script>
   <script src="js/electricity.js?v=58.0.0"></script>

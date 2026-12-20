@@ -4654,3 +4654,120 @@ html[data-lang="te"] .mun-rq-btn {
   }
 }
 
+/* ==========================================================================
+   Centralized Department Official Reference Listing (Government-Doc Style)
+   ========================================================================== */
+.scc-official-ref-slot {
+  margin-bottom: 1rem;
+}
+
+.scc-official-ref-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.72rem 1rem;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border, #cbd5e1);
+  border-left: 4px solid #0f3d7a;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.scc-official-ref-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #475569);
+}
+
+.scc-official-ref-sep {
+  opacity: 0.55;
+}
+
+.scc-official-ref-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.65rem;
+  margin-top: 0.12rem;
+}
+
+.scc-official-ref-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-bright, #0f172a);
+}
+
+.scc-official-ref-role {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #0f3d7a;
+}
+
+.scc-official-ref-pending {
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--text-muted, #64748b);
+}
+
+.scc-official-ref-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.scc-official-ref-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #0f3d7a;
+  background: rgba(15, 61, 122, 0.08);
+  border: 1px solid rgba(15, 61, 122, 0.22);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
+
+.scc-official-ref-note {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  color: var(--text-muted, #64748b);
+  border-top: 1px dashed rgba(148, 163, 184, 0.35);
+  padding-top: 0.35rem;
+  margin-top: 0.12rem;
+}
+
+[data-theme="dark"] .scc-official-ref-card {
+  border-left-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+[data-theme="dark"] .scc-official-ref-role {
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .scc-official-ref-badge {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+@media (max-width: 640px) {
+  .scc-official-ref-card {
+    grid-template-columns: 1fr;
+    padding: 0.65rem 0.8rem;
+  }
+  .scc-official-ref-meta {
+    justify-content: flex-start;
+  }
+}
+

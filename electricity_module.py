@@ -25,6 +25,8 @@ import secrets
 import time
 from datetime import datetime, timedelta, timezone as dt_timezone
 
+import official_directory
+
 try:
     from zoneinfo import ZoneInfo
     IST = ZoneInfo("Asia/Kolkata")
@@ -1579,6 +1581,11 @@ def export_electricity_audit_csv(conn, auth_user):
         return 'FORBIDDEN', err
     buf = io.StringIO()
     writer = csv.writer(buf)
+    elec_ref = official_directory.format_officer_reference_line('electricity', prefix='Department Reference')
+    if elec_ref:
+        writer.writerow(['Report', 'Electricity Department Audit & Compliance Ledger'])
+        writer.writerow(['Reference', f"{elec_ref} (Reference listing only)"])
+        writer.writerow([])
     writer.writerow(['Audit Event ID', 'Timestamp (IST)', 'Entity Type', 'Entity ID', 'Ward', 'Action Type', 'Actor', 'Role', 'Details'])
     for row in payload.get('auditLogs', []):
         writer.writerow([

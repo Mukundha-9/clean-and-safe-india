@@ -468,5 +468,10 @@
     "contactEmailLabel": "Helpdesk Email Address",
     "contactMailBtn": "Send Email to Helpdesk",
     "contactHoursNote": "Please include your grievance ticket ID or registered portal name when writing for faster assistance."
+  },
+  "officialDirectory": {
+    "sectionLabel": "Official Department Reference",
+    "referenceBadge": "Reference Listing Only",
+    "referenceDisclaimer": "Listed for department reference only. Not automatically added as a signatory, approving authority, or email recipient."
   }
 }

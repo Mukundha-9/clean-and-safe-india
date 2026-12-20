@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "note": "Centralized official reference directory. Update here when official appointments change. Do not add unverified contact numbers, email addresses, signatures, or designations.",
+  "officers": {
+    "electricity": {
+      "key": "electricity",
+      "name": "Shri Gottipati Ravi Kumar",
+      "department": "Electricity Department",
+      "departmentTe": "విద్యుత్ శాఖ",
+      "designation": "",
+      "designationTe": "",
+      "designationNote": "Designation pending confirmation",
+      "designationNoteTe": "హోదా నిర్ధారణ పెండింగ్‌లో ఉంది",
+      "referenceOnly": true
+    },
+    "food": {
+      "key": "food",
+      "name": "Shri Chiranjiv Choudhary, I.F.S. (Retd.)",
+      "department": "Food Commission",
+      "departmentTe": "ఆహార కమిషన్",
+      "designation": "",
+      "designationTe": "",
+      "designationNote": "Designation pending confirmation",
+      "designationNoteTe": "హోదా నిర్ధారణ పెండింగ్‌లో ఉంది",
+      "referenceOnly": true
+    },
+    "municipal": {
+      "key": "municipal",
+      "name": "Shri M. Hari Narayanan",
+      "department": "Municipal Administration",
+      "departmentTe": "మున్సిపల్ పరిపాలన",
+      "designation": "Municipal Commissioner",
+      "designationTe": "మున్సిపల్ కమిషనర్",
+      "designationNote": "",
+      "designationNoteTe": "",
+      "referenceOnly": true
+    }
+  }
+}

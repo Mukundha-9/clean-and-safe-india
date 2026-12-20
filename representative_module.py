@@ -28,6 +28,7 @@ from email.mime.text import MIMEText
 from datetime import timedelta, timezone as dt_timezone
 
 import kakinada_gis
+import official_directory
 
 try:
     from zoneinfo import ZoneInfo
@@ -1301,6 +1302,9 @@ def generate_daily_report_pdf_bytes(report_row: dict, lang: str = 'en') -> bytes
 
     lines.append(('META', f"Reporting Day: {rep_date} ({p_start} to {p_end})"))
     lines.append(('META', f"Report ID: {report_row.get('id')} | Generated: {gen_at}"))
+    mun_ref = official_directory.format_officer_reference_line('municipal', prefix='Municipal Reference')
+    if mun_ref:
+        lines.append(('META', f"{mun_ref} (Reference listing only)"))
     lines.append(('HR', ""))
 
     lines.append(('H2', "1. REPORTING DAY & LIVE ACCOUNTABILITY SUMMARY"))

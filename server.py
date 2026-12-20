@@ -20,6 +20,7 @@ import llm_adapter
 import kakinada_gis
 import representative_module
 import electricity_module
+import official_directory
 
 # ------------------------------------------------------------------------------
 # INDUSTRY-STANDARD PASSWORD SECURITY (SCRYPT WITH PER-USER SALT)
@@ -2108,6 +2109,12 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
         auth_user_pred = get_authenticated_user(self, conn_pred)
         conn_pred.close()
         if predictive_engine.handle_predictive_get(self, path, query, auth_user=auth_user_pred):
+            return
+
+        # Public read-only centralized Official Directory (reference listings only; no PII/contacts)
+        if path == '/api/public/official-directory':
+            data = official_directory.load_official_directory()
+            self.send_json_response({'success': True, **data})
             return
 
         # 2. REST API: GET /api/issues

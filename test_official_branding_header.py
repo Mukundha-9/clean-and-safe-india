@@ -82,7 +82,7 @@ class OfficialBrandingHeaderTests(unittest.TestCase):
         self.assertNotIn('ap_govt_logo.jpg', html)
         self.assertNotIn('aditya_university_logo.jpg', html)
         self.assertIn('js/branding-header.js?v=58.0.1', html)
-        self.assertIn('css/theme.css?v=58.0.0', html)
+        self.assertIn('css/theme.css?v=58.1.0', html)
 
     def test_no_visible_kakinada_word_in_ui_and_translations(self):
         for rel in (
