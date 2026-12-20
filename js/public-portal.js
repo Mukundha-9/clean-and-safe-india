@@ -71,6 +71,16 @@
       src: 'assets/gallery/gallery_14.jpg',
       capEn: 'Gathering real-world feedback from frontline municipal sanitation staff',
       capTe: 'క్షేత్రస్థాయి మున్సిపల్ పారిశుద్ధ్య సిబ్బంది నుండి ప్రత్యక్ష అభిప్రాయ సేకరణ'
+    },
+    {
+      src: 'assets/gallery/gallery_15.jpg',
+      capEn: 'Smart Civic Connect team presenting project demo to faculty review panel',
+      capTe: 'ఫ్యాకల్టీ సమీక్ష బృందం ముందు ప్రాజెక్ట్ ప్రదర్శన ఇస్తున్న స్మార్ట్ సివిక్ కనెక్ట్ బృందం'
+    },
+    {
+      src: 'assets/gallery/gallery_16.jpg',
+      capEn: 'Smart Civic Connect team showcasing prototype at Aditya University Idea Spark exhibition',
+      capTe: 'ఆదిత్య యూనివర్సిటీ ఐడియా స్పార్క్ ప్రదర్శనలో ప్రోటోటైప్‌ను ప్రదర్శిస్తున్న స్మార్ట్ సివిక్ కనెక్ట్ బృందం'
     }
   ];
 
