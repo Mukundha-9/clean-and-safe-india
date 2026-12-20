@@ -18,6 +18,30 @@
   };
 
   let mayorWardComparisonCache = [];
+  let repReportsCache = {};
+
+  function _lang() {
+    return (window.CivicI18n && window.CivicI18n.getLanguage) ? window.CivicI18n.getLanguage() : 'en';
+  }
+  function _isTe() { return _lang() === 'te'; }
+  function _t(key, vars) {
+    return (window.CivicI18n && typeof window.CivicI18n.t === 'function') ? window.CivicI18n.t(key, vars) : key;
+  }
+  function _tStatus(s) {
+    return (window.CivicI18n && typeof window.CivicI18n.tStatus === 'function') ? window.CivicI18n.tStatus(s) : String(s || '');
+  }
+  function _tDept(d, fallback) {
+    return (window.CivicI18n && typeof window.CivicI18n.tDept === 'function') ? window.CivicI18n.tDept(d, fallback) : (fallback || String(d || ''));
+  }
+  function _tSev(s) {
+    return (window.CivicI18n && typeof window.CivicI18n.tSeverity === 'function') ? window.CivicI18n.tSeverity(s) : String(s || '');
+  }
+  function getRoleLabel(role) {
+    if (role === 'MUNICIPAL_OFFICER') return _isTe() ? 'మున్సిపల్ విభాగం' : 'Municipal Dept';
+    if (role === 'CORPORATOR') return _t('common.corporator', 'Corporator');
+    if (role === 'MAYOR') return _t('common.mayor', 'Mayor');
+    return (ROLE_META[role] && ROLE_META[role].label) || role;
+  }
 
   function getAuthHeaders() {
     const headers = { 'Content-Type': 'application/json' };
@@ -117,25 +141,27 @@
     if (roles.length <= 1) {
       const only = roles[0];
       const meta = ROLE_META[only.role] || { label: only.role, icon: '🛡️' };
+      const rLabel = getRoleLabel(only.role);
       const wardTxt = only.role === 'CORPORATOR' && (only.wardNumber || assignedWard)
-        ? ` (Ward ${only.wardNumber || assignedWard})`
+        ? ` (${_isTe() ? 'వార్డు' : 'Ward'} ${only.wardNumber || assignedWard})`
         : (only.role === 'MAYOR' ? ' (KMC)' : '');
-      wrap.innerHTML = `<span class="rep-role-static-pill">${meta.icon} <strong>${esc(meta.label + wardTxt)}</strong></span>`;
+      wrap.innerHTML = `<span class="rep-role-static-pill">${meta.icon} <strong>${esc(rLabel + wardTxt)}</strong></span>`;
       return;
     }
 
     wrap.innerHTML = roles.map(r => {
       const meta = ROLE_META[r.role] || { label: r.role, icon: '🛡️' };
+      const rLabel = getRoleLabel(r.role);
       const isAct = r.role === activeRole;
-      const suffix = (r.role === 'CORPORATOR' && r.wardNumber) ? ` W${r.wardNumber}` : '';
+      const suffix = (r.role === 'CORPORATOR' && r.wardNumber) ? ` ${_isTe() ? 'వా' : 'W'}${r.wardNumber}` : '';
       return `
         <button type="button"
           class="rep-role-switch-btn ${isAct ? 'active' : ''}"
           data-role="${esc(r.role)}"
           onclick="window.switchMunicipalRole('${esc(r.role)}')"
-          title="Switch authorized perspective to ${esc(meta.label)}">
+          title="${esc(rLabel)}">
           <span>${meta.icon}</span>
-          <span>${esc(meta.label + suffix)}</span>
+          <span>${esc(rLabel + suffix)}</span>
         </button>`;
     }).join('');
   }
@@ -150,7 +176,7 @@
       const data = await resp.json();
       if (!resp.ok || !data.success) {
         if (typeof window.showToast === 'function') {
-          window.showToast(data.error || 'Role switch rejected by server.', 'error', '🔒');
+          window.showToast(data.error || _t('modal.roleSwitchRejected', 'Role switch rejected by server.'), 'error', '🔒');
         }
         return false;
       }
@@ -173,13 +199,17 @@
 
       if (typeof window.showToast === 'function') {
         const meta = ROLE_META[data.activeRole] || { label: data.activeRole, icon: '🏛️' };
-        window.showToast(`Switched active perspective to ${meta.label}`, 'reward', meta.icon);
+        const roleTxt = getRoleLabel(data.activeRole);
+        const msg = _isTe()
+          ? `చురుకైన పాత్ర ${roleTxt} కు మార్చబడింది`
+          : `Switched active perspective to ${roleTxt || meta.label}`;
+        window.showToast(msg, 'reward', meta.icon);
       }
       await window.syncMunicipalPerspectiveFromAuth(true);
       return true;
     } catch (err) {
       if (typeof window.showToast === 'function') {
-        window.showToast('Failed to switch role.', 'error', '⚠️');
+        window.showToast(_isTe() ? 'పాత్రను మార్చడం విఫలమైంది.' : 'Failed to switch role.', 'error', '⚠️');
       }
       return false;
     }
@@ -229,16 +259,16 @@
       if (deptPills) deptPills.style.display = 'none';
       if (mayorView) mayorView.style.display = 'none';
       if (corpView) corpView.style.display = 'block';
-      if (topTitle) topTitle.textContent = `Ward ${assignedWard || ''} Corporator`;
-      if (topSub) topSub.textContent = `${repUser.corporatorName || repUser.name || 'Corporator'} • Kakinada MC`;
+      if (topTitle) topTitle.textContent = _isTe() ? `వార్డు ${assignedWard || ''} కార్పొరేటర్` : `Ward ${assignedWard || ''} Corporator`;
+      if (topSub) topSub.textContent = `${repUser.corporatorName || repUser.name || _t('common.corporator')} • ${_t('common.kmc')}`;
       await window.loadCorporatorDashboard();
     } else if (activeRole === 'MAYOR') {
       if (deptWrap) deptWrap.style.display = 'none';
       if (deptPills) deptPills.style.display = 'none';
       if (corpView) corpView.style.display = 'none';
       if (mayorView) mayorView.style.display = 'block';
-      if (topTitle) topTitle.textContent = 'Mayor City Command';
-      if (topSub) topSub.textContent = `${repUser.mayorName || 'Akula Bhavani'} • All 66 KMC Wards`;
+      if (topTitle) topTitle.textContent = _isTe() ? 'మేయర్ నగర కమాండ్' : 'Mayor City Command';
+      if (topSub) topSub.textContent = `${repUser.mayorName || 'Akula Bhavani'} • ${_t('mayor.allWardsOpt')}`;
       populateMayorWardFilter();
       await window.loadMayorDashboard();
     } else {
@@ -246,8 +276,8 @@
       if (mayorView) mayorView.style.display = 'none';
       if (deptWrap) deptWrap.style.display = 'block';
       if (deptPills) deptPills.style.display = '';
-      if (topTitle) topTitle.textContent = 'Municipal Command';
-      if (topSub) topSub.textContent = `Control Room • ${repUser.name || 'Municipal Officer'}`;
+      if (topTitle) topTitle.textContent = _t('municipal.brandTitle');
+      if (topSub) topSub.textContent = `${_isTe() ? 'నియంత్రణ గది' : 'Control Room'} • ${repUser.name || _t('common.municipalOfficer')}`;
     }
 
     await window.refreshRepNotificationsBadge();
@@ -255,11 +285,12 @@
 
   function populateMayorWardFilter() {
     const sel = document.getElementById('mayorFilterWard');
-    if (!sel || sel.options.length > 5) return;
+    if (!sel) return;
     const prev = sel.value || 'all';
-    let html = '<option value="all">All 66 Wards</option>';
+    const wWord = _isTe() ? 'వార్డు' : 'Ward';
+    let html = `<option value="all">${esc(_t('mayor.allWardsOpt', 'All 66 Wards'))}</option>`;
     for (let i = 1; i <= 66; i++) {
-      html += `<option value="${i}">Ward ${i}</option>`;
+      html += `<option value="${i}">${wWord} ${i}</option>`;
     }
     sel.innerHTML = html;
     sel.value = prev;
@@ -313,17 +344,18 @@
   function renderMetricTiles(containerId, metrics, extraCardsHtml = '') {
     const el = document.getElementById(containerId);
     if (!el || !metrics) return;
+    const hrUnit = _isTe() ? 'గం' : 'h';
     const cards = [
-      { label: 'Total Complaints', val: metrics.totalComplaints, tone: 'primary' },
-      { label: 'Received Today', val: metrics.receivedToday, tone: 'info' },
-      { label: 'Pending', val: metrics.pendingComplaints, tone: 'warning' },
-      { label: 'In Progress', val: metrics.inProgressComplaints, tone: 'info' },
-      { label: 'Resolved', val: metrics.resolvedComplaints, tone: 'success' },
-      { label: 'Overdue (>48h)', val: metrics.overdueComplaints, tone: 'danger' },
-      { label: 'Approaching 48h', val: metrics.approachingSlaComplaints, tone: 'warning' },
-      { label: '48h Escalations', val: metrics.escalatedComplaints, tone: 'danger' },
-      { label: 'Avg Resolution', val: `${metrics.averageResolutionHours}h`, tone: 'primary' },
-      { label: 'Resolution Rate', val: `${metrics.resolutionRatePercent}%`, tone: 'success' }
+      { label: _t('kpi.totalComplaints', 'Total Complaints'), val: metrics.totalComplaints, tone: 'primary' },
+      { label: _t('kpi.receivedToday', 'Received Today'), val: metrics.receivedToday, tone: 'info' },
+      { label: _t('kpi.pending', 'Pending'), val: metrics.pendingComplaints, tone: 'warning' },
+      { label: _t('kpi.inProgress', 'In Progress'), val: metrics.inProgressComplaints, tone: 'info' },
+      { label: _t('kpi.resolved', 'Resolved'), val: metrics.resolvedComplaints, tone: 'success' },
+      { label: _t('kpi.overdue', 'Overdue (>48h)'), val: metrics.overdueComplaints, tone: 'danger' },
+      { label: _t('kpi.approaching48h', 'Approaching 48h'), val: metrics.approachingSlaComplaints, tone: 'warning' },
+      { label: _t('kpi.escalations48h', '48h Escalations'), val: metrics.escalatedComplaints, tone: 'danger' },
+      { label: _t('kpi.avgResolution', 'Avg Resolution'), val: `${metrics.averageResolutionHours}${hrUnit}`, tone: 'primary' },
+      { label: _t('kpi.resolutionRate', 'Resolution Rate'), val: `${metrics.resolutionRatePercent}%`, tone: 'success' }
     ];
     el.innerHTML = cards.map(c => `
       <div class="rep-kpi-card tone-${c.tone}">
@@ -337,24 +369,25 @@
     const el = document.getElementById(containerId);
     if (!el) return;
     if (!list || !list.length) {
-      el.innerHTML = '<div class="rep-empty-box">No 48-hour SLA escalations recorded in this scope.</div>';
+      el.innerHTML = `<div class="rep-empty-box">${esc(_t('corporator.noEscalations', 'No 48-hour SLA escalations recorded in this scope.'))}</div>`;
       return;
     }
+    const te = _isTe();
     el.innerHTML = list.map(e => `
       <div class="rep-item-card is-escalation">
         <div class="rep-item-top">
           <div>
             <span class="rep-esc-pill">🚨 ${esc(e.escalationLevel || 'SLA_48H_BREACH')}</span>
             <strong class="rep-item-id">#${esc(e.issueId)}</strong>
-            ${e.wardNumber ? `<span class="rep-ward-tag">Ward ${esc(e.wardNumber)} • ${esc(e.corporatorName || '')}</span>` : ''}
+            ${e.wardNumber ? `<span class="rep-ward-tag">${te ? 'వార్డు' : 'Ward'} ${esc(e.wardNumber)} • ${esc(e.corporatorName || '')}</span>` : ''}
           </div>
-          <span class="rep-time-meta">Escalated: ${fmtDate(e.escalationTimestamp)}</span>
+          <span class="rep-time-meta">${te ? 'ఎస్కలేట్ సమయం:' : 'Escalated:'} ${fmtDate(e.escalationTimestamp)}</span>
         </div>
-        <div class="rep-item-desc">${esc(e.complaintCategory || 'Civic Issue')}: ${esc(e.complaintDescription)}</div>
+        <div class="rep-item-desc" data-no-translate="true">${esc(e.complaintCategory || 'Civic Issue')}: ${esc(e.complaintDescription)}</div>
         <div class="rep-item-foot">
-          <span><strong>Responsible Authority:</strong> ${esc(e.responsibleAuthority || e.responsibleDepartment)}</span>
-          <span><strong>Status at Breach:</strong> ${esc(e.complaintStatusAtEscalation)} • <strong>Elapsed:</strong> ${esc(e.hoursElapsed)}h</span>
-          <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(e.issueId)}')">🔍 Inspect History</button>
+          <span><strong>${te ? 'బాధ్యత గల అధికారి/విభాగం:' : 'Responsible Authority:'}</strong> ${esc(_tDept(e.responsibleDepartment, e.responsibleAuthority || e.responsibleDepartment))}</span>
+          <span><strong>${te ? 'ఉల్లంఘన సమయ స్థితి:' : 'Status at Breach:'}</strong> ${esc(_tStatus(e.complaintStatusAtEscalation))} • <strong>${te ? 'గడిచిన సమయం:' : 'Elapsed:'}</strong> ${esc(e.hoursElapsed)}${te ? 'గం' : 'h'}</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(e.issueId)}')">🔍 ${esc(_t('corporator.inspectHistory', 'Inspect History'))}</button>
         </div>
       </div>
     `).join('');
@@ -379,23 +412,24 @@
 
       const hEl = document.getElementById('corpWardHeading');
       const sEl = document.getElementById('corpWardSub');
-      if (hEl) hEl.textContent = `Ward ${data.wardNumber} — ${data.corporatorName}`;
-      if (sEl) sEl.textContent = `Mayor: ${data.mayorName} • Assigned Ward Monitoring (Department Routing Remains Authoritative)`;
+      const te = _isTe();
+      if (hEl) hEl.textContent = te ? `వార్డు ${data.wardNumber} — ${data.corporatorName}` : `Ward ${data.wardNumber} — ${data.corporatorName}`;
+      if (sEl) sEl.textContent = te ? `మేయర్: ${data.mayorName} • కేటాయించిన వార్డు పర్యవేక్షణ (విభాగ రూటింగ్ యథాతథంగా ఉంటుంది)` : `Mayor: ${data.mayorName} • Assigned Ward Monitoring (Department Routing Remains Authoritative)`;
 
       const dailyPerfHtml = `
         <div class="rep-kpi-card tone-info">
-          <div class="rep-kpi-label">Daily Res. Perf.</div>
+          <div class="rep-kpi-label">${esc(_t('kpi.dailyPerf', 'Daily Res. Perf.'))}</div>
           <div class="rep-kpi-val">${esc(data.metrics.dailyResolutionPerformancePercent)}%</div>
         </div>`;
       renderMetricTiles('corpMetricsGrid', data.metrics, dailyPerfHtml);
 
       const cntBadge = document.getElementById('corpQueueCountBadge');
-      if (cntBadge) cntBadge.textContent = `${data.complaints.length} complaint(s)`;
+      if (cntBadge) cntBadge.textContent = te ? `${data.complaints.length} ఫిర్యాదులు` : `${data.complaints.length} complaint(s)`;
 
       const tbody = document.getElementById('corpComplaintsTableBody');
       if (tbody) {
         if (!data.complaints.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:1.75rem; color:var(--text-secondary);">No complaints recorded for Ward ${esc(data.wardNumber)} matching active filters.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:1.75rem; color:var(--text-secondary);">${esc(_t('corporator.noComplaints', 'No complaints found in this ward for the selected filters.'))}</td></tr>`;
         } else {
           tbody.innerHTML = data.complaints.map(c => `
             <tr>
@@ -403,23 +437,23 @@
                 <div class="cmd-mono-id">${esc(c.id)}</div>
                 <div style="font-size:0.71rem; color:var(--text-secondary);">${esc(c.registeredAtIst)}</div>
               </td>
-              <td>
+              <td data-no-translate="true">
                 <div style="font-weight:700; color:var(--text-bright);">${esc(c.title)}</div>
                 <div style="font-size:0.74rem; color:var(--text-secondary);">📍 ${esc(c.location)}</div>
               </td>
               <td>
-                <div style="font-weight:600;">${esc(c.deptName || c.department)}</div>
-                <div style="font-size:0.72rem; color:var(--text-secondary);">Officer: ${esc(c.verifiedByOfficer || c.assignedWorker || 'Pending Assignment')}</div>
+                <div style="font-weight:600;">${esc(_tDept(c.department, c.deptName || c.department))}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary);">${te ? 'అధికారి:' : 'Officer:'} ${esc(c.verifiedByOfficer || c.assignedWorker || (te ? 'కేటాయింపు పెండింగ్' : 'Pending Assignment'))}</div>
               </td>
               <td>
-                <span class="badge">${esc(String(c.severity || 'medium').toUpperCase())}</span>
-                <span class="badge">${esc(String(c.status || 'pending').toUpperCase())}</span>
+                <span class="badge">${esc(_tSev(c.severity || 'medium'))}</span>
+                <span class="badge">${esc(_tStatus(c.status || 'pending'))}</span>
               </td>
               <td>
-                <span class="rep-sla-pill sla-${esc(c.slaState || 'WITHIN_SLA')}">${esc(c.slaState || 'WITHIN_SLA')}</span>
+                <span class="rep-sla-pill sla-${esc(c.slaState || 'WITHIN_SLA')}">${esc(_tStatus(String(c.slaState || 'within_sla').toLowerCase()))}</span>
               </td>
               <td>
-                <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(c.id)}')">🔍 Full History</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(c.id)}')">🔍 ${esc(_t('corporator.inspectHistory', 'Inspect History'))}</button>
               </td>
             </tr>
           `).join('');
@@ -453,7 +487,8 @@
       }
 
       const hEl = document.getElementById('mayorHeadingTitle');
-      if (hEl) hEl.textContent = `Hon'ble Mayor City Dashboard — ${data.mayorName}`;
+      const te = _isTe();
+      if (hEl) hEl.textContent = `${_t('mayor.headingPrefix', "Hon'ble Mayor City Dashboard")} — ${data.mayorName}`;
 
       renderMetricTiles('mayorMetricsGrid', data.metrics);
       mayorWardComparisonCache = data.wardComparison || [];
@@ -466,12 +501,12 @@
         deptBox.innerHTML = depts.length ? depts.map(d => `
           <div class="mun-bar-row" style="margin-bottom:0.6rem;">
             <div class="mun-bar-meta">
-              <span>${esc(d.department)} (${d.totalComplaints} total, ${d.overdueComplaints} overdue)</span>
-              <strong>${d.resolutionRatePercent}% resolved</strong>
+              <span>${esc(_tDept(d.department, d.department))} (${d.totalComplaints} ${te ? 'మొత్తం' : 'total'}, ${d.overdueComplaints} ${te ? 'గడువు దాటినవి' : 'overdue'})</span>
+              <strong>${d.resolutionRatePercent}% ${te ? 'పరిష్కారం' : 'resolved'}</strong>
             </div>
             <div class="mun-bar-track"><div class="mun-bar-fill" style="width:${d.resolutionRatePercent}%;"></div></div>
           </div>
-        `).join('') : '<div class="rep-empty-box">No Kakinada complaints recorded across departments yet.</div>';
+        `).join('') : `<div class="rep-empty-box">${esc(_t('common.emptyState'))}</div>`;
       }
 
       // 7-Day Daily Trend
@@ -483,10 +518,10 @@
           <div class="rep-trend-row">
             <span class="rep-trend-date">${esc(t.date.slice(5))}</span>
             <div class="rep-trend-bars">
-              <div class="rep-trend-bar is-rec" style="width:${Math.round((t.received / maxVal) * 100)}%;" title="Received: ${t.received}"></div>
-              <div class="rep-trend-bar is-res" style="width:${Math.round((t.resolved / maxVal) * 100)}%;" title="Resolved: ${t.resolved}"></div>
+              <div class="rep-trend-bar is-rec" style="width:${Math.round((t.received / maxVal) * 100)}%;" title="${te ? 'వచ్చినవి' : 'Received'}: ${t.received}"></div>
+              <div class="rep-trend-bar is-res" style="width:${Math.round((t.resolved / maxVal) * 100)}%;" title="${te ? 'పరిష్కారం' : 'Resolved'}: ${t.resolved}"></div>
             </div>
-            <span class="rep-trend-nums">In: <strong>${t.received}</strong> / Out: <strong>${t.resolved}</strong></span>
+            <span class="rep-trend-nums">${te ? 'రాక:' : 'In:'} <strong>${t.received}</strong> / ${te ? 'పరిష్కారం:' : 'Out:'} <strong>${t.resolved}</strong></span>
           </div>
         `).join('') + `</div>`;
       }
@@ -497,10 +532,10 @@
         const hp = data.highPendingWards || [];
         hpBox.innerHTML = hp.length ? hp.map(w => `
           <div class="rep-mini-row">
-            <span><strong>Ward ${w.wardNumber}</strong> (${esc(w.corporatorName)})</span>
-            <span>Pending: <strong>${w.pendingComplaints}</strong> • Overdue: <strong style="color:var(--accent-danger);">${w.overdueComplaints}</strong></span>
+            <span><strong>${te ? 'వార్డు' : 'Ward'} ${w.wardNumber}</strong> (${esc(w.corporatorName)})</span>
+            <span>${te ? 'పెండింగ్:' : 'Pending:'} <strong>${w.pendingComplaints}</strong> • ${te ? 'గడువు దాటినవి:' : 'Overdue:'} <strong style="color:var(--accent-danger);">${w.overdueComplaints}</strong></span>
           </div>
-        `).join('') : '<div class="rep-empty-box">Zero pending ward backlog across all 66 Kakinada wards.</div>';
+        `).join('') : `<div class="rep-empty-box">${te ? 'మొత్తం 66 కాకినాడ వార్డులలో పెండింగ్ బాకీ లేదు.' : 'Zero pending ward backlog across all 66 Kakinada wards.'}</div>`;
       }
 
       // Recurring Civic Issues
@@ -509,19 +544,19 @@
         const rec = data.recurringIssues || [];
         recBox.innerHTML = rec.length ? rec.map(r => `
           <div class="rep-mini-row">
-            <span><strong>#${esc(r.id)}</strong> [W${esc(r.kmcWardNumber || '-')}] ${esc(r.title)}</span>
-            <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(r.id)}')">Inspect</button>
+            <span data-no-translate="true"><strong>#${esc(r.id)}</strong> [${te ? 'వా' : 'W'}${esc(r.kmcWardNumber || '-')}] ${esc(r.title)}</span>
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(r.id)}')">${te ? 'పరిశీలించండి' : 'Inspect'}</button>
           </div>
-        `).join('') : '<div class="rep-empty-box">No recurring or follow-up complaints flagged in Kakinada yet.</div>';
+        `).join('') : `<div class="rep-empty-box">${te ? 'కాకినాడలో పునరావృత సమస్యలు గుర్తించబడలేదు.' : 'No recurring or follow-up complaints flagged in Kakinada yet.'}</div>`;
       }
 
       const cntBadge = document.getElementById('mayorQueueCountBadge');
-      if (cntBadge) cntBadge.textContent = `${data.complaints.length} complaint(s)`;
+      if (cntBadge) cntBadge.textContent = te ? `${data.complaints.length} ఫిర్యాదులు` : `${data.complaints.length} complaint(s)`;
 
       const tbody = document.getElementById('mayorComplaintsTableBody');
       if (tbody) {
         if (!data.complaints.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:1.75rem; color:var(--text-secondary);">No Kakinada complaints match active city filters.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:1.75rem; color:var(--text-secondary);">${esc(_t('common.emptyState'))}</td></tr>`;
         } else {
           tbody.innerHTML = data.complaints.map(c => `
             <tr>
@@ -530,23 +565,23 @@
                 <div style="font-size:0.71rem; color:var(--text-secondary);">${esc(c.registeredAtIst)}</div>
               </td>
               <td>
-                <strong>Ward ${esc(c.kmcWardNumber || '—')}</strong>
-                <div style="font-size:0.72rem; color:var(--text-secondary);">${esc(c.corporatorName || 'Unassigned')}</div>
+                <strong>${te ? 'వార్డు' : 'Ward'} ${esc(c.kmcWardNumber || '—')}</strong>
+                <div style="font-size:0.72rem; color:var(--text-secondary);">${esc(c.corporatorName || (te ? 'కేటాయించబడలేదు' : 'Unassigned'))}</div>
               </td>
-              <td>
+              <td data-no-translate="true">
                 <div style="font-weight:700;">${esc(c.title)}</div>
                 <div style="font-size:0.74rem; color:var(--text-secondary);">📍 ${esc(c.location)}</div>
               </td>
               <td>
-                <div>${esc(c.deptName || c.department)}</div>
-                <div style="font-size:0.72rem; color:var(--text-secondary);">${esc(c.verifiedByOfficer || c.assignedWorker || 'Pending Officer')}</div>
+                <div>${esc(_tDept(c.department, c.deptName || c.department))}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary);">${esc(c.verifiedByOfficer || c.assignedWorker || (te ? 'అధికారి పెండింగ్' : 'Pending Officer'))}</div>
               </td>
               <td>
-                <span class="badge">${esc(String(c.status || 'pending').toUpperCase())}</span>
-                <span class="rep-sla-pill sla-${esc(c.slaState || 'WITHIN_SLA')}">${esc(c.slaState || 'WITHIN_SLA')}</span>
+                <span class="badge">${esc(_tStatus(c.status || 'pending'))}</span>
+                <span class="rep-sla-pill sla-${esc(c.slaState || 'WITHIN_SLA')}">${esc(_tStatus(String(c.slaState || 'within_sla').toLowerCase()))}</span>
               </td>
               <td>
-                <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(c.id)}')">🔍 Full History</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.openRepComplaintDetail('${esc(c.id)}')">🔍 ${esc(_t('corporator.inspectHistory', 'Inspect History'))}</button>
               </td>
             </tr>
           `).join('');
@@ -563,6 +598,7 @@
   window.renderMayorWardComparisonTable = function() {
     const tbody = document.getElementById('mayorWardComparisonBody');
     if (!tbody) return;
+    const te = _isTe();
     const term = (document.getElementById('mayorWardSearchInput')?.value || '').trim().toLowerCase();
     const list = mayorWardComparisonCache.filter(w => {
       if (!term) return true;
@@ -570,7 +606,7 @@
     });
     tbody.innerHTML = list.map(w => `
       <tr>
-        <td><strong>Ward ${w.wardNumber}</strong></td>
+        <td><strong>${te ? 'వార్డు' : 'Ward'} ${w.wardNumber}</strong></td>
         <td>${esc(w.corporatorName)}</td>
         <td>${w.totalComplaints}</td>
         <td>${w.pendingComplaints}</td>
@@ -595,39 +631,50 @@
       const tEl = document.getElementById('repCompDetailTitle');
       const sEl = document.getElementById('repCompDetailSub');
       const bEl = document.getElementById('repCompDetailBody');
-      if (tEl) tEl.textContent = `Complaint #${c.id} — ${c.title}`;
-      if (sEl) sEl.textContent = `Kakinada Ward ${c.kmcWardNumber || '—'} • Corporator: ${c.corporatorName || 'N/A'} • Status: ${c.status}`;
+      const te = _isTe();
+      if (tEl) {
+        tEl.setAttribute('data-no-translate', 'true');
+        tEl.textContent = `${te ? 'ఫిర్యాదు' : 'Complaint'} #${c.id} — ${c.title}`;
+      }
+      if (sEl) {
+        sEl.setAttribute('data-no-translate', 'true');
+        const wardLbl = te ? `కాకినాడ వార్డు ${c.kmcWardNumber || '—'}` : `Kakinada Ward ${c.kmcWardNumber || '—'}`;
+        const corpLbl = _t('common.corporator', 'Corporator');
+        const stLbl = _tStatus(c.status);
+        sEl.textContent = `${wardLbl} • ${corpLbl}: ${c.corporatorName || 'N/A'} • ${te ? 'స్థితి' : 'Status'}: ${stLbl}`;
+      }
 
       const escsHtml = (c.escalations || []).length
-        ? c.escalations.map(e => `<div class="rep-mini-row"><span>🚨 ${esc(e.escalationLevel)} (${esc(e.hoursElapsed)}h)</span><span>${fmtDate(e.escalationTimestamp)}</span></div>`).join('')
-        : '<div style="font-size:0.78rem; color:var(--text-secondary);">No 48-hour SLA escalations triggered.</div>';
+        ? c.escalations.map(e => `<div class="rep-mini-row"><span>🚨 ${esc(e.escalationLevel)} (${esc(e.hoursElapsed)}${te ? 'గం' : 'h'})</span><span>${fmtDate(e.escalationTimestamp)}</span></div>`).join('')
+        : `<div style="font-size:0.78rem; color:var(--text-secondary);">${esc(te ? '48 గంటల SLA ఎస్కలేషన్లు ఇంకా నమోదు కాలేదు.' : 'No 48-hour SLA escalations triggered.')}</div>`;
 
       const auditsHtml = (c.auditTrail || []).length
         ? c.auditTrail.map(a => `<div class="rep-mini-row"><span><strong>${esc(a.actionType)}</strong> (${esc(a.officer)}): ${esc(a.supervisorNotes || '')}</span><span>${fmtDate(a.timestamp)}</span></div>`).join('')
-        : '<div style="font-size:0.78rem; color:var(--text-secondary);">No audit events logged yet.</div>';
+        : `<div style="font-size:0.78rem; color:var(--text-secondary);">${esc(te ? 'ఇంకా ఆడిట్ అంశాలు నమోదు కాలేదు.' : 'No audit events logged yet.')}</div>`;
 
       const commentsHtml = (c.comments || []).length
-        ? c.comments.map(cm => `<div class="rep-mini-row"><span><strong>${esc(cm.author)}:</strong> ${esc(cm.text)}</span><span>${esc(cm.time || '')}</span></div>`).join('')
-        : '<div style="font-size:0.78rem; color:var(--text-secondary);">No timeline notes recorded.</div>';
+        ? c.comments.map(cm => `<div class="rep-mini-row"><span><strong>${esc(cm.author)}:</strong> <span data-no-translate="true">${esc(cm.text)}</span></span><span>${esc(cm.time || '')}</span></div>`).join('')
+        : `<div style="font-size:0.78rem; color:var(--text-secondary);">${esc(te ? 'ప్రగతి గమనికలు ఇంకా నమోదు కాలేదు.' : 'No timeline notes recorded.')}</div>`;
 
       if (bEl) {
+        const origBadge = _t('common.originalSubmissionTag', 'Original Citizen Submission');
         bEl.innerHTML = `
           <div class="rep-detail-grid">
-            <div><span>Ward &amp; Corporator</span><strong>Ward ${esc(c.kmcWardNumber || '—')} • ${esc(c.corporatorName || 'N/A')}</strong></div>
-            <div><span>Department</span><strong>${esc(c.deptName || c.department)}</strong></div>
-            <div><span>Assigned Officer / Squad</span><strong>${esc(c.verifiedByOfficer || c.assignedWorker || 'Pending Assignment')}</strong></div>
-            <div><span>Registered (IST)</span><strong>${esc(c.registeredAtIst)}</strong></div>
-            <div><span>48h SLA Deadline (IST)</span><strong>${esc(c.slaDeadlineIst)}</strong></div>
-            <div><span>SLA State</span><strong>${esc(c.slaState)}</strong></div>
+            <div><span>${esc(te ? 'వార్డు & కార్పొరేటర్' : 'Ward & Corporator')}</span><strong>${esc(_t('common.ward', 'Ward'))} ${esc(c.kmcWardNumber || '—')} • ${esc(c.corporatorName || 'N/A')}</strong></div>
+            <div><span>${esc(te ? 'విభాగం' : 'Department')}</span><strong>${esc(_tDept(c.department, c.deptName || c.department))}</strong></div>
+            <div><span>${esc(te ? 'నియమించబడిన అధికారి / బృందం' : 'Assigned Officer / Squad')}</span><strong>${esc(c.verifiedByOfficer || c.assignedWorker || _t('common.pendingAssignment', 'Pending Assignment'))}</strong></div>
+            <div><span>${esc(te ? 'నమోదు సమయం (IST)' : 'Registered (IST)')}</span><strong>${esc(c.registeredAtIst)}</strong></div>
+            <div><span>${esc(te ? '48 గం SLA గడువు (IST)' : '48h SLA Deadline (IST)')}</span><strong>${esc(c.slaDeadlineIst)}</strong></div>
+            <div><span>${esc(te ? 'SLA స్థితి' : 'SLA State')}</span><strong>${esc(c.slaState)}</strong></div>
           </div>
           <div class="rep-detail-block">
-            <h4>Complaint Description &amp; Location</h4>
-            <p>${esc(c.description)}</p>
-            <div style="font-size:0.78rem; color:var(--text-secondary);">📍 ${esc(c.location)}</div>
+            <h4>${esc(te ? 'ఫిర్యాదు వివరణ & ప్రదేశం' : 'Complaint Description & Location')} <span style="font-size:0.7rem; font-weight:600; color:var(--text-secondary);">(${esc(origBadge)})</span></h4>
+            <p data-no-translate="true">${esc(c.description)}</p>
+            <div data-no-translate="true" style="font-size:0.78rem; color:var(--text-secondary);">📍 ${esc(c.location)}</div>
           </div>
-          <div class="rep-detail-block"><h4>48-Hour SLA Escalation Records</h4>${escsHtml}</div>
-          <div class="rep-detail-block"><h4>Progress Timeline Notes</h4>${commentsHtml}</div>
-          <div class="rep-detail-block"><h4>Accountability Audit Trail</h4>${auditsHtml}</div>
+          <div class="rep-detail-block"><h4>${esc(te ? '48 గంటల SLA ఎస్కలేషన్ రికార్డులు' : '48-Hour SLA Escalation Records')}</h4>${escsHtml}</div>
+          <div class="rep-detail-block"><h4>${esc(te ? 'ప్రగతి కాలక్రమ గమనికలు' : 'Progress Timeline Notes')}</h4>${commentsHtml}</div>
+          <div class="rep-detail-block"><h4>${esc(te ? 'జవాబుదారీతనం ఆడిట్ ట్రైల్' : 'Accountability Audit Trail')}</h4>${auditsHtml}</div>
         `;
       }
       window.openModal('repComplaintDetailModal');
@@ -642,7 +689,10 @@
       const data = await resp.json();
       if (resp.ok && data.success) {
         if (typeof window.showToast === 'function') {
-          window.showToast(`48h SLA audit checked ${data.checked} active tickets — ${data.newEscalations} new escalation(s).`, 'reward', '🚨');
+          const msg = _isTe()
+            ? `48 గం SLA తనిఖీ: ${data.checked} చురుకైన ఫిర్యాదులు — ${data.newEscalations} కొత్త ఎస్కలేషన్(లు).`
+            : `48h SLA audit checked ${data.checked} active tickets — ${data.newEscalations} new escalation(s).`;
+          window.showToast(msg, 'reward', '🚨');
         }
         await window.syncMunicipalPerspectiveFromAuth(true);
       }
@@ -662,43 +712,51 @@
       }
       const reports = data.reports || [];
       if (!reports.length) {
-        el.innerHTML = '<div class="rep-empty-box">No daily reports archived yet for this perspective. Use Generate above or wait for the 08:00 AM IST scheduler.</div>';
+        el.innerHTML = `<div class="rep-empty-box">${esc(_t('report.noReports', 'No daily reports archived yet for this perspective.'))}</div>`;
         return;
       }
+      const te = _isTe();
+      reports.forEach(r => { repReportsCache[r.id] = r; });
       el.innerHTML = reports.map(r => {
         const m = (r.summary && r.summary.metrics) || {};
         const mailDel = (r.deliveries || []).find(d => d.channel === 'EMAIL');
         const mailTxt = mailDel
           ? (mailDel.deliveryStatus === 'SENT'
-              ? '✅ Email Sent'
+              ? (te ? '✅ ఈమెయిల్ పంపబడింది' : '✅ Email Sent')
               : (mailDel.deliveryStatus === 'SKIPPED_NOT_CONFIGURED'
-                  ? '⚙️ Email Requires SMTP Config'
+                  ? (te ? '⚙️ SMTP కాన్ఫిగరేషన్ అవసరం' : '⚙️ Email Requires SMTP Config')
                   : (mailDel.deliveryStatus === 'RETRY_PENDING'
-                      ? '⏳ Queued / Retry Pending'
+                      ? (te ? '⏳ క్యూలో ఉంది / మళ్లీ ప్రయత్నం' : '⏳ Queued / Retry Pending')
                       : `⚠️ Email ${mailDel.deliveryStatus}: ${mailDel.failureReason || ''}`)))
-          : 'In-App Archived';
+          : (te ? 'యాప్‌లో భద్రపరచబడింది' : 'In-App Archived');
+        const repBadge = r.reportType === 'MAYOR_CITY'
+          ? (te ? `👑 ${_t('report.consolidatedCityReport')}` : '👑 City Consolidated')
+          : (te ? `🏛️ వార్డు ${r.wardNumber} నివేదిక` : `🏛️ Ward ${r.wardNumber}`);
         return `
           <div class="rep-item-card">
             <div class="rep-item-top">
               <div>
-                <span class="rep-role-static-pill">${r.reportType === 'MAYOR_CITY' ? '👑 City Consolidated' : `🏛️ Ward ${r.wardNumber}`}</span>
+                <span class="rep-role-static-pill">${esc(repBadge)}</span>
                 <strong class="rep-item-id">${esc(r.reportDate)}</strong>
                 <span style="font-size:0.74rem; color:var(--text-secondary);">(${esc(r.periodStartIst)} → ${esc(r.periodEndIst)})</span>
               </div>
-              <button type="button" class="btn btn-sm btn-primary" onclick="window.downloadDailyReportPdf('${esc(r.id)}')">📥 Download PDF</button>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" onclick="window.downloadDailyReportPdf('${esc(r.id)}')">📥 ${esc(_t('report.downloadPdf', 'Download Official PDF'))}</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="window.openBilingualReportPrintView('${esc(r.id)}')">🖨️ ${esc(_t('report.printTeluguPdf', 'Print / Save Telugu Report PDF'))}</button>
+              </div>
             </div>
             <div class="rep-report-kpis">
-              <span>Day Received: <strong>${m.receivedToday || 0}</strong></span>
-              <span>Day Resolved: <strong>${m.resolvedOnReportDay || 0}</strong></span>
-              <span>Pending Now: <strong>${m.pendingComplaints || 0}</strong></span>
-              <span>In Progress: <strong>${m.inProgressComplaints || 0}</strong></span>
-              <span>Overdue: <strong>${m.overdueComplaints || 0}</strong></span>
-              <span>48h Escalations: <strong>${m.escalatedComplaints || 0}</strong></span>
-              <span>Res. Rate: <strong>${m.resolutionRatePercent || 0}%</strong></span>
+              <span>${esc(_t('report.receivedOnDay', 'Received on Reporting Day'))}: <strong>${m.receivedToday || 0}</strong></span>
+              <span>${esc(_t('report.resolvedOnDay', 'Resolved on Reporting Day'))}: <strong>${m.resolvedOnReportDay || 0}</strong></span>
+              <span>${esc(_t('report.pendingNow', 'Currently Pending'))}: <strong>${m.pendingComplaints || 0}</strong></span>
+              <span>${esc(_t('kpi.inProgress', 'In Progress'))}: <strong>${m.inProgressComplaints || 0}</strong></span>
+              <span>${esc(_t('kpi.overdue', 'Overdue (>48h)'))}: <strong>${m.overdueComplaints || 0}</strong></span>
+              <span>${esc(_t('report.slaBreached', '48h Escalated'))}: <strong>${m.escalatedComplaints || 0}</strong></span>
+              <span>${esc(_t('kpi.resolutionRate', 'Resolution Rate'))}: <strong>${m.resolutionRatePercent || 0}%</strong></span>
             </div>
             <div class="rep-item-foot">
-              <span>Generated: ${fmtDate(r.generatedAt)} (${esc(r.generatedTrigger || 'SCHEDULER')})</span>
-              <span>Delivery: <strong>${esc(mailTxt)}</strong></span>
+              <span>${esc(_t('report.generatedAt', 'Generated'))}: ${fmtDate(r.generatedAt)} (${esc(r.generatedTrigger || 'SCHEDULER')})</span>
+              <span>${esc(_t('report.deliveryStatus', 'Delivery'))}: <strong>${esc(mailTxt)}</strong></span>
             </div>
           </div>
         `;
@@ -735,7 +793,8 @@
       const headers = {};
       const token = (typeof window.auth !== 'undefined' && window.auth.getToken) ? window.auth.getToken() : null;
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      const resp = await fetch(`/api/reports/daily/${encodeURIComponent(reportId)}/pdf`, { headers });
+      const langParam = encodeURIComponent(_lang());
+      const resp = await fetch(`/api/reports/daily/${encodeURIComponent(reportId)}/pdf?lang=${langParam}`, { headers });
       if (!resp.ok) {
         const err = await resp.json().catch(() => ({}));
         if (typeof window.showToast === 'function') window.showToast(err.error || 'PDF download failed.', 'error', '⚠️');
@@ -745,12 +804,55 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${reportId}.pdf`;
+      a.download = `${reportId}_${_lang()}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch (e) {}
+  };
+
+  window.openBilingualReportPrintView = function(reportId) {
+    const r = repReportsCache[reportId];
+    if (!r) {
+      window.downloadDailyReportPdf(reportId);
+      return;
+    }
+    const te = _isTe();
+    const m = (r.summary && r.summary.metrics) || {};
+    const title = r.reportType === 'MAYOR_CITY'
+      ? (te ? 'కాకినాడ మున్సిపల్ కార్పొరేషన్ — సమగ్ర మేయర్ రోజువారీ నివేదిక' : 'Kakinada Municipal Corporation — Mayor Consolidated Daily Report')
+      : (te ? `కాకినాడ మున్సిపల్ కార్పొరేషన్ — వార్డు ${r.wardNumber} రోజువారీ నివేదిక` : `Kakinada Municipal Corporation — Ward ${r.wardNumber} Daily Report`);
+    const subTitle = r.reportType === 'MAYOR_CITY'
+      ? `${te ? 'గౌరవ మేయర్' : 'Mayor'}: ${(r.summary && r.summary.mayorName) || 'Akula Bhavani'} | ${te ? 'మొత్తం 66 వార్డులు' : 'All 66 Wards'}`
+      : `${te ? 'కార్పొరేటర్' : 'Corporator'}: ${(r.summary && r.summary.corporatorName) || ''} | ${te ? 'మేయర్' : 'Mayor'}: Akula Bhavani`;
+    const w = window.open('', '_blank', 'width=860,height=920');
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html><html lang="${esc(_lang())}"><head><meta charset="UTF-8"><title>${esc(title)}</title>
+      <style>body{font-family:'Plus Jakarta Sans','Noto Sans Telugu',sans-serif;padding:28px;color:#0f172a;line-height:1.55;}
+      .hdr{background:#0b3b75;color:#fff;padding:18px 22px;border-radius:10px;border-bottom:4px solid #f59e0b;}
+      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0;}
+      .kpi{border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f8fafc;}
+      .kpi small{display:block;color:#475569;font-size:12px;} .kpi strong{font-size:20px;color:#0b3b75;}
+      table{width:100%;border-collapse:collapse;margin-top:12px;} th,td{border:1px solid #cbd5e1;padding:7px 9px;font-size:12px;text-align:left;} th{background:#eff6ff;}</style></head>
+      <body>
+        <div class="hdr"><h2 style="margin:0 0 4px;">${esc(title)}</h2><div>${esc(subTitle)}</div><small>${esc(_t('report.reportingDay'))}: ${esc(r.reportDate)} (${esc(r.periodStartIst)} → ${esc(r.periodEndIst)})</small></div>
+        <div class="grid">
+          <div class="kpi"><small>${esc(_t('report.receivedOnDay'))}</small><strong>${m.receivedToday || 0}</strong></div>
+          <div class="kpi"><small>${esc(_t('report.resolvedOnDay'))}</small><strong>${m.resolvedOnReportDay || 0}</strong></div>
+          <div class="kpi"><small>${esc(_t('report.pendingNow'))}</small><strong>${m.pendingComplaints || 0}</strong></div>
+          <div class="kpi"><small>${esc(_t('kpi.overdue'))}</small><strong>${m.overdueComplaints || 0}</strong></div>
+          <div class="kpi"><small>${esc(_t('report.slaBreached'))}</small><strong>${m.escalatedComplaints || 0}</strong></div>
+          <div class="kpi"><small>${esc(_t('kpi.resolutionRate'))}</small><strong>${m.resolutionRatePercent || 0}%</strong></div>
+        </div>
+        <h3>${te ? 'విభాగాల వారీ సారాంశం' : 'Department Breakdown'}</h3>
+        <table><thead><tr><th>${esc(_t('common.department'))}</th><th>${esc(_t('kpi.totalComplaints'))}</th></tr></thead><tbody>
+          ${((r.summary && r.summary.departmentBreakdown) || []).map(d => `<tr><td>${esc(_tDept(d.department, d.department))}</td><td>${d.count}</td></tr>`).join('') || `<tr><td colspan="2">${esc(_t('common.emptyState'))}</td></tr>`}
+        </tbody></table>
+        <p style="margin-top:18px;font-size:12px;color:#475569;">Report ID: ${esc(r.id)} • ${esc(_t('report.generatedAt'))}: ${esc(fmtDate(r.generatedAt))}</p>
+        <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
+      </body></html>`);
+    w.document.close();
   };
 
   window.refreshRepNotificationsBadge = async function() {
@@ -774,10 +876,11 @@
     try {
       const resp = await fetch('/api/notifications', { headers: getAuthHeaders() });
       const data = await resp.json();
-      if (scopeEl) scopeEl.textContent = `Role Perspective: ${data.activeRole || 'MUNICIPAL'} • Unread: ${data.unreadCount || 0}`;
+      const te = _isTe();
+      if (scopeEl) scopeEl.textContent = te ? `పాత్ర: ${getRoleLabel(data.activeRole || 'MUNICIPAL')} • చదవనివి: ${data.unreadCount || 0}` : `Role Perspective: ${data.activeRole || 'MUNICIPAL'} • Unread: ${data.unreadCount || 0}`;
       const items = data.notifications || [];
       if (!items.length) {
-        if (listEl) listEl.innerHTML = '<div class="rep-empty-box">No notifications recorded for this role yet.</div>';
+        if (listEl) listEl.innerHTML = `<div class="rep-empty-box">${esc(_t('notifications.empty', 'No notifications recorded for this role yet.'))}</div>`;
         return;
       }
       if (listEl) {
@@ -785,7 +888,7 @@
           <div class="rep-item-card ${n.isRead ? 'is-read' : 'is-unread'}">
             <div class="rep-item-top">
               <div>
-                <span class="rep-sev-chip sev-${esc(n.severity)}">${esc(String(n.severity || 'medium').toUpperCase())}</span>
+                <span class="rep-sev-chip sev-${esc(n.severity)}">${esc(_tSev(n.severity || 'medium'))}</span>
                 <strong>${esc(n.title)}</strong>
               </div>
               <span class="rep-time-meta">${fmtDate(n.createdAt)}</span>
@@ -793,10 +896,10 @@
             <div class="rep-item-desc">${esc(n.message)}</div>
             <div class="rep-item-foot">
               <div>
-                ${n.relatedIssueId ? `<button type="button" class="btn btn-sm btn-outline" onclick="window.closeModal('repNotificationModal'); window.openRepComplaintDetail('${esc(n.relatedIssueId)}')">Inspect #${esc(n.relatedIssueId)}</button>` : ''}
-                ${n.relatedReportId ? `<button type="button" class="btn btn-sm btn-outline" onclick="window.downloadDailyReportPdf('${esc(n.relatedReportId)}')">📥 Report PDF</button>` : ''}
+                ${n.relatedIssueId ? `<button type="button" class="btn btn-sm btn-outline" onclick="window.closeModal('repNotificationModal'); window.openRepComplaintDetail('${esc(n.relatedIssueId)}')">${esc(_t('notifications.viewComplaint', 'Inspect'))} #${esc(n.relatedIssueId)}</button>` : ''}
+                ${n.relatedReportId ? `<button type="button" class="btn btn-sm btn-outline" onclick="window.downloadDailyReportPdf('${esc(n.relatedReportId)}')">📥 ${esc(_t('notifications.downloadReport', 'Report PDF'))}</button>` : ''}
               </div>
-              ${!n.isRead ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.markRepNotificationRead('${esc(n.id)}')">Mark Read</button>` : '<span style="font-size:0.72rem; color:var(--text-muted);">✓ Read</span>'}
+              ${!n.isRead ? `<button type="button" class="btn btn-sm btn-primary" onclick="window.markRepNotificationRead('${esc(n.id)}')">${esc(_t('notifications.markRead', 'Mark Read'))}</button>` : `<span style="font-size:0.72rem; color:var(--text-muted);">✓ ${esc(_t('notifications.read', 'Read'))}</span>`}
             </div>
           </div>
         `).join('');

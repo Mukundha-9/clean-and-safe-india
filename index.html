@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="css/iot-simulation.css?v=7.0">
   <link rel="stylesheet" href="css/auth.css?v=7.0">
   <link rel="stylesheet" href="css/responsive.css?v=27.0.0">
-  <link rel="stylesheet" href="css/theme.css?v=47.0.0">
+  <link rel="stylesheet" href="css/theme.css?v=52.0.0">
   <link rel="stylesheet" href="css/civic-chatbot.css?v=51.0.0">
 
   <script>
@@ -125,12 +125,16 @@
       <div class="gov-masthead-brand">
         <img src="assets/logo.png" alt="Smart Civic Connect Official Emblem" class="gov-masthead-logo">
         <div>
-          <div class="gov-masthead-title">Smart Civic Connect</div>
-          <div class="gov-masthead-sub">Kakinada Municipal Corporation • Civic Grievance &amp; GIS Command</div>
+          <div class="gov-masthead-title" data-i18n="common.appName">Smart Civic Connect</div>
+          <div class="gov-masthead-sub" data-i18n="auth.mastheadSub">Kakinada Municipal Corporation • Civic Grievance &amp; GIS Command</div>
         </div>
       </div>
       <div class="gov-masthead-actions">
-        <span class="gov-env-pill">66 Wards • Official Portal</span>
+        <span class="gov-env-pill" data-i18n="auth.officialBadge">66 Wards • Official Portal</span>
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
         <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
           <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
           <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
@@ -148,45 +152,45 @@
     <div class="auth-gateway-container">
       <!-- Left Column: Government Presentation & Architecture Overview -->
       <section class="gov-overview-column" aria-label="Platform Overview">
-        <div class="gov-eyebrow-pill">
-          <span>🏛️</span> Digital Public Governance • Kakinada Municipal Corporation
+        <div class="gov-eyebrow-pill" data-i18n="auth.eyebrow">
+          Digital Public Governance • Kakinada Municipal Corporation
         </div>
-        <h1 class="gov-hero-headline">From Civic Complaints to <span>Intelligent Action.</span></h1>
-        <p class="gov-hero-lead">
+        <h1 class="gov-hero-headline" data-i18n="auth.heroTitle">From Civic Complaints to Intelligent Action.</h1>
+        <p class="gov-hero-lead" data-i18n="auth.heroLead">
           An integrated municipal grievance, GIS jurisdiction, and field-operations platform enabling transparent citizen reporting, advisory AI structuring, deterministic 48-hour SLA routing, and verified on-ground resolution across all 66 Kakinada wards.
         </p>
 
         <div class="gov-highlights-grid">
           <div class="gov-highlight-card">
-            <div class="gov-hc-title"><span>🧠</span> Advisory AI Triage (Qwen2.5:3B)</div>
-            <p class="gov-hc-desc">Interprets natural-language complaints into structured category, location, and severity cues while keeping deterministic civic routing in human &amp; rule authority.</p>
+            <div class="gov-hc-title"><span>🧠</span> <span data-i18n="auth.card1Title">Advisory AI Triage (Qwen2.5:3B)</span></div>
+            <p class="gov-hc-desc" data-i18n="auth.card1Desc">Interprets natural-language complaints into structured category, location, and severity cues while keeping deterministic civic routing in human &amp; rule authority.</p>
           </div>
           <div class="gov-highlight-card">
-            <div class="gov-hc-title"><span>🛰️</span> KMC 66-Ward &amp; GPS Mapping</div>
-            <p class="gov-hc-desc">Associates complaints with KMC limits, Ward 1–66 Corporators, and Mayor Akula Bhavani via Demo Manual Ward Selection (auto-GIS polygon ready).</p>
+            <div class="gov-hc-title"><span>🛰️</span> <span data-i18n="auth.card2Title">KMC 66-Ward &amp; GPS Mapping</span></div>
+            <p class="gov-hc-desc" data-i18n="auth.card2Desc">Associates complaints with KMC limits, Ward 1–66 Corporators, and Mayor Akula Bhavani via Demo Manual Ward Selection (auto-GIS polygon ready).</p>
           </div>
           <div class="gov-highlight-card">
-            <div class="gov-hc-title"><span>👷</span> Squad Coordination &amp; Evidence</div>
-            <p class="gov-hc-desc">Dedicated Municipal Officer &amp; Field Worker portals track dispatch, GPS arrival, before/after resolution photos, and official sign-off.</p>
+            <div class="gov-hc-title"><span>👷</span> <span data-i18n="auth.card3Title">Squad Coordination &amp; Evidence</span></div>
+            <p class="gov-hc-desc" data-i18n="auth.card3Desc">Dedicated Municipal Officer &amp; Field Worker portals track dispatch, GPS arrival, before/after resolution photos, and official sign-off.</p>
           </div>
           <div class="gov-highlight-card">
-            <div class="gov-hc-title"><span>📈</span> Auditability &amp; Recurrence</div>
-            <p class="gov-hc-desc">Real-time SLA timers, repeat-incident linkage, and municipal audit logs highlight high-priority zones from verified database records.</p>
+            <div class="gov-hc-title"><span>📈</span> <span data-i18n="auth.card4Title">Auditability &amp; Recurrence</span></div>
+            <p class="gov-hc-desc" data-i18n="auth.card4Desc">Real-time SLA timers, repeat-incident linkage, and municipal audit logs highlight high-priority zones from verified database records.</p>
           </div>
         </div>
 
         <div class="gov-pipeline-card">
-          <div class="gov-pipeline-label">End-to-End Civic Accountability Workflow</div>
+          <div class="gov-pipeline-label" data-i18n="auth.pipelineLabel">End-to-End Civic Accountability Workflow</div>
           <div class="gov-pipeline-steps">
-            <span class="gov-pipe-step"><strong>1.</strong> Citizen Report &amp; Map Pin</span>
+            <span class="gov-pipe-step" data-i18n="auth.step1">1. Citizen Report &amp; Map Pin</span>
             <span class="gov-pipe-arrow">→</span>
-            <span class="gov-pipe-step"><strong>2.</strong> AI Advisory Parse</span>
+            <span class="gov-pipe-step" data-i18n="auth.step2">2. AI Advisory Parse</span>
             <span class="gov-pipe-arrow">→</span>
-            <span class="gov-pipe-step"><strong>3.</strong> Dept &amp; 48h SLA Lock</span>
+            <span class="gov-pipe-step" data-i18n="auth.step3">3. Dept &amp; 48h SLA Lock</span>
             <span class="gov-pipe-arrow">→</span>
-            <span class="gov-pipe-step"><strong>4.</strong> Squad Proof Upload</span>
+            <span class="gov-pipe-step" data-i18n="auth.step4">4. Squad Proof Upload</span>
             <span class="gov-pipe-arrow">→</span>
-            <span class="gov-pipe-step"><strong>5.</strong> Officer Verification</span>
+            <span class="gov-pipe-step" data-i18n="auth.step5">5. Officer Verification</span>
           </div>
         </div>
       </section>
@@ -200,56 +204,56 @@
             <img src="assets/logo.png" alt="Clean &amp; Safe India Logo" class="auth-logo-img">
           </div>
           <div class="auth-brand-text">
-            <h2>Smart Civic Connect</h2>
-            <p>Kakinada Municipal Portal • Secure Sign-In</p>
+            <h2 data-i18n="auth.portalTitle">Smart Civic Connect</h2>
+            <p data-i18n="auth.portalSub">Kakinada Municipal Portal • Secure Sign-In</p>
           </div>
         </div>
       <!-- Department Selector Tabs -->
       <div class="auth-dept-tabs">
         <button class="auth-tab-btn active" data-dept="citizen" onclick="window.switchAuthDeptTab('citizen')">
           <span style="font-size: 1.25rem;">📱</span>
-          <span>Citizen Portal</span>
+          <span data-i18n="auth.tabCitizen">Citizen Portal</span>
         </button>
         <button class="auth-tab-btn" data-dept="municipal" onclick="window.switchAuthDeptTab('municipal')">
           <span style="font-size: 1.25rem;">🏛️</span>
-          <span>Municipal Admin</span>
+          <span data-i18n="auth.tabMunicipal">Municipal Admin</span>
         </button>
         <button class="auth-tab-btn" data-dept="food" onclick="window.switchAuthDeptTab('food')">
           <span style="font-size: 1.25rem;">🍲</span>
-          <span>Food Safety</span>
+          <span data-i18n="auth.tabFood">Food Safety</span>
         </button>
       </div>
 
       <!-- Department Context Header -->
       <div class="auth-header-info">
-        <h2 id="authCardHeaderTitle">Citizen Portal Login</h2>
-        <p id="authCardHeaderDesc">Report civic issues, track 48h SLA & earn citizen credits</p>
+        <h2 id="authCardHeaderTitle" data-i18n="auth.loginHeaderCitizen">Citizen Portal Login</h2>
+        <p id="authCardHeaderDesc" data-i18n="auth.loginDescCitizen">Report civic issues, track 48h SLA &amp; earn citizen credits</p>
       </div>
 
       <!-- Citizen Sub-Mode Toggle (Sign In vs Register with OTP) -->
       <div id="citizenAuthSubModeToggle" style="display: flex; gap: 6px; background: rgba(2, 6, 23, 0.7); padding: 4px; border-radius: 10px; margin-bottom: 1.25rem; border: 1px solid rgba(255, 255, 255, 0.08);">
         <button type="button" class="auth-submode-btn active" id="citizenSubModeSignInBtn" onclick="window.switchCitizenAuthSubMode('signin')" style="flex: 1; padding: 0.55rem; font-size: 0.8rem; font-weight: 700; border: none; border-radius: 8px; background: #10b981; color: #060911; cursor: pointer; transition: all 0.2s;">
-          🔑 Sign In
+          🔑 <span data-i18n="auth.subSignIn">Sign In</span>
         </button>
         <button type="button" class="auth-submode-btn" id="citizenSubModeRegisterBtn" onclick="window.switchCitizenAuthSubMode('register')" style="flex: 1; padding: 0.55rem; font-size: 0.8rem; font-weight: 700; border: none; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; transition: all 0.2s;">
-          📝 Register with OTP (+20 Credits)
+          📝 <span data-i18n="auth.subRegisterOtp">Register with OTP (+20 Credits)</span>
         </button>
       </div>
 
       <!-- Municipal Sub-Mode Toggle (Municipal Admin vs Field Squad / Worker) -->
       <div id="municipalAuthSubModeToggle" style="display: none; gap: 6px; background: rgba(2, 6, 23, 0.7); padding: 4px; border-radius: 10px; margin-bottom: 1.25rem; border: 1px solid rgba(255, 255, 255, 0.08);">
         <button type="button" class="auth-submode-btn active" id="municipalSubModeAdminBtn" onclick="window.switchMunicipalAuthSubMode('admin')" style="flex: 1; padding: 0.55rem; font-size: 0.8rem; font-weight: 700; border: none; border-radius: 8px; background: #38bdf8; color: #060911; cursor: pointer; transition: all 0.2s;">
-          🏛️ Municipal Admin
+          🏛️ <span data-i18n="auth.subMunAdmin">Municipal Admin</span>
         </button>
         <button type="button" class="auth-submode-btn" id="municipalSubModeWorkerBtn" onclick="window.switchMunicipalAuthSubMode('worker')" style="flex: 1; padding: 0.55rem; font-size: 0.8rem; font-weight: 700; border: none; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; transition: all 0.2s;">
-          👷 Field Squad / Worker
+          👷 <span data-i18n="auth.subWorker">Field Squad / Worker</span>
         </button>
       </div>
 
       <!-- MODE 1: SECURE SIGN IN FORM (Returning Citizens & Officers) -->
       <form id="authLoginForm">
         <div class="auth-form-group">
-          <label class="auth-label">Your Email ID (Personal / Official):</label>
+          <label class="auth-label" data-i18n="auth.emailLabel">Your Email ID (Personal / Official):</label>
           <div class="auth-input-wrapper">
             <span class="auth-input-icon">✉️</span>
             <input type="email" id="authEmailInput" class="auth-input" placeholder="e.g. yourname@gmail.com" required>
@@ -257,7 +261,7 @@
         </div>
 
         <div class="auth-form-group">
-          <label class="auth-label">Secure Access Password:</label>
+          <label class="auth-label" data-i18n="auth.passwordLabel">Secure Access Password:</label>
           <div class="auth-input-wrapper">
             <span class="auth-input-icon">🔒</span>
             <input type="password" id="authPasswordInput" class="auth-input" placeholder="Enter your secure password" required>
@@ -265,11 +269,11 @@
         </div>
 
         <button type="submit" id="authSubmitBtn" class="auth-btn-submit btn-dept-citizen">
-          <span>🚀</span> Login to Citizen Portal
+          <span>🚀</span> <span data-i18n="auth.btnLoginCitizen">Login to Citizen Portal</span>
         </button>
 
         <div id="citizenRegisterHintLink" style="text-align: center; margin-top: 0.85rem; font-size: 0.78rem; color: #94a3b8;">
-          First time here? <a href="javascript:void(0)" onclick="window.switchCitizenAuthSubMode('register')" style="color: #34d399; font-weight: 700; text-decoration: none;">Register with OTP (+20 Credits) →</a>
+          <span data-i18n="auth.firstTimeText">First time here?</span> <a href="javascript:void(0)" onclick="window.switchCitizenAuthSubMode('register')" style="color: #34d399; font-weight: 700; text-decoration: none;" data-i18n="auth.registerLink">Register with OTP (+20 Credits) →</a>
         </div>
       </form>
 
@@ -345,23 +349,23 @@
       <div class="demo-autofill-helper">
         <div style="display: flex; align-items: center; gap: 0.4rem;">
           <span>⚡</span>
-          <span>Demo Account: <strong id="demoCredsEmail" style="color: var(--text-bright);">citizen@civictech.in</strong></span>
+          <span><span data-i18n="auth.demoAccountLabel">Demo Account:</span> <strong id="demoCredsEmail" style="color: var(--text-bright);">citizen@civictech.in</strong></span>
         </div>
-        <button type="button" class="demo-autofill-btn" onclick="window.fillDemoCredentials()">
+        <button type="button" class="demo-autofill-btn" onclick="window.fillDemoCredentials()" data-i18n="auth.autoFillBtn">
           Auto-Fill
         </button>
       </div>
 
       <!-- Municipal Role Quick-Fill Bar (Visible in Municipal Admin Login Mode) -->
       <div id="municipalRoleQuickSelect" class="mun-role-quick-bar" style="display: none;">
-        <div class="mun-rq-label">Authorized KMC Role Accounts (Single Municipal Login):</div>
+        <div class="mun-rq-label" data-i18n="auth.kmcRoleBarLabel">Authorized KMC Role Accounts (Single Municipal Login):</div>
         <div class="mun-rq-pills">
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ Municipal Officer</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward12.corporator@kakinadamc.gov.in')">🏛️ Corporator (W12)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ Corporator (W27)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 Mayor (KMC)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 Dual Role (W27+Mayor)</button>
-          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ All 3 Roles</button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('admin@municipality.gov.in')">🛡️ <span data-i18n="auth.roleMo">Municipal Officer</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward12.corporator@kakinadamc.gov.in')">🏛️ <span data-i18n="auth.roleW12">Corporator (W12)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('ward27.corporator@kakinadamc.gov.in')">🏛️ <span data-i18n="auth.roleW27">Corporator (W27)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor@kakinadamc.gov.in')">👑 <span data-i18n="auth.roleMayor">Mayor (KMC)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('mayor.ward27@kakinadamc.gov.in')">🔄 <span data-i18n="auth.roleDual">Dual Role (W27+Mayor)</span></button>
+          <button type="button" class="mun-rq-btn" onclick="window.fillMunicipalRoleCreds('commissioner.kmc@kakinadamc.gov.in')">⭐ <span data-i18n="auth.roleAll3">All 3 Roles</span></button>
         </div>
       </div>
 
@@ -440,7 +444,11 @@
       </ul>
 
       <!-- User Actions & Logout -->
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
         <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
           <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
           <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
@@ -450,11 +458,11 @@
           <span>⚡</span> <span id="citizenQuotaTopText">3/3 Left Today</span>
         </div>
         <button class="btn btn-primary btn-sm" id="citizenTopReportBtn" onclick="window.openReportModal()">
-          <span>+</span> Report Issue
+          <span>+</span> <span data-i18n="citizen.reportIssueBtn">Report Issue</span>
         </button>
         <div class="user-avatar-btn" id="citizenTopAvatar" title="Citizen Profile (Click to inspect verified identity)" onclick="window.openCitizenProfileModal()" style="cursor: pointer;">KR</div>
         <button class="btn-switch-portal" onclick="window.handleLogout()">
-          <span>🔒</span> Logout
+          <span>🔒</span> <span data-i18n="common.logout">Logout</span>
         </button>
       </div>
     </header>
@@ -467,17 +475,17 @@
           <div class="feed-segments">
             <button type="button" class="citizen-segment-btn active" id="segBtnMyReports" onclick="window.setCitizenFeedSegment('my_reports', this)">
               <span>👤</span>
-              <span>My Grievances</span>
+              <span data-i18n="citizen.myGrievances">My Grievances</span>
               <span class="segment-badge" id="segCountMyReports">3–4</span>
             </button>
             <button type="button" class="citizen-segment-btn" id="segBtnCommunity" onclick="window.setCitizenFeedSegment('community', this)">
               <span>🌐</span>
-              <span>Ward 12 Community</span>
+              <span data-i18n="citizen.wardCommunity">Ward 12 Community</span>
               <span class="segment-badge" id="segCountCommunity">Top 3</span>
             </button>
           </div>
           <div class="feed-tools">
-            <input type="text" id="citizenSearchInput" class="form-input form-input-sm" placeholder="🔍 Search street or Ticket ID..." style="width: 240px; font-size: 0.8rem; border-radius: 20px; padding: 0.4rem 0.85rem;">
+            <input type="text" id="citizenSearchInput" class="form-input form-input-sm" data-i18n-placeholder="citizen.searchPlaceholder" placeholder="🔍 Search street or Ticket ID..." style="width: 240px; font-size: 0.8rem; border-radius: 20px; padding: 0.4rem 0.85rem;">
           </div>
         </div>
 
@@ -488,10 +496,10 @@
         <div id="citizenFeedFooterPrompt" class="feed-footer-prompt">
           <div style="font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 0.5rem;">
             <span>ℹ️</span>
-            <span>Showing your top 3–4 active & recent grievances. All reports are backed by 48h SLA response.</span>
+            <span data-i18n="citizen.feedFooterNote">Showing your top 3–4 active &amp; recent grievances. All reports are backed by 48h SLA response.</span>
           </div>
           <button type="button" class="btn btn-sm btn-outline" onclick="window.switchCitizenSubTab('my_reports')" style="font-size: 0.8rem; border-radius: 20px; color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); padding: 0.35rem 0.85rem; cursor: pointer;">
-            <span>View Full Grievance History</span> <span>&rarr;</span>
+            <span data-i18n="citizen.viewFullHistory">View Full Grievance History</span> <span>&rarr;</span>
           </button>
         </div>
       </div>
@@ -500,8 +508,8 @@
       <div id="citizenTab_my_reports" class="citizen-subview" style="display: none;">
         <div class="section-header" style="margin-bottom: 0.75rem;">
           <div>
-            <h2 class="section-title"><span>📋</span> My Submitted Civic Reports</h2>
-            <p class="section-desc">Track status, field squad assignment, and resolution proof for your grievances.</p>
+            <h2 class="section-title"><span>📋</span> <span data-i18n="citizen.myReportsTitle">My Submitted Civic Reports</span></h2>
+            <p class="section-desc" data-i18n="citizen.myReportsDesc">Track status, field squad assignment, and resolution proof for your grievances.</p>
           </div>
         </div>
 
@@ -787,6 +795,10 @@
 
       <!-- User Actions, Role Switcher, Notification Bell & Logout -->
       <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
         <div id="munRoleSwitcherWrap" class="rep-role-switcher" aria-label="Authorized Role Switcher"></div>
         <button type="button" id="munNotifBellBtn" class="rep-notif-bell-btn" onclick="window.openRepNotificationModal()" title="Notification Centre">
           <span>🔔</span>
@@ -1523,14 +1535,14 @@
       <section id="corporatorPerspectiveView" style="display: none;" aria-label="Corporator Ward Dashboard">
         <div class="rep-hero-banner rep-banner-corporator">
           <div>
-            <div class="rep-eyebrow">Kakinada Municipal Corporation • Ward Representative Accountability Portal</div>
+            <div class="rep-eyebrow" data-i18n="corporator.eyebrow">Kakinada Municipal Corporation • Ward Representative Accountability Portal</div>
             <h2 id="corpWardHeading" class="rep-banner-title">Ward — Corporator Dashboard</h2>
-            <p id="corpWardSub" class="rep-banner-sub">Assigned Ward Monitoring • Department Routing &amp; Officer Verification Remain Authoritative</p>
+            <p id="corpWardSub" class="rep-banner-sub" data-i18n="corporator.subPrefix">Assigned Ward Monitoring • Department Routing &amp; Officer Verification Remain Authoritative</p>
           </div>
           <div class="rep-subtab-pills">
-            <button type="button" class="rep-subtab-btn active" data-corp-tab="overview" onclick="window.switchCorporatorTab('overview')">📊 Ward Overview</button>
-            <button type="button" class="rep-subtab-btn" data-corp-tab="escalations" onclick="window.switchCorporatorTab('escalations')">🚨 48h Escalations</button>
-            <button type="button" class="rep-subtab-btn" data-corp-tab="reports" onclick="window.switchCorporatorTab('reports')">📄 Ward Daily Reports</button>
+            <button type="button" class="rep-subtab-btn active" data-corp-tab="overview" onclick="window.switchCorporatorTab('overview')">📊 <span data-i18n="corporator.tabOverview">Ward Overview</span></button>
+            <button type="button" class="rep-subtab-btn" data-corp-tab="escalations" onclick="window.switchCorporatorTab('escalations')">🚨 <span data-i18n="corporator.tabEscalations">48h Escalations</span></button>
+            <button type="button" class="rep-subtab-btn" data-corp-tab="reports" onclick="window.switchCorporatorTab('reports')">📄 <span data-i18n="corporator.tabReports">Ward Daily Reports</span></button>
           </div>
         </div>
 
@@ -1539,13 +1551,13 @@
           <div class="rep-panel">
             <div class="rep-panel-header">
               <div>
-                <h3>Ward Complaint Monitoring Queue</h3>
-                <p>Strictly scoped to your assigned ward. Click Inspect History for complete timelines, audit logs, and escalations.</p>
+                <h3 data-i18n="corporator.queueTitle">Ward Complaint Monitoring Queue</h3>
+                <p data-i18n="corporator.queueDesc">Strictly scoped to your assigned ward. Click Inspect History for complete timelines, audit logs, and escalations.</p>
               </div>
               <span id="corpQueueCountBadge" class="rep-count-pill">0 complaints</span>
             </div>
             <div class="rep-filter-bar">
-              <input type="text" id="corpFilterSearch" class="form-input" placeholder="Search ticket ID, street, issue..." oninput="window.loadCorporatorDashboard()">
+              <input type="text" id="corpFilterSearch" class="form-input" data-i18n-placeholder="corporator.searchPh" placeholder="Search ticket ID, street, issue..." oninput="window.loadCorporatorDashboard()">
               <select id="corpFilterCategory" class="form-select" onchange="window.loadCorporatorDashboard()">
                 <option value="all">All Categories</option>
                 <option value="garbage">Garbage / Sanitation</option>
@@ -1625,15 +1637,15 @@
       <section id="mayorPerspectiveView" style="display: none;" aria-label="Mayor City Dashboard">
         <div class="rep-hero-banner rep-banner-mayor">
           <div>
-            <div class="rep-eyebrow">Kakinada Municipal Corporation • City Administration Command</div>
+            <div class="rep-eyebrow" data-i18n="mayor.eyebrow">Kakinada Municipal Corporation • City Administration Command</div>
             <h2 id="mayorHeadingTitle" class="rep-banner-title">Hon'ble Mayor City Dashboard — Akula Bhavani</h2>
-            <p class="rep-banner-sub">City-Wide Performance Across All 66 Municipal Wards • Real SQLite Metrics Only</p>
+            <p class="rep-banner-sub" data-i18n="mayor.sub">City-Wide Performance Across All 66 Municipal Wards • Real SQLite Metrics Only</p>
           </div>
           <div class="rep-subtab-pills">
-            <button type="button" class="rep-subtab-btn active" data-mayor-tab="overview" onclick="window.switchMayorTab('overview')">📊 City Overview</button>
-            <button type="button" class="rep-subtab-btn" data-mayor-tab="wards" onclick="window.switchMayorTab('wards')">🏛️ 66-Ward Comparison</button>
-            <button type="button" class="rep-subtab-btn" data-mayor-tab="escalations" onclick="window.switchMayorTab('escalations')">🚨 City Escalations</button>
-            <button type="button" class="rep-subtab-btn" data-mayor-tab="reports" onclick="window.switchMayorTab('reports')">📄 Consolidated Daily Reports</button>
+            <button type="button" class="rep-subtab-btn active" data-mayor-tab="overview" onclick="window.switchMayorTab('overview')">📊 <span data-i18n="mayor.tabOverview">City Overview</span></button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="wards" onclick="window.switchMayorTab('wards')">🏛️ <span data-i18n="mayor.tabWards">66-Ward Comparison</span></button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="escalations" onclick="window.switchMayorTab('escalations')">🚨 <span data-i18n="mayor.tabEscalations">City Escalations</span></button>
+            <button type="button" class="rep-subtab-btn" data-mayor-tab="reports" onclick="window.switchMayorTab('reports')">📄 <span data-i18n="mayor.tabReports">Consolidated Daily Reports</span></button>
           </div>
         </div>
 
@@ -1641,21 +1653,21 @@
           <div id="mayorMetricsGrid" class="rep-kpi-grid"></div>
           <div class="rep-two-col">
             <div class="rep-panel">
-              <div class="rep-panel-header"><h3>Department Performance Comparison</h3></div>
+              <div class="rep-panel-header"><h3 data-i18n="mayor.deptCompTitle">Department Performance Comparison</h3></div>
               <div id="mayorDeptComparisonBox"></div>
             </div>
             <div class="rep-panel">
-              <div class="rep-panel-header"><h3>7-Day Daily Complaint Trend (IST)</h3></div>
+              <div class="rep-panel-header"><h3 data-i18n="mayor.dailyTrendTitle">7-Day Daily Complaint Trend (IST)</h3></div>
               <div id="mayorDailyTrendBox"></div>
             </div>
           </div>
           <div class="rep-two-col" style="margin-top: 1rem;">
             <div class="rep-panel">
-              <div class="rep-panel-header"><h3>Highest-Pending &amp; Overdue Wards</h3></div>
+              <div class="rep-panel-header"><h3 data-i18n="mayor.highPendingTitle">Highest-Pending &amp; Overdue Wards</h3></div>
               <div id="mayorHighPendingBox"></div>
             </div>
             <div class="rep-panel">
-              <div class="rep-panel-header"><h3>Recurring &amp; Follow-Up Civic Issues</h3></div>
+              <div class="rep-panel-header"><h3 data-i18n="mayor.recurringTitle">Recurring &amp; Follow-Up Civic Issues</h3></div>
               <div id="mayorRecurringBox"></div>
             </div>
           </div>
@@ -1663,8 +1675,8 @@
           <div class="rep-panel" style="margin-top: 1rem;">
             <div class="rep-panel-header">
               <div>
-                <h3>All 66-Ward City Complaints Monitor</h3>
-                <p>Filter Kakinada grievances across ward, department, date range, category, severity, status, and SLA status.</p>
+                <h3 data-i18n="mayor.monitorTitle">All 66-Ward City Complaints Monitor</h3>
+                <p data-i18n="mayor.monitorDesc">Filter Kakinada grievances across ward, department, date range, category, severity, status, and SLA status.</p>
               </div>
               <span id="mayorQueueCountBadge" class="rep-count-pill">0 complaints</span>
             </div>
@@ -1851,14 +1863,18 @@
       </ul>
 
       <!-- User Actions & Logout -->
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
         <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
           <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
           <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
           <span class="theme-label">Dark</span>
         </button>
         <button class="btn btn-saffron btn-sm" id="foodTopLogNoticeBtn" onclick="window.openFoodInspectionModal()">
-          <span>➕</span> Log Inspection Notice
+          <span>➕</span> <span data-i18n="food.logNoticeBtn">Log Inspection Notice</span>
         </button>
         <button class="btn-switch-portal" onclick="window.handleLogout()">
           <span>🔒</span> Logout
@@ -2032,7 +2048,11 @@
       </ul>
 
       <!-- User Actions & Logout -->
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
+          <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
+          <button type="button" class="pgrs-lang-btn" data-set-lang="te" onclick="window.switchAppLanguage('te')">తెలుగు</button>
+        </div>
         <button type="button" class="theme-toggle-pill" onclick="window.toggleTheme()" title="Toggle Dark / Light Mode" aria-label="Toggle theme">
           <span class="theme-icon sun-icon" aria-hidden="true">☀️</span>
           <span class="theme-icon moon-icon" aria-hidden="true">🌙</span>
@@ -2128,9 +2148,9 @@
       <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding: 1.15rem 1.5rem;">
         <div>
           <h3 style="font-size: 1.25rem; color: var(--text-bright); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span>📝</span> Submit Civic Complaint
+            <span>📝</span> <span data-i18n="citizen.registerModalTitle">Submit Civic Complaint</span>
           </h3>
-          <p style="font-size: 0.76rem; color: #94a3b8; margin: 3px 0 0 0;">Clean &amp; Safe Municipal Grievance Redressal System</p>
+          <p style="font-size: 0.76rem; color: #94a3b8; margin: 3px 0 0 0;" data-i18n="citizen.registerModalSub">Clean &amp; Safe Municipal Grievance Redressal System</p>
         </div>
         <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('reportIssueModal')">✕</button>
       </div>
@@ -2516,9 +2536,9 @@
         </div>
 
         <div class="modal-footer" style="padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
-          <button type="button" class="btn btn-outline" onclick="window.closeModal('reportIssueModal')" style="padding: 0.6rem 1.25rem;">Cancel</button>
+          <button type="button" class="btn btn-outline" onclick="window.closeModal('reportIssueModal')" style="padding: 0.6rem 1.25rem;" data-i18n="common.cancel">Cancel</button>
           <button type="submit" class="btn btn-primary" id="reportSubmitBtn" style="padding: 0.6rem 1.5rem; font-weight: 800; background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);">
-            <span>🚀</span> Register Complaint (Start SLA)
+            <span>🚀</span> <span data-i18n="citizen.submitComplaintBtn">Register Complaint (Start SLA)</span>
           </button>
         </div>
       </form>
@@ -3552,9 +3572,9 @@
       <div class="modal-header" style="border-bottom: 1px solid rgba(255,255,255,0.08); padding: 1.15rem 1.4rem;">
         <div>
           <h3 style="font-size: 1.2rem; color: var(--text-bright); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-            <span>🏛️</span> Kakinada Municipal Corporation — 66 Ward Representatives
+            <span>🏛️</span> <span data-i18n="modal.kmcDirTitle">Kakinada Municipal Corporation — 66 Ward Representatives</span>
           </h3>
-          <p style="font-size: 0.75rem; color: #94a3b8; margin: 3px 0 0 0;">
+          <p style="font-size: 0.75rem; color: #94a3b8; margin: 3px 0 0 0;" data-i18n="modal.kmcDirSub">
             Representative Information Layer • Routing remains under authorized Municipal Commissioner &amp; Department SLA workflow
           </p>
         </div>
@@ -3582,7 +3602,7 @@
 
         <!-- Search Filter -->
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 0.85rem;">
-          <input type="text" id="kmcDirSearchInput" class="form-input" oninput="window.filterKmcDirectory(this.value)" placeholder="🔍 Search by Ward Number (1–66) or Corporator Name..." style="flex: 1; min-width: 240px;">
+          <input type="text" id="kmcDirSearchInput" class="form-input" oninput="window.filterKmcDirectory(this.value)" data-i18n-placeholder="modal.kmcDirSearchPh" placeholder="🔍 Search by Ward Number (1–66) or Corporator Name..." style="flex: 1; min-width: 240px;">
           <span id="kmcDirCountBadge" class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 0.35rem 0.75rem; font-size: 0.75rem; font-weight: 700;">
             66 Corporators Loaded
           </span>
@@ -3606,11 +3626,11 @@
     <div class="modal-box modal-lg" style="max-width: 680px;">
       <div class="modal-header" style="padding: 1rem 1.3rem; border-bottom: 1px solid var(--border);">
         <div>
-          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">🔔 Unified Notification Centre</h3>
-          <p id="repNotifModalScope" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);">Scoped strictly to your active authorized role &amp; ward</p>
+          <h3 style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">🔔 <span data-i18n="notifications.modalTitle">Unified Notification Centre</span></h3>
+          <p id="repNotifModalScope" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="notifications.modalScope">Scoped strictly to your active authorized role &amp; ward</p>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <button type="button" class="btn btn-sm btn-outline" onclick="window.markAllRepNotificationsRead()">Mark All Read</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="window.markAllRepNotificationsRead()" data-i18n="notifications.markAllRead">Mark All Read</button>
           <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('repNotificationModal')">✕</button>
         </div>
       </div>
@@ -3625,8 +3645,8 @@
     <div class="modal-box modal-lg" style="max-width: 780px;">
       <div class="modal-header" style="padding: 1rem 1.3rem; border-bottom: 1px solid var(--border);">
         <div>
-          <h3 id="repCompDetailTitle" style="margin: 0; font-size: 1.12rem; color: var(--text-bright);">Complaint Accountability Record</h3>
-          <p id="repCompDetailSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);">Read-only monitoring &amp; SLA history</p>
+          <h3 id="repCompDetailTitle" style="margin: 0; font-size: 1.12rem; color: var(--text-bright);" data-i18n="modal.detailTitle">Complaint Accountability Record</h3>
+          <p id="repCompDetailSub" style="margin: 2px 0 0; font-size: 0.76rem; color: var(--text-secondary);" data-i18n="modal.detailSub">Read-only monitoring &amp; SLA history</p>
         </div>
         <button type="button" class="btn btn-outline btn-icon-only" onclick="window.closeModal('repComplaintDetailModal')">✕</button>
       </div>
@@ -3645,7 +3665,7 @@
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(name => {
-            if (name !== 'clean-safe-india-v51.0.0') {
+            if (name !== 'clean-safe-india-v52.0.0') {
               caches.delete(name);
             }
           });
@@ -3654,9 +3674,10 @@
     }
   </script>
 
-  <!-- Universal Engine (Runs in all modes) -->
-  <script src="js/bundle.js?v=48.0.0"></script>
-  <script src="js/representative.js?v=48.0.0"></script>
-  <script src="js/civic-chatbot.js?v=51.0.0"></script>
+  <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
+  <script src="js/i18n.js?v=52.0.0"></script>
+  <script src="js/bundle.js?v=52.0.0"></script>
+  <script src="js/representative.js?v=52.0.0"></script>
+  <script src="js/civic-chatbot.js?v=52.0.0"></script>
 </body>
 </html>

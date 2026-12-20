@@ -2702,7 +2702,8 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 if rep.get('reportType') != 'CORPORATOR_WARD' or int(rep.get('wardNumber') or 0) != int(auth_user.get('assignedWardNumber') or -1):
                     self.send_json_response({'success': False, 'error': 'Forbidden: You may only download your own assigned ward report.'}, status=403)
                     return
-            pdf_bytes = representative_module.generate_daily_report_pdf_bytes(rep)
+            req_lang = (query.get('lang', ['en'])[0] or 'en').strip().lower()
+            pdf_bytes = representative_module.generate_daily_report_pdf_bytes(rep, lang=req_lang)
             self.send_response(200)
             self.send_header('Content-Type', 'application/pdf')
             self.send_header('Content-Disposition', f'attachment; filename="{report_id}.pdf"')
@@ -6467,6 +6468,11 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
             dir_real = os.path.realpath(os.path.join(base_real, parts[0]))
             candidate = os.path.realpath(os.path.join(base_real, *parts))
             if candidate == dir_real or candidate.startswith(dir_real + os.sep):
+                file_path = candidate
+        elif parts[0] == 'translations' and len(parts) == 2 and parts[1] in ('en.json', 'te.json'):
+            dir_real = os.path.realpath(os.path.join(base_real, 'translations'))
+            candidate = os.path.realpath(os.path.join(dir_real, parts[1]))
+            if os.path.dirname(candidate) == dir_real:
                 file_path = candidate
         elif '.' not in parts[-1] and len(parts) == 1:
             # Clean extensionless SPA entry route only

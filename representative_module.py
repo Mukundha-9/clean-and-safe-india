@@ -1247,8 +1247,9 @@ def _pdf_safe_text(val) -> str:
     return s.replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
 
 
-def generate_daily_report_pdf_bytes(report_row: dict) -> bytes:
+def generate_daily_report_pdf_bytes(report_row: dict, lang: str = 'en') -> bytes:
     """Builds a valid multi-line %PDF-1.4 report from an actual daily_reports record."""
+    is_te = str(lang or '').strip().lower() == 'te'
     summary = json.loads(report_row.get('summaryJson') or '{}')
     rep_type = report_row.get('reportType', 'CORPORATOR_WARD')
     rep_date = report_row.get('reportDate', '')
@@ -1259,12 +1260,12 @@ def generate_daily_report_pdf_bytes(report_row: dict) -> bytes:
     metrics = summary.get('metrics') or {}
     lines = []
     if rep_type == 'MAYOR_CITY':
-        lines.append(('H1', "KAKINADA MUNICIPAL CORPORATION - CONSOLIDATED DAILY REPORT"))
+        lines.append(('H1', "KAKINADA MUNICIPAL CORPORATION - CONSOLIDATED DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
         lines.append(('SUB', f"Mayor: {summary.get('mayorName', kakinada_gis.KAKINADA_MAYOR)} | Scope: All 66 Wards"))
     else:
         wn = report_row.get('wardNumber') or summary.get('wardNumber')
         corp = summary.get('corporatorName') or kakinada_gis.KAKINADA_CORPORATORS.get(int(wn or 1), '')
-        lines.append(('H1', f"KAKINADA MUNICIPAL CORPORATION - WARD {wn} DAILY REPORT"))
+        lines.append(('H1', f"KAKINADA MUNICIPAL CORPORATION - WARD {wn} DAILY REPORT" + (" [TELUGU PORTAL EXPORT]" if is_te else "")))
         lines.append(('SUB', f"Corporator: {corp} | Mayor: {kakinada_gis.KAKINADA_MAYOR}"))
 
     lines.append(('META', f"Reporting Day: {rep_date} ({p_start} to {p_end})"))

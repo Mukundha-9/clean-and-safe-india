@@ -1235,6 +1235,21 @@
       }
       fileInputEl.value = '';
     });
+
+    window.CivicChatbot = {
+      syncAppLanguage: function (lang) {
+        const target = lang === 'te' ? 'te' : 'en';
+        if (state.lang !== target) {
+          state.lang = target;
+          state.voiceLang = target;
+          updateChromeLabels();
+          if (bodyEl && state.mode === 'menu') {
+            bodyEl.innerHTML = '';
+            showServiceMenu();
+          }
+        }
+      }
+    };
   }
 
   if (document.readyState === 'loading') {

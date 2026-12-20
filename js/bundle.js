@@ -3912,11 +3912,12 @@
     const resolvedTimeStr = isResolved ? formatReportDateTime(resolvedTs) : null;
     const turnaroundStr = isResolved ? calculateSlaTurnaround(issue.timestamp, resolvedTs, issue) : null;
 
+    const te = _bIsTe();
     const slaText = isResolved 
-      ? `✓ Resolved (${turnaroundStr})` 
+      ? `✓ ${te ? 'పరిష్కరించబడింది' : 'Resolved'} (${turnaroundStr})` 
       : isEscalated 
-        ? `⚠️ SLA Breached (>48h)` 
-        : `<span class="sla-live-ticker" data-deadline="${deadlineTimestamp}">⏱️ ${issue.slaHoursLeft}h SLA left</span>`;
+        ? `⚠️ ${te ? 'SLA గడువు దాటింది (>48గం)' : 'SLA Breached (>48h)'}` 
+        : `<span class="sla-live-ticker" data-deadline="${deadlineTimestamp}">⏱️ ${issue.slaHoursLeft}${te ? 'గం మిగిలింది' : 'h SLA left'}</span>`;
 
     // Genuine AI metadata check (Do NOT fabricate AI data for historical records)
     const isAiAnalyzed = Boolean(issue.aiRiskScore && (issue.citizenConfirmedAI !== undefined || issue.aiSuggestedDepartment));
@@ -3938,17 +3939,17 @@
       <div class="issue-ownership-banner ${isMyReport ? 'my-report-banner' : 'community-report-banner'}">
         <div style="display: flex; align-items: center; gap: 0.35rem;">
           <span>${isMyReport ? '👤' : '👥'}</span>
-          <span><strong>${isMyReport ? 'MY REPORT (KRISH)' : 'COMMUNITY GRIEVANCE'}</strong></span>
+          <span><strong>${isMyReport ? (te ? 'నా ఫిర్యాదు' : 'MY REPORT (KRISH)') : (te ? 'వార్డు పౌర ఫిర్యాదు' : 'COMMUNITY GRIEVANCE')}</strong></span>
         </div>
       </div>
     ` : `
       <div class="officer-reporter-bar" data-issue-action="profile" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1" title="Click to inspect reporter's permanent address and verified identity" style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; background: rgba(56, 189, 248, 0.06); border-bottom: 1px solid rgba(56, 189, 248, 0.2); padding: 0.35rem 0.75rem; cursor: pointer; transition: all 0.2s;">
         <span style="color: #cbd5e1; display: flex; align-items: center; gap: 0.35rem;">
           <span>👤</span>
-          <span>Reporter: <strong style="color: #38bdf8;">${safeReporterName}</strong></span>
+          <span>${te ? 'ఫిర్యాదుదారు' : 'Reporter'}: <strong style="color: #38bdf8;" data-no-translate="true">${safeReporterName}</strong></span>
           <span style="color: #34d399; font-size: 0.65rem; background: rgba(16,185,129,0.15); padding: 1px 5px; border-radius: 4px; border: 1px solid rgba(16,185,129,0.3); font-weight: 700;">✓ e-KYC</span>
         </span>
-        <span style="color: #38bdf8; font-size: 0.7rem; font-weight: 700;">Inspect Profile ↗</span>
+        <span style="color: #38bdf8; font-size: 0.7rem; font-weight: 700;">${te ? 'ప్రొఫైల్ చూడండి' : 'Inspect Profile'} ↗</span>
       </div>
     `;
 
@@ -3964,18 +3965,22 @@
       const priorityColor = priorityLabel === 'High' ? '#f87171' : priorityLabel === 'Medium' ? '#fbbf24' : '#34d399';
       const slaHours = issue.aiSuggestedSLA || 24;
 
+      const sevLocalized = (window.CivicI18n && typeof window.CivicI18n.tSeverity === 'function')
+        ? window.CivicI18n.tSeverity(priorityLabel === 'Standard' ? 'medium' : priorityLabel)
+        : priorityLabel;
+
       aiMetaBadgeHTML = `
         <span class="badge" style="background: rgba(255, 255, 255, 0.05); color: ${priorityColor}; border: 1px solid ${priorityColor}; font-size: 0.72rem; font-weight: 700;">
-          Priority: ${priorityLabel}
+          ${te ? 'ప్రాధాన్యత' : 'Priority'}: ${sevLocalized}
         </span>`;
 
       aiSnippetHTML = `
         <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-sm); padding: 0.45rem 0.65rem; margin-bottom: 0.75rem; font-size: 0.75rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem;">
           <div style="display: flex; align-items: center; gap: 0.4rem; color: #cbd5e1;">
             <span>⏱️</span>
-            <span><strong>Target response:</strong> <span style="color: #38bdf8; font-weight: 700;">Within ${slaHours} hours</span></span>
+            <span><strong>${te ? 'లక్ష్య స్పందన' : 'Target response'}:</strong> <span style="color: #38bdf8; font-weight: 700;">${te ? `${slaHours} గంటల్లోపు` : `Within ${slaHours} hours`}</span></span>
           </div>
-          <span style="color: #94a3b8; font-size: 0.71rem;">Photo appears consistent with report description</span>
+          <span style="color: #94a3b8; font-size: 0.71rem;">${te ? 'ఫిర్యాదు వివరణకు ఫోటో సరిపోలుతోంది' : 'Photo appears consistent with report description'}</span>
         </div>`;
     } else if (isAiAnalyzed) {
       const risk = Number(issue.aiRiskScore) || 50;
@@ -4081,22 +4086,22 @@
         <div class="issue-card-media">
           <img src="${escHtml(safeImgUrl(issue.imageBefore))}" class="issue-card-img" alt="${escHtml(issue.title)}" loading="lazy">
           <div class="issue-floating-badges">
-            <span class="badge badge-${escHtml(issue.status)}">${escHtml(String(issue.status || '').replace('_', ' '))}</span>
+            <span class="badge badge-${escHtml(issue.status)}">${escHtml(_bStatus(issue.status))}</span>
             <span class="issue-sla-pill ${isEscalated ? 'text-danger' : ''}">${slaText}</span>
           </div>
         </div>
         <div class="issue-card-body">
           <div class="issue-meta-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
             <div style="display: flex; align-items: center; gap: 0.4rem;">
-              <span class="cat-badge">${escHtml(issue.deptIcon || '🏢')} ${escHtml(issue.deptName || 'Civic')}</span>
-              <span class="badge sev-${escHtml(issue.severity)}">${escHtml((issue.severity || 'medium').toUpperCase())}</span>
+              <span class="cat-badge">${escHtml(issue.deptIcon || '🏢')} ${escHtml(_bDept(issue.department, issue.deptName || 'Civic'))}</span>
+              <span class="badge sev-${escHtml(issue.severity)}">${escHtml((window.CivicI18n && window.CivicI18n.tSeverity ? window.CivicI18n.tSeverity(issue.severity || 'medium') : (issue.severity || 'medium')).toUpperCase())}</span>
             </div>
             ${aiMetaBadgeHTML}
           </div>
-          <h3 class="issue-title" style="font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.35rem;">${escHtml(issue.title)}</h3>
-          <p class="issue-desc" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 0.5rem; font-size: 0.8rem; color: #94a3b8;">${escHtml(issue.description)}</p>
+          <h3 class="issue-title" data-no-translate="true" style="font-size: 0.98rem; line-height: 1.35; margin-bottom: 0.35rem;">${escHtml(issue.title)}</h3>
+          <p class="issue-desc" data-no-translate="true" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 0.5rem; font-size: 0.8rem; color: #94a3b8;">${escHtml(issue.description)}</p>
           
-          <div class="issue-location-row" style="margin-bottom: 0.5rem; font-size: 0.76rem;">
+          <div class="issue-location-row" data-no-translate="true" style="margin-bottom: 0.5rem; font-size: 0.76rem;">
             <span>📍</span>
             <span>${escHtml(issue.location)}</span>
           </div>
@@ -4105,14 +4110,14 @@
           ${squadTelemetryHTML}
 
           <div style="font-size: 0.72rem; color: #64748b; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; justify-content: space-between;">
-            <span>📅 Reported: ${reportedTimeStr}</span>
-            ${isResolved ? `<span style="color: #34d399; font-weight: 700;">✓ Resolved</span>` : ''}
+            <span>📅 ${te ? 'నమోదు' : 'Reported'}: ${reportedTimeStr}</span>
+            ${isResolved ? `<span style="color: #34d399; font-weight: 700;">✓ ${_bStatus('resolved')}</span>` : ''}
           </div>
 
           <div class="issue-card-footer">
             <button type="button" class="btn-track-issue" data-issue-action="view" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1">
               <span>🔍</span>
-              <span>Track Live Status</span>
+              <span>${te ? 'ప్రత్యక్ష స్థితిని చూడండి' : 'Track Live Status'}</span>
             </button>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
               <button type="button" class="upvote-btn" data-issue-action="upvote" data-issue-id="${safeIssueIdAttr}" data-stop-prop="1" title="Upvote issue priority">
@@ -4140,7 +4145,10 @@
     const topBtn = document.getElementById('citizenTopReportBtn');
 
     if (topText) {
-      topText.textContent = quota.isLimitReached ? `0/3 Left Today (Full)` : `${quota.remaining}/3 Left Today`;
+      const te = _bIsTe();
+      topText.textContent = quota.isLimitReached
+        ? (te ? '0/3 నేడు మిగిలాయి (పూర్తి)' : '0/3 Left Today (Full)')
+        : (te ? `${quota.remaining}/3 నేడు మిగిలాయి` : `${quota.remaining}/3 Left Today`);
     }
     if (pill) {
       pill.className = `daily-quota-topbar-pill ${quota.isLimitReached ? 'quota-full' : ''}`;
@@ -4402,15 +4410,16 @@
         return (b.timestamp || 0) - (a.timestamp || 0);
       });
 
+      const te = _bIsTe();
       if (displayedReports.length > 0) {
         myReportsGrid.innerHTML = displayedReports.map(renderCardHTML).join('');
       } else {
         myReportsGrid.innerHTML = `
           <div style="grid-column: 1/-1; padding: 2.5rem; background: var(--bg-card); border-radius: var(--radius-lg); text-align: center; color: var(--text-muted); border: 1px dashed var(--border);">
             <div style="font-size: 2rem; margin-bottom: 0.5rem;">📋</div>
-            <div style="font-size: 1rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.25rem;">No reports found in this view</div>
-            <p style="font-size: 0.82rem; margin-bottom: 1rem;">${currentSub === 'resolved' ? 'No resolved reports yet.' : currentSub === 'active' ? 'You have no active pending grievances.' : 'You haven\'t submitted any civic complaints yet. Help keep your neighborhood clean & safe!'}</p>
-            <button class="btn btn-primary btn-sm" onclick="window.openReportModal()">+ Report Issue</button>
+            <div style="font-size: 1rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.25rem;">${te ? 'ఈ విభాగంలో ఫిర్యాదులు కనుగొనబడలేదు' : 'No reports found in this view'}</div>
+            <p style="font-size: 0.82rem; margin-bottom: 1rem;">${currentSub === 'resolved' ? (te ? 'ఇంకా పరిష్కరించబడిన ఫిర్యాదులు లేవు.' : 'No resolved reports yet.') : currentSub === 'active' ? (te ? 'మీకు పెండింగ్‌లో ఉన్న ఫిర్యాదులు లేవు.' : 'You have no active pending grievances.') : (te ? 'మీరు ఇంకా ఏ పౌర ఫిర్యాదులూ నమోదు చేయలేదు.' : 'You haven\'t submitted any civic complaints yet. Help keep your neighborhood clean & safe!')}</p>
+            <button class="btn btn-primary btn-sm" onclick="window.openReportModal()">+ ${te ? 'ఫిర్యాదు నమోదు చేయండి' : 'Report Issue'}</button>
           </div>`;
       }
     }
@@ -4470,14 +4479,15 @@
         displayItems = commReports.slice(0, 50);
       }
 
+      const te = _bIsTe();
       feedGrid.innerHTML = displayItems.length 
         ? displayItems.map(renderCardHTML).join('') 
         : `
           <div style="grid-column: 1/-1; padding: 2.5rem; background: var(--bg-card); border-radius: var(--radius-lg); text-align: center; color: var(--text-muted); border: 1px dashed var(--border);">
             <div style="font-size: 2rem; margin-bottom: 0.5rem;">📋</div>
-            <div style="font-size: 1rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.25rem;">No grievances found in this view</div>
-            <p style="font-size: 0.82rem; margin-bottom: 1rem;">No reports match your current filter. You can log a new grievance anytime!</p>
-            <button class="btn btn-primary btn-sm" onclick="window.openReportModal()">+ Report New Issue</button>
+            <div style="font-size: 1rem; font-weight: 700; color: var(--text-bright); margin-bottom: 0.25rem;">${te ? 'ఈ విభాగంలో ఫిర్యాదులు లేవు' : 'No grievances found in this view'}</div>
+            <p style="font-size: 0.82rem; margin-bottom: 1rem;">${te ? 'ప్రస్తుత ఫిల్టర్‌కు సరిపోలే ఫిర్యాదులు లేవు.' : 'No reports match your current filter. You can log a new grievance anytime!'}</p>
+            <button class="btn btn-primary btn-sm" onclick="window.openReportModal()">+ ${te ? 'కొత్త ఫిర్యాదు నమోదు చేయండి' : 'Report New Issue'}</button>
           </div>`;
     }
 
@@ -4591,29 +4601,30 @@
         .map(([w, cnt]) => `<span class="mun-ward-chip"><strong>${w}</strong>: ${cnt}</span>`)
         .join('') || '<span class="mun-empty-note">No ward records yet</span>';
 
+      const te = _bIsTe();
       analyticsStrip.innerHTML = `
         <div class="mun-analytics-card">
-          <div class="mun-ac-title"><span>📋</span> Lifecycle &amp; SLA Queue Breakdown</div>
+          <div class="mun-ac-title"><span>📋</span> ${te ? 'స్థితి & SLA క్యూ విభజన' : 'Lifecycle &amp; SLA Queue Breakdown'}</div>
           <div class="mun-status-pills">
-            <div class="mun-sp-item"><span class="mun-sp-num">${unassignedCount}</span><span class="mun-sp-lbl">New / Pending</span></div>
-            <div class="mun-sp-item"><span class="mun-sp-num">${inProgressCount}</span><span class="mun-sp-lbl">In Progress</span></div>
-            <div class="mun-sp-item"><span class="mun-sp-num">${awaitingVerifyCount}</span><span class="mun-sp-lbl">Verify Queue</span></div>
-            <div class="mun-sp-item is-danger"><span class="mun-sp-num">${overdueCount}</span><span class="mun-sp-lbl">Overdue SLA</span></div>
-            <div class="mun-sp-item is-ok"><span class="mun-sp-num">${resolvedCount}</span><span class="mun-sp-lbl">Resolved</span></div>
+            <div class="mun-sp-item"><span class="mun-sp-num">${unassignedCount}</span><span class="mun-sp-lbl">${te ? 'కొత్త / పెండింగ్' : 'New / Pending'}</span></div>
+            <div class="mun-sp-item"><span class="mun-sp-num">${inProgressCount}</span><span class="mun-sp-lbl">${te ? 'ప్రగతిలో ఉంది' : 'In Progress'}</span></div>
+            <div class="mun-sp-item"><span class="mun-sp-num">${awaitingVerifyCount}</span><span class="mun-sp-lbl">${te ? 'ధృవీకరణ క్యూ' : 'Verify Queue'}</span></div>
+            <div class="mun-sp-item is-danger"><span class="mun-sp-num">${overdueCount}</span><span class="mun-sp-lbl">${te ? 'SLA గడువు దాటినవి' : 'Overdue SLA'}</span></div>
+            <div class="mun-sp-item is-ok"><span class="mun-sp-num">${resolvedCount}</span><span class="mun-sp-lbl">${te ? 'పరిష్కరించబడినవి' : 'Resolved'}</span></div>
           </div>
-          <div class="mun-ac-footnote">Computed live from ${totalReports} database complaint record(s)</div>
+          <div class="mun-ac-footnote">${te ? `${totalReports} డేటాబేస్ ఫిర్యాదు రికార్డుల నుండి ప్రత్యక్ష గణన` : `Computed live from ${totalReports} database complaint record(s)`}</div>
         </div>
         <div class="mun-analytics-card">
-          <div class="mun-ac-title"><span>🏢</span> Department Complaint Load</div>
+          <div class="mun-ac-title"><span>🏢</span> ${te ? 'విభాగాల వారీ ఫిర్యాదుల భారం' : 'Department Complaint Load'}</div>
           <div class="mun-bar-list">${deptRowsHtml}</div>
         </div>
         <div class="mun-analytics-card">
-          <div class="mun-ac-title"><span>🎯</span> Severity &amp; Active Wards</div>
+          <div class="mun-ac-title"><span>🎯</span> ${te ? 'తీవ్రత & చురుకైన వార్డులు' : 'Severity &amp; Active Wards'}</div>
           <div class="mun-sev-row">
-            <span class="mun-sev-pill sev-crit">Critical: <strong>${sevCounts.critical}</strong></span>
-            <span class="mun-sev-pill sev-high">High: <strong>${sevCounts.high}</strong></span>
-            <span class="mun-sev-pill sev-med">Medium: <strong>${sevCounts.medium}</strong></span>
-            <span class="mun-sev-pill sev-low">Low: <strong>${sevCounts.low}</strong></span>
+            <span class="mun-sev-pill sev-crit">${te ? 'అత్యవసరం' : 'Critical'}: <strong>${sevCounts.critical}</strong></span>
+            <span class="mun-sev-pill sev-high">${te ? 'అధికం' : 'High'}: <strong>${sevCounts.high}</strong></span>
+            <span class="mun-sev-pill sev-med">${te ? 'మధ్యస్థం' : 'Medium'}: <strong>${sevCounts.medium}</strong></span>
+            <span class="mun-sev-pill sev-low">${te ? 'తక్కువ' : 'Low'}: <strong>${sevCounts.low}</strong></span>
           </div>
           <div class="mun-ward-chips-wrap">${topWardsHtml}</div>
         </div>
@@ -4701,35 +4712,36 @@
               .replace(/Independent Ground Incident Reported/i, 'Ground Incident Reported');
 
             // Stage Label & Class
-            let stageLabel = 'Reported';
+            const teRow = _bIsTe();
+            let stageLabel = teRow ? 'నమోదు' : 'Reported';
             let stageBadgeClass = 'stage-pill-reported';
             if (isResolved) {
-              stageLabel = 'Resolved';
+              stageLabel = _bStatus('resolved');
               stageBadgeClass = 'stage-pill-resolved';
             } else if (issue.status === 'work_completed' || issue.workerStatus === 'Work Completed - Awaiting Verification') {
-              stageLabel = 'Awaiting Sign-off';
+              stageLabel = _bStatus('work_completed');
               stageBadgeClass = 'stage-pill-verify';
             } else if (isEscalated) {
-              stageLabel = 'SLA Escalated';
+              stageLabel = teRow ? 'SLA ఎస్కలేట్' : 'SLA Escalated';
               stageBadgeClass = 'stage-pill-escalated';
             } else if (!issue.assignedWorker || issue.assignedWorker === 'Unassigned' || !issue.assignedTimestamp) {
-              stageLabel = 'Unassigned';
+              stageLabel = teRow ? 'కేటాయించబడలేదు' : 'Unassigned';
               stageBadgeClass = 'stage-pill-unassigned';
             } else if (issue.status === 'in_progress' || issue.status === 'assigned') {
               const workerName = issue.assignedWorker.split(' ')[0] || 'Squad';
-              stageLabel = `In Progress (${workerName})`;
+              stageLabel = `${_bStatus('in_progress')} (${workerName})`;
               stageBadgeClass = 'stage-pill-progress';
             }
 
             // SLA Label & Class
             let slaBadgeClass = 'sla-pill-active';
-            let slaLabel = `⏱️ ${issue.slaHoursLeft || 48}h left`;
+            let slaLabel = `⏱️ ${issue.slaHoursLeft || 48}${teRow ? 'గం మిగిలింది' : 'h left'}`;
             if (isResolved) {
               slaBadgeClass = 'sla-pill-done';
-              slaLabel = `✅ Resolved`;
+              slaLabel = `✅ ${_bStatus('resolved')}`;
             } else if (isEscalated) {
               slaBadgeClass = 'sla-pill-breached';
-              slaLabel = `🚨 Breached`;
+              slaLabel = `🚨 ${teRow ? 'గడువు దాటింది' : 'Breached'}`;
             }
             const d = new Date(issue.slaDeadline || (issue.timestamp + 48 * 3600 * 1000));
             const dueShort = d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
@@ -4738,21 +4750,21 @@
             const rowIdAttr = escHtml(issue.id);
             let actionBtnHtml = '';
             if (isResolved) {
-              actionBtnHtml = `<span class="action-done-label">✓ Done</span>`;
+              actionBtnHtml = `<span class="action-done-label">✓ ${teRow ? 'పూర్తయింది' : 'Done'}</span>`;
             } else if (!issue.assignedWorker || issue.assignedWorker === 'Unassigned' || !issue.assignedTimestamp) {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-primary btn-compact-action" data-issue-action="assign" data-issue-id="${rowIdAttr}">⚡ Assign</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-primary btn-compact-action" data-issue-action="assign" data-issue-id="${rowIdAttr}">⚡ ${teRow ? 'కేటాయించు' : 'Assign'}</button>`;
             } else if (issue.status === 'work_completed' || issue.workerStatus === 'Work Completed - Awaiting Verification') {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-action-verify" data-issue-action="resolve" data-issue-id="${rowIdAttr}">✓ Verify</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-action-verify" data-issue-action="resolve" data-issue-id="${rowIdAttr}">✓ ${teRow ? 'ధృవీకరించు' : 'Verify'}</button>`;
             } else {
-              actionBtnHtml = `<button type="button" class="btn btn-sm btn-outline btn-compact-action" data-issue-action="view" data-issue-id="${rowIdAttr}">Track</button>`;
+              actionBtnHtml = `<button type="button" class="btn btn-sm btn-outline btn-compact-action" data-issue-action="view" data-issue-id="${rowIdAttr}">${teRow ? 'ట్రాక్' : 'Track'}</button>`;
             }
 
             return `
               <tr class="cmd-overview-row">
                 <td style="padding: 0.55rem 0.75rem; vertical-align: middle;">
                   <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 3px;">
-                    <span class="cmd-dept-pill">${escHtml(issue.deptIcon || '🏛️')} ${escHtml(shortDept)}</span>
-                    <strong class="cmd-row-title" title="${escHtml(issue.title)}">${escHtml(cleanTitle)}</strong>
+                    <span class="cmd-dept-pill">${escHtml(issue.deptIcon || '🏛️')} ${escHtml(_bDept(issue.department, shortDept))}</span>
+                    <strong class="cmd-row-title" data-no-translate="true" title="${escHtml(issue.title)}">${escHtml(cleanTitle)}</strong>
                     ${Number(issue.followUpCount) > 0 ? `
                       <span class="badge-followup-dot" title="${Number(issue.followUpCount)} Citizen Follow-up(s)">🔄 ${Number(issue.followUpCount)}</span>
                     ` : ''}
@@ -7390,6 +7402,19 @@
   let activeCitizenAuthSubMode = 'signin';
   let regOtpCountdownTimer = null;
 
+  function _bI18n(key, fallback) {
+    return (window.CivicI18n && typeof window.CivicI18n.t === 'function') ? window.CivicI18n.t(key) : fallback;
+  }
+  function _bIsTe() {
+    return window.CivicI18n && window.CivicI18n.getLanguage && window.CivicI18n.getLanguage() === 'te';
+  }
+  function _bStatus(s) {
+    return (window.CivicI18n && typeof window.CivicI18n.tStatus === 'function') ? window.CivicI18n.tStatus(s) : String(s || '').replace('_', ' ');
+  }
+  function _bDept(key, fallback) {
+    return (window.CivicI18n && typeof window.CivicI18n.tDept === 'function') ? window.CivicI18n.tDept(key, fallback) : (fallback || key || 'Civic');
+  }
+
   window.switchCitizenAuthSubMode = function(mode) {
     activeCitizenAuthSubMode = mode;
     const signInBtn = document.getElementById('citizenSubModeSignInBtn');
@@ -7401,10 +7426,12 @@
       if (signInBtn) {
         signInBtn.style.background = '#10b981';
         signInBtn.style.color = '#060911';
+        signInBtn.innerHTML = `🔑 ${_bI18n('auth.subSignIn', 'Sign In')}`;
       }
       if (regBtn) {
         regBtn.style.background = 'transparent';
         regBtn.style.color = '#94a3b8';
+        regBtn.innerHTML = `📝 ${_bI18n('auth.subRegisterOtp', 'Register with OTP (+20 Credits)')}`;
       }
       if (signInForm) signInForm.style.display = 'block';
       if (regForm) regForm.style.display = 'none';
@@ -7412,10 +7439,12 @@
       if (regBtn) {
         regBtn.style.background = '#10b981';
         regBtn.style.color = '#060911';
+        regBtn.innerHTML = `📝 ${_bI18n('auth.subRegisterOtp', 'Register with OTP (+20 Credits)')}`;
       }
       if (signInBtn) {
         signInBtn.style.background = 'transparent';
         signInBtn.style.color = '#94a3b8';
+        signInBtn.innerHTML = `🔑 ${_bI18n('auth.subSignIn', 'Sign In')}`;
       }
       if (signInForm) signInForm.style.display = 'none';
       if (regForm) regForm.style.display = 'block';
@@ -7515,6 +7544,9 @@
     const demoEmailEl = document.getElementById('demoCredsEmail');
     const munQuickSel = document.getElementById('municipalRoleQuickSelect');
 
+    if (adminBtn) adminBtn.innerHTML = `🏛️ ${_bI18n('auth.subMunAdmin', 'Municipal Admin')}`;
+    if (workerBtn) workerBtn.innerHTML = `👷 ${_bI18n('auth.subWorker', 'Field Squad / Worker')}`;
+
     if (submode === 'worker') {
       activeAuthDept = 'worker';
       if (munQuickSel) munQuickSel.style.display = 'none';
@@ -7526,13 +7558,13 @@
         workerBtn.style.background = '#f59e0b';
         workerBtn.style.color = '#060911';
       }
-      if (headerTitle) headerTitle.textContent = "Field Squad & Sanitation Worker Login";
-      if (headerDesc) headerDesc.textContent = "Assigned field dispatch, route navigation & resolution photo proof";
+      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderWorker', 'Field Squad & Sanitation Worker Login');
+      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescWorker', 'Assigned field dispatch, route navigation & resolution photo proof');
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-worker";
         submitBtn.style.background = "#f59e0b";
         submitBtn.style.color = "#060911";
-        submitBtn.innerHTML = "<span>👷</span> Access Field Squad Portal";
+        submitBtn.innerHTML = `<span>👷</span> ${_bI18n('auth.btnLoginWorker', 'Access Field Squad Portal')}`;
       }
       if (emailInput) emailInput.placeholder = "e.g. worker4@municipality.gov.in";
       if (demoEmailEl && SYSTEM_ACCOUNTS.worker) demoEmailEl.textContent = SYSTEM_ACCOUNTS.worker.email;
@@ -7547,13 +7579,13 @@
         workerBtn.style.background = 'transparent';
         workerBtn.style.color = '#94a3b8';
       }
-      if (headerTitle) headerTitle.textContent = "Municipal Official & Representative Login";
-      if (headerDesc) headerDesc.textContent = "Authenticated municipal officers, ward corporators & mayor access";
+      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderMunicipal', 'Municipal Official & Representative Login');
+      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescMunicipal', 'Authenticated municipal officers, ward corporators & mayor access');
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-municipal";
         submitBtn.style.background = "";
         submitBtn.style.color = "";
-        submitBtn.innerHTML = "<span>🛡️</span> Access Municipal Command";
+        submitBtn.innerHTML = `<span>🛡️</span> ${_bI18n('auth.btnLoginMunicipal', 'Access Municipal Command')}`;
       }
       if (emailInput) emailInput.placeholder = "e.g. official@kakinadamc.gov.in";
       if (demoEmailEl && SYSTEM_ACCOUNTS.municipal) demoEmailEl.textContent = SYSTEM_ACCOUNTS.municipal.email;
@@ -7594,13 +7626,13 @@
     if (dept === 'citizen') {
       if (munQuickSel) munQuickSel.style.display = 'none';
       if (demoEmailEl && deptAcc.email) demoEmailEl.textContent = deptAcc.email;
-      if (headerTitle) headerTitle.textContent = "Citizen Portal Login";
-      if (headerDesc) headerDesc.textContent = "Report civic issues, track 48h SLA & earn citizen credits";
+      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderCitizen', 'Citizen Portal Login');
+      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescCitizen', 'Report civic issues, track 48h SLA & earn citizen credits');
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-citizen";
         submitBtn.style.background = "";
         submitBtn.style.color = "";
-        submitBtn.innerHTML = "<span>🚀</span> Login to Citizen Portal";
+        submitBtn.innerHTML = `<span>🚀</span> ${_bI18n('auth.btnLoginCitizen', 'Login to Citizen Portal')}`;
       }
       if (subModeToggle) subModeToggle.style.display = 'flex';
       if (munSubModeToggle) munSubModeToggle.style.display = 'none';
@@ -7619,13 +7651,13 @@
     } else if (dept === 'food') {
       if (munQuickSel) munQuickSel.style.display = 'none';
       if (demoEmailEl && SYSTEM_ACCOUNTS.food) demoEmailEl.textContent = SYSTEM_ACCOUNTS.food.email;
-      if (headerTitle) headerTitle.textContent = "Food Safety Authority (FSO) Login";
-      if (headerDesc) headerDesc.textContent = "Official food hygiene inspections & digital QR certification";
+      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderFood', 'Food Safety Authority (FSO) Login');
+      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescFood', 'Official food hygiene inspections & digital QR certification');
       if (submitBtn) {
         submitBtn.className = "auth-btn-submit btn-dept-food";
         submitBtn.style.background = "";
         submitBtn.style.color = "";
-        submitBtn.innerHTML = "<span>🍲</span> Access Food Safety Portal";
+        submitBtn.innerHTML = `<span>🍲</span> ${_bI18n('auth.btnLoginFood', 'Access Food Safety Portal')}`;
       }
       if (subModeToggle) subModeToggle.style.display = 'none';
       if (munSubModeToggle) munSubModeToggle.style.display = 'none';
@@ -7922,9 +7954,10 @@
     const grid = document.getElementById('kmcDirGrid');
     const badge = document.getElementById('kmcDirCountBadge');
     if (!grid) return;
-    if (badge) badge.textContent = `${list.length} of 66 Corporators`;
+    const teDir = _bIsTe();
+    if (badge) badge.textContent = teDir ? `66 లో ${list.length} కార్పొరేటర్లు` : `${list.length} of 66 Corporators`;
     if (!list.length) {
-      grid.innerHTML = `<div style="color:#94a3b8; padding:1rem;">No matching ward, corporator, or street found.</div>`;
+      grid.innerHTML = `<div style="color:#94a3b8; padding:1rem;">${teDir ? 'సరిపోయే వార్డు, కార్పొరేటర్ లేదా వీధి కనుగొనబడలేదు.' : 'No matching ward, corporator, or street found.'}</div>`;
       return;
     }
     const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
