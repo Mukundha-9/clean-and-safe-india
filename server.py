@@ -2980,6 +2980,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'street lights': ('electricity', 'Smart Electricity Department', '⚡', 'electricity', 'Streetlight Outage', '💡', 'Lineman Squad B'),
                 'power/electric pole': ('electricity', 'Smart Electricity Department', '⚡', 'sparking_wire', 'Power / Electric Pole Hazard', '⚡', 'Lineman Squad B'),
                 'water leakage': ('water_supply', 'Water Leakage / Water Supply', '💧', 'water_leakage', 'Water Pipeline Leakage', '🚰', 'Water Utility Squad 5 (Lead: K. Somaraju)'),
+                'drainage': ('sanitation', 'Sanitation & Waste Management', '🏢', 'drain_blockage', 'Drainage / Canal Blockage', '🌊', 'Municipal Rapid Squad 4'),
                 'unhygienic food stall': ('food_safety', 'Food Safety Department', '🍲', 'food_hygiene', 'Unhygienic Food Stall', '🍲', 'Food Safety Officer (Dr. Lakshmi Prasad)'),
             }
             matched_cat = None

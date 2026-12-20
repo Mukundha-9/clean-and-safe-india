@@ -57,7 +57,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scc-bot-launcher,
-  .scc-bot-window {
+  .scc-bot-window,
+  .scc-bot-rec-dot,
+  .scc-bot-tool-btn.listening {
     animation: none !important;
     transition: none !important;
   }
@@ -629,8 +631,126 @@
 .scc-bot-footer {
   background: #ffffff;
   border-top: 1px solid #e2e8f0;
-  padding: 8px 10px 9px;
+  padding: 7px 10px 9px;
   flex-shrink: 0;
+}
+
+/* Inline Voice Language Toggle Bar */
+.scc-bot-voice-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.scc-bot-voice-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.scc-bot-voice-prefix {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #475569;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.scc-bot-vlang-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.scc-bot-vlang-btn.active {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+/* Animated Recording Status Banner */
+.scc-bot-rec-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #fef2f2 0%, #fff7ed 100%);
+  border: 1px solid #fca5a5;
+  color: #b91c1c;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.scc-bot-rec-bar.active {
+  display: flex;
+}
+
+.scc-bot-rec-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.scc-bot-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dc2626;
+  flex-shrink: 0;
+  animation: sccRecDotPulse 0.9s infinite;
+}
+
+@keyframes sccRecDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.5; }
+}
+
+.scc-bot-rec-stop {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.scc-bot-rec-stop:hover {
+  background: #991b1b;
+}
+
+.scc-bot-autodetect-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0369a1;
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  border-radius: 8px;
+  padding: 5px 8px;
+  display: none;
+}
+
+.scc-bot-autodetect-pill.show {
+  display: block;
 }
 
 .scc-bot-composer {

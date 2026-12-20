@@ -13,6 +13,7 @@
     { id: 'Potholes', en: 'Potholes', te: 'రోడ్డు గుంతలు', icon: '🕳️' },
     { id: 'Street Lights', en: 'Street Lights', te: 'వీధి దీపాలు', icon: '💡' },
     { id: 'Water Leakage', en: 'Water Leakage', te: 'నీటి లీకేజీ', icon: '💧' },
+    { id: 'Drainage', en: 'Drainage', te: 'డ్రైనేజీ / కాలువ', icon: '🌊' },
     { id: 'Power/Electric Pole', en: 'Power/Electric Pole', te: 'విద్యుత్ స్తంభం / కరెంట్', icon: '⚡' },
     { id: 'Traffic', en: 'Traffic', te: 'ట్రాఫిక్ అడ్డంకి', icon: '🚦' },
     { id: 'Unhygienic Food Stall', en: 'Unhygienic Food Stall', te: 'అపరిశుభ్ర ఆహార బండి', icon: '🍲' },
@@ -62,10 +63,18 @@
       feedbackThanks: 'Thank you! Your feedback has been recorded for Kakinada Municipal Governance.',
       feedbackPickStar: 'Please tap 1 to 5 stars first.',
       inputPh: 'Type your message... / మీ సందేశాన్ని టైప్ చేయండి...',
-      micHint: 'Press the mic to speak in Telugu or English',
-      micListening: 'Listening in English (en-IN)... Speak now!',
-      micUnsupported: 'Voice input is not supported in this browser. Please type or upload instead.',
-      micErr: 'Could not capture voice. Check microphone permission and try again.',
+      micHint: 'Press the mic to speak clearly in Telugu or English',
+      micListening: 'Listening in English (en-IN)...',
+      micListeningTe: 'తెలుగులో వింటోంది (te-IN)...',
+      micStopDone: 'Stop / Done',
+      voiceLabel: 'Voice:',
+      micUnsupported: 'Voice input is not supported in this browser. Please type your grievance or upload a photo instead.',
+      micDenied: 'Microphone permission was blocked. Please allow mic access in browser settings or type/upload your photo below.',
+      micNoSpeech: 'No clear voice detected. Tap the mic and speak closer to your microphone, or type below.',
+      micNoHardware: 'No active microphone was found on this device. Please type or upload a photo instead.',
+      micErr: 'Voice recognition was interrupted. Review text or tap the mic again.',
+      autoDetectedSummary: (catLabel, wardNum) =>
+        `✨ Auto-detected from input: ${catLabel}${wardNum ? ' • Ward ' + wardNum : ''}`,
       fileUploaded: (name) => `Attached file: ${name}`,
       invalidFileType: 'Only JPEG, PNG, or PDF files (under 4 MB) are supported.',
       stageNames: {
@@ -117,10 +126,18 @@
       feedbackThanks: 'ధన్యవాదాలు! కాకినాడ మున్సిపల్ పాలన కోసం మీ అభిప్రాయం నమోదు చేయబడింది.',
       feedbackPickStar: 'దయచేసి ముందుగా 1 నుండి 5 నక్షత్రాలను ఎంచుకోండి.',
       inputPh: 'మీ సందేశాన్ని టైప్ చేయండి... / Type your message...',
-      micHint: 'తెలుగు లేదా ఇంగ్లీష్‌లో మాట్లాడటానికి మైక్ నొక్కండి',
-      micListening: 'తెలుగులో వింటోంది (te-IN)... ఇప్పుడు మాట్లాడండి!',
-      micUnsupported: 'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ సపోర్ట్ లేదు. దయచేసి టైప్ చేయండి.',
-      micErr: 'వాయిస్ గుర్తించలేకపోయాము. మైక్రోఫోన్ అనుమతిని తనిఖీ చేయండి.',
+      micHint: 'తెలుగు లేదా ఇంగ్లీష్‌లో స్పష్టంగా మాట్లాడటానికి మైక్ నొక్కండి',
+      micListening: 'Listening in English (en-IN)...',
+      micListeningTe: 'తెలుగులో వింటోంది (te-IN)...',
+      micStopDone: 'ఆపండి / Done',
+      voiceLabel: 'వాయిస్:',
+      micUnsupported: 'ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ సపోర్ట్ లేదు. దయచేసి టైప్ చేయండి లేదా ఫోటో అప్‌లోడ్ చేయండి.',
+      micDenied: 'మైక్రోఫోన్ అనుమతి నిరాకరించబడింది. దయచేసి బ్రౌజర్ సెట్టింగ్స్‌లో మైక్ అనుమతి ఇవ్వండి లేదా క్రింద టైప్ చేయండి.',
+      micNoSpeech: 'వాయిస్ స్పష్టంగా వినిపించలేదు. మైక్ నొక్కి స్పష్టంగా మాట్లాడండి లేదా క్రింద టైప్ చేయండి.',
+      micNoHardware: 'పరికరంలో మైక్రోఫోన్ కనుగొనబడలేదు. దయచేసి టైప్ చేయండి లేదా ఫోటో అప్‌లోడ్ చేయండి.',
+      micErr: 'వాయిస్ రికార్డింగ్ మధ్యలో ఆగిపోయింది. టెక్స్ట్ చూసి మళ్ళీ మైక్ నొక్కండి లేదా పంపండి.',
+      autoDetectedSummary: (catLabel, wardNum) =>
+        `✨ స్వయంచాలకంగా గుర్తించబడింది: ${catLabel}${wardNum ? ' • వార్డు ' + wardNum : ''}`,
       fileUploaded: (name) => `జతచేసిన ఫైల్: ${name}`,
       invalidFileType: 'JPEG, PNG లేదా PDF ఫైల్స్ (4 MB లోపు) మాత్రమే అనుమతించబడతాయి.',
       stageNames: {
@@ -171,6 +188,7 @@
   const state = {
     isOpen: false,
     lang: null, // 'en' | 'te' | null (welcome screen)
+    voiceLang: 'en', // 'en' | 'te' (independent toggle above mic)
     mode: 'welcome', // 'welcome' | 'menu' | 'register' | 'status' | 'feedback'
     form: {
       category: 'Garbage',
@@ -190,10 +208,92 @@
     feedbackComment: '',
     lastTicketId: '',
     isListening: false,
-    recognition: null
+    recognition: null,
+    mediaStream: null,
+    voiceBaseText: '',
+    autoDetectedBadge: ''
   };
 
-  let rootEl, launcherBtn, winEl, bodyEl, textInputEl, micBtn, fileInputEl, helperEl, langToggleBtn, noLoginTagEl;
+  let rootEl, launcherBtn, winEl, bodyEl, textInputEl, micBtn, fileInputEl, helperEl, langToggleBtn, noLoginTagEl, recBarEl, recTextEl, voiceToggleBtns;
+
+  function autoDetectCivicFromText(rawText) {
+    const txt = String(rawText || '').trim();
+    if (!txt) return { category: null, wardNumber: null };
+    const lower = txt.toLowerCase();
+
+    // Ordered keyword matching supporting mixed Telugu + English + Tanglish civic terms
+    const keywordRules = [
+      { id: 'Drainage', patterns: ['డ్రైనేజీ', 'డ్రెయినేజీ', 'కాలువ', 'మురుగు', 'మ్యాన్ హోల్', 'drainage', 'drain', 'sewage', 'gutter', 'manhole', 'waterlog'] },
+      { id: 'Water Leakage', patterns: ['నీటి లీక', 'పైప్ లీక్', 'పైపు లీక్', 'నీరు', 'నీళ్లు', 'నీటి', 'తాగునీరు', 'పైప్', 'పైపు', 'లీక్', 'లీకేజీ', 'water leak', 'water pipe', 'pipeline', 'water', 'pipe', 'leakage', 'leak'] },
+      { id: 'Street Lights', patterns: ['వీధి దీప', 'దీపాలు', 'దీపం', 'లైట్', 'లైట్లు', 'బల్బు', 'చీకటి', 'street light', 'streetlight', 'lamp', 'light'] },
+      { id: 'Power/Electric Pole', patterns: ['కరెంట్', 'విద్యుత్', 'స్తంభం', 'తీగ', 'షాక్', 'ట్రాన్స్ఫార్మర్', 'electric pole', 'transformer', 'spark', 'wire', 'power'] },
+      { id: 'Potholes', patterns: ['గుంత', 'గుంతలు', 'రోడ్డు', 'రహదారి', 'తారు', 'pothole', 'potholes', 'broken road', 'road damage', 'crater', 'road'] },
+      { id: 'Unhygienic Food Stall', patterns: ['ఆహారం', 'హోటల్', 'టిఫిన్', 'ఫుడ్', 'అపరిశుభ్ర', 'కుళ్ళిన', 'పాచి', 'food stall', 'unhygienic', 'food', 'hotel', 'eatery'] },
+      { id: 'Traffic', patterns: ['ట్రాఫిక్', 'సిగ్నల్', 'జామ్', 'traffic', 'signal', 'jam'] },
+      { id: 'Illegal Dumping', patterns: ['అక్రమ చెత్త', 'డంప్', 'చెత్త పడ', 'illegal dump', 'dumping'] },
+      { id: 'Garbage', patterns: ['చెత్త', 'కుప్ప', 'దుర్వాసన', 'పారిశుద్ధ్యం', 'garbage', 'waste', 'trash', 'rubbish', 'dustbin', 'bin', 'litter'] }
+    ];
+
+    let detectedCategory = null;
+    for (const rule of keywordRules) {
+      if (rule.patterns.some((kw) => lower.includes(kw))) {
+        detectedCategory = rule.id;
+        break;
+      }
+    }
+
+    // Ward 1-66 detection in English ("ward 15", "w15", "division 15") and Telugu ("15వ వార్డు", "వార్డు 15")
+    let detectedWard = null;
+    const wardPatterns = [
+      /(?:ward|ward\s*no\.?|ward\s*number|division|వార్డు|వార్డ్)\s*[:#-]?\s*(\d{1,2})\b/i,
+      /\b(\d{1,2})\s*(?:వ|th|st|nd|rd)?\s*(?:వార్డు|వార్డ్|ward)/i,
+      /\bw(\d{1,2})\b/i
+    ];
+    for (const rgx of wardPatterns) {
+      const m = txt.match(rgx);
+      if (m && m[1]) {
+        const n = parseInt(m[1], 10);
+        if (n >= 1 && n <= 66) {
+          detectedWard = n;
+          break;
+        }
+      }
+    }
+
+    return { category: detectedCategory, wardNumber: detectedWard };
+  }
+
+  function applyAutoDetectedToForm(text) {
+    const det = autoDetectCivicFromText(text);
+    const L = t();
+    if (det.category) {
+      state.form.category = det.category;
+      const chipGrid = bodyEl && bodyEl.querySelector('#sccBotCatChips');
+      if (chipGrid) {
+        chipGrid.querySelectorAll('[data-scc-cat]').forEach((c) => {
+          c.classList.toggle('selected', c.getAttribute('data-scc-cat') === det.category);
+        });
+      }
+    }
+    if (det.wardNumber) {
+      state.form.wardNumber = String(det.wardNumber);
+      const wardSel = bodyEl && bodyEl.querySelector('#sccBotWardSel');
+      if (wardSel) wardSel.value = state.form.wardNumber;
+    }
+    if (det.category || det.wardNumber) {
+      const catMeta = CATEGORIES.find((c) => c.id === (det.category || state.form.category));
+      const catLabel = catMeta ? (state.lang === 'te' ? catMeta.te : catMeta.en) : (det.category || state.form.category);
+      state.autoDetectedBadge = L.autoDetectedSummary(catLabel, det.wardNumber);
+      const pill = bodyEl && bodyEl.querySelector('#sccBotAutoDetectPill');
+      if (pill) {
+        pill.textContent = state.autoDetectedBadge;
+        pill.classList.add('show');
+      }
+    }
+    return det;
+  }
+
+  window.__sccAutoDetectVoiceCivic = autoDetectCivicFromText;
 
   function t() {
     return I18N[state.lang || 'en'];
@@ -253,6 +353,20 @@
     if (helperEl) {
       helperEl.textContent = L.micHint;
     }
+    if (rootEl) {
+      const vp = rootEl.querySelector('#sccBotVoicePrefix');
+      if (vp) vp.textContent = L.voiceLabel;
+      const stopBtn = rootEl.querySelector('#sccBotRecStopBtn');
+      if (stopBtn) stopBtn.textContent = L.micStopDone;
+      if (voiceToggleBtns) {
+        voiceToggleBtns.forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-scc-vlang') === state.voiceLang);
+        });
+      }
+      if (recTextEl && state.isListening) {
+        recTextEl.textContent = state.voiceLang === 'te' ? L.micListeningTe : L.micListening;
+      }
+    }
   }
 
   function showWelcomeScreen() {
@@ -287,6 +401,7 @@
 
   function selectLanguage(lang) {
     state.lang = lang === 'te' ? 'te' : 'en';
+    state.voiceLang = state.lang;
     updateChromeLabels();
     bodyEl.innerHTML = '';
     appendUserText(state.lang === 'te' ? 'తెలుగు ఎంచుకోబడింది' : 'English Selected');
@@ -366,6 +481,8 @@
         <input type="text" class="scc-bot-input" id="sccBotDesc" placeholder="${esc(L.descPh)}" value="${esc(state.form.description)}">
       </div>
 
+      <div class="scc-bot-autodetect-pill${state.autoDetectedBadge ? ' show' : ''}" id="sccBotAutoDetectPill">${esc(state.autoDetectedBadge)}</div>
+
       <div id="sccBotAttachBox"></div>
 
       <button type="button" class="scc-bot-full-btn primary" id="sccBotSubmitGrievance">${esc(L.submitGrievanceBtn)}</button>
@@ -390,7 +507,10 @@
     const mobileIn = card.querySelector('#sccBotMobile');
     mobileIn.addEventListener('input', () => { state.form.mobile = mobileIn.value; });
     const descIn = card.querySelector('#sccBotDesc');
-    descIn.addEventListener('input', () => { state.form.description = descIn.value; });
+    descIn.addEventListener('input', () => {
+      state.form.description = descIn.value;
+      applyAutoDetectedToForm(descIn.value);
+    });
 
     const gpsBtn = card.querySelector('#sccBotGpsBtn');
     const gpsNote = card.querySelector('#sccBotGpsNote');
@@ -484,6 +604,9 @@
       state.form.description = inlineTextOverride;
       const descIn = bodyEl.querySelector('#sccBotDesc');
       if (descIn) descIn.value = inlineTextOverride;
+    }
+    if (state.form.description) {
+      applyAutoDetectedToForm(state.form.description);
     }
     const desc = (state.form.description || '').trim();
     const landmark = (state.form.landmark || '').trim();
@@ -745,6 +868,9 @@
   }
 
   function handleBottomSend() {
+    if (state.isListening) {
+      stopVoiceInput();
+    }
     const raw = (textInputEl.value || '').trim();
     if (!raw) return;
     textInputEl.value = '';
@@ -760,6 +886,7 @@
       return;
     }
     if (state.mode === 'register') {
+      applyAutoDetectedToForm(raw);
       submitChatbotGrievance(raw);
       return;
     }
@@ -775,7 +902,7 @@
       return;
     }
 
-    // Menu mode quick keyword routing
+    // Menu mode quick keyword routing + smart civic pre-fill
     const l = raw.toLowerCase();
     if (l.includes('status') || l.includes('scc-kkd') || l.includes('iss-2026') || /^\d{10}$/.test(raw.replace(/\D/g, ''))) {
       state.mode = 'status';
@@ -784,61 +911,150 @@
       showFeedbackFlow();
     } else {
       state.form.description = raw;
+      applyAutoDetectedToForm(raw);
       showRegisterFlow();
     }
   }
 
-  function toggleVoiceInput() {
+  function releaseMediaStream() {
+    if (state.mediaStream) {
+      try {
+        state.mediaStream.getTracks().forEach((tr) => tr.stop());
+      } catch (_) {}
+      state.mediaStream = null;
+    }
+  }
+
+  function stopVoiceInput() {
+    if (state.recognition) {
+      try { state.recognition.stop(); } catch (_) {}
+    }
+    state.isListening = false;
+    if (micBtn) micBtn.classList.remove('listening');
+    if (recBarEl) recBarEl.classList.remove('active');
+    if (helperEl) helperEl.textContent = t().micHint;
+    releaseMediaStream();
+  }
+
+  async function toggleVoiceInput() {
     const L = t();
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       appendBotHtml(`<span style="color:#b45309;">${esc(L.micUnsupported)}</span>`);
       return;
     }
-    if (state.isListening && state.recognition) {
-      try { state.recognition.stop(); } catch (_) {}
+    if (state.isListening) {
+      stopVoiceInput();
       return;
     }
+
+    // Apply clean browser DSP audio constraints before speech recognition when available
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1
+          }
+        });
+        state.mediaStream = stream;
+      } catch (err) {
+        const errName = (err && err.name) || '';
+        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
+          appendBotHtml(`<span style="color:#b91c1c;">${esc(L.micDenied)}</span>`);
+          return;
+        }
+        if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          appendBotHtml(`<span style="color:#b91c1c;">${esc(L.micNoHardware)}</span>`);
+          return;
+        }
+      }
+    }
+
+    const activeVoice = state.voiceLang || state.lang || 'en';
     const rec = new SpeechRec();
     state.recognition = rec;
-    rec.lang = state.lang === 'te' ? 'te-IN' : 'en-IN';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
+    rec.lang = activeVoice === 'te' ? 'te-IN' : 'en-IN';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+
+    state.voiceBaseText = (textInputEl.value || '').trim();
+    let finalSegments = '';
 
     rec.onstart = () => {
       state.isListening = true;
       micBtn.classList.add('listening');
-      if (helperEl) helperEl.textContent = L.micListening;
+      if (recBarEl) recBarEl.classList.add('active');
+      if (recTextEl) recTextEl.textContent = activeVoice === 'te' ? L.micListeningTe : L.micListening;
+      if (helperEl) helperEl.textContent = activeVoice === 'te' ? L.micListeningTe : L.micListening;
     };
+
     rec.onresult = (event) => {
-      const transcript = event.results && event.results[0] && event.results[0][0]
-        ? event.results[0][0].transcript
-        : '';
-      if (transcript) {
-        textInputEl.value = textInputEl.value ? `${textInputEl.value} ${transcript}` : transcript;
-        if (state.mode === 'register') {
-          const descIn = bodyEl.querySelector('#sccBotDesc');
-          if (descIn) {
-            descIn.value = textInputEl.value;
-            state.form.description = descIn.value;
-          }
+      let latestFinal = '';
+      let latestInterim = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const resItem = event.results[i];
+        const bestAlt = resItem && resItem[0] ? resItem[0].transcript : '';
+        if (resItem.isFinal) {
+          latestFinal += (latestFinal ? ' ' : '') + bestAlt.trim();
+        } else {
+          latestInterim += (latestInterim ? ' ' : '') + bestAlt.trim();
         }
-        textInputEl.focus();
+      }
+      finalSegments = latestFinal;
+      const prefix = state.voiceBaseText ? `${state.voiceBaseText} ` : '';
+      const combined = `${prefix}${[finalSegments, latestInterim].filter(Boolean).join(' ')}`.trim();
+      textInputEl.value = combined;
+      if (state.mode === 'register') {
+        const descIn = bodyEl.querySelector('#sccBotDesc');
+        if (descIn) {
+          descIn.value = combined;
+          state.form.description = combined;
+        }
+        applyAutoDetectedToForm(combined);
+      } else if (state.mode === 'feedback') {
+        const fbInput = bodyEl.querySelector('#sccBotFbComment');
+        if (fbInput) {
+          fbInput.value = combined;
+          state.feedbackComment = combined;
+        }
+      }
+      textInputEl.focus();
+    };
+
+    rec.onerror = (ev) => {
+      const code = (ev && ev.error) || '';
+      const curL = t();
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        appendBotHtml(`<span style="color:#b91c1c;">${esc(curL.micDenied)}</span>`);
+      } else if (code === 'no-speech') {
+        appendBotHtml(`<span style="color:#b45309;">${esc(curL.micNoSpeech)}</span>`);
+      } else if (code === 'audio-capture') {
+        appendBotHtml(`<span style="color:#b91c1c;">${esc(curL.micNoHardware)}</span>`);
+      } else if (code !== 'aborted') {
+        appendBotHtml(`<span style="color:#b45309;">${esc(curL.micErr)}</span>`);
+      }
+      stopVoiceInput();
+    };
+
+    rec.onend = () => {
+      if (state.isListening) {
+        state.isListening = false;
+        if (micBtn) micBtn.classList.remove('listening');
+        if (recBarEl) recBarEl.classList.remove('active');
+        if (helperEl) helperEl.textContent = t().micHint;
+        releaseMediaStream();
       }
     };
-    rec.onerror = () => {
-      appendBotHtml(`<span style="color:#b45309;">${esc(L.micErr)}</span>`);
-    };
-    rec.onend = () => {
-      state.isListening = false;
-      micBtn.classList.remove('listening');
-      if (helperEl) helperEl.textContent = t().micHint;
-    };
+
     try {
       rec.start();
     } catch (_) {
-      state.isListening = false;
-      micBtn.classList.remove('listening');
+      stopVoiceInput();
+      appendBotHtml(`<span style="color:#b45309;">${esc(L.micErr)}</span>`);
     }
   }
 
@@ -935,6 +1151,22 @@
         <div class="scc-bot-body" id="sccBotBody" aria-live="polite"></div>
 
         <footer class="scc-bot-footer">
+          <div class="scc-bot-rec-bar" id="sccBotRecBar" role="status" aria-live="polite">
+            <div class="scc-bot-rec-left">
+              <span class="scc-bot-rec-dot" aria-hidden="true"></span>
+              <span id="sccBotRecStatusText">Listening in English (en-IN)...</span>
+            </div>
+            <button type="button" class="scc-bot-rec-stop" id="sccBotRecStopBtn">Stop / Done</button>
+          </div>
+
+          <div class="scc-bot-voice-toolbar">
+            <div class="scc-bot-voice-switch" role="group" aria-label="Voice input language">
+              <span class="scc-bot-voice-prefix" id="sccBotVoicePrefix">Voice:</span>
+              <button type="button" class="scc-bot-vlang-btn" data-scc-vlang="te">తెలుగు</button>
+              <button type="button" class="scc-bot-vlang-btn active" data-scc-vlang="en">English</button>
+            </div>
+          </div>
+
           <input type="file" id="sccBotFileInput" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" style="display:none;">
           <div class="scc-bot-composer">
             <button type="button" class="scc-bot-tool-btn" id="sccBotUploadBtn" title="Upload photo/document" aria-label="Upload photo or PDF">📎</button>
@@ -942,7 +1174,7 @@
             <button type="button" class="scc-bot-tool-btn" id="sccBotMicBtn" title="Speak in Telugu or English" aria-label="Voice input">🎙️</button>
             <button type="button" class="scc-bot-send-btn" id="sccBotSendBtn" title="Send" aria-label="Send message">➤</button>
           </div>
-          <div class="scc-bot-helper-caption" id="sccBotHelperCaption">Press the mic to speak in Telugu or English</div>
+          <div class="scc-bot-helper-caption" id="sccBotHelperCaption">Press the mic to speak clearly in Telugu or English</div>
         </footer>
       </section>
     `;
@@ -958,6 +1190,23 @@
     helperEl = rootEl.querySelector('#sccBotHelperCaption');
     langToggleBtn = rootEl.querySelector('#sccBotLangSwitchBtn');
     noLoginTagEl = rootEl.querySelector('#sccBotNoLoginTag');
+    recBarEl = rootEl.querySelector('#sccBotRecBar');
+    recTextEl = rootEl.querySelector('#sccBotRecStatusText');
+    voiceToggleBtns = rootEl.querySelectorAll('.scc-bot-vlang-btn');
+
+    voiceToggleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextV = btn.getAttribute('data-scc-vlang') === 'te' ? 'te' : 'en';
+        state.voiceLang = nextV;
+        updateChromeLabels();
+        if (state.isListening) {
+          stopVoiceInput();
+          setTimeout(() => toggleVoiceInput(), 120);
+        }
+      });
+    });
+
+    rootEl.querySelector('#sccBotRecStopBtn').addEventListener('click', stopVoiceInput);
 
     launcherBtn.addEventListener('click', openWidget);
     rootEl.querySelector('#sccBotMinBtn').addEventListener('click', () => closeWidget(false));

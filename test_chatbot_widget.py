@@ -142,6 +142,50 @@ class TestCivicChatbotWidget(unittest.TestCase):
         self.assertTrue(r_ok["success"])
         self.assertEqual(r_ok["rating"], 5)
 
+    def test_04_voice_upgrade_contracts_and_drainage_support(self):
+        st_js, js_txt = self._req("GET", "/js/civic-chatbot.js")
+        st_css, css_txt = self._req("GET", "/css/civic-chatbot.css")
+        self.assertEqual(st_js, 200)
+        self.assertEqual(st_css, 200)
+
+        # Verify bilingual continuous + interim speech config & noise-suppression audio constraints
+        for token in (
+            "rec.continuous = true",
+            "rec.interimResults = true",
+            "echoCancellation: true",
+            "noiseSuppression: true",
+            "autoGainControl: true",
+            "scc-bot-vlang-btn",
+            "scc-bot-rec-bar",
+            "Stop / Done",
+            "autoDetectCivicFromText",
+            "డ్రైనేజీ",
+            "వీధి దీప",
+            "చెత్త",
+            "వార్డు",
+        ):
+            self.assertIn(token, js_txt, f"Missing {token} in civic-chatbot.js")
+
+        self.assertIn(".scc-bot-rec-bar", css_txt)
+        self.assertIn(".scc-bot-vlang-btn", css_txt)
+
+        # Verify Drainage category persists cleanly via login-free endpoint
+        c_dr, r_dr = self._req(
+            "POST",
+            "/api/chatbot/grievance",
+            {
+                "category": "Drainage",
+                "wardNumber": 15,
+                "landmark": "15వ వార్డు కాలువ",
+                "description": "డ్రైనేజీ కాలువ మూసుకుపోయింది",
+                "language": "te",
+            },
+        )
+        self.assertEqual(c_dr, 200)
+        self.assertTrue(r_dr["success"])
+        self.assertEqual(r_dr["wardNumber"], 15)
+        self.assertIn("Drainage", r_dr["categoryName"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
