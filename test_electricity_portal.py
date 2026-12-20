@@ -389,13 +389,19 @@ class TestElectricityPortal(unittest.TestCase):
         self.assertEqual(self._req("POST", "/api/electricity/poles", {"poleCode": "KKD-X", "wardNumber": 1, "locationLabel": "X"}, token=r_mayor["token"])[0], 403)
 
     def test_07_single_electricity_login_with_in_dashboard_role_switching(self):
-        # Verify HTML has single Electricity login (no multi-account quick-fill bar), keeps Audit tab, and includes role switcher in dashboard
+        # Verify HTML has single Electricity login, NO separate Audit login tab, Audit integrated inside Electricity, and role switcher in dashboard
         with open(os.path.join(ROOT, "index.html"), "r", encoding="utf-8") as f:
             html = f.read()
-        self.assertIn('data-dept="audit"', html)
+        self.assertNotIn('data-dept="audit"', html)
+        self.assertNotIn('id="auditMasterView"', html)
         self.assertIn('data-dept="electricity"', html)
+        self.assertIn('id="elecTab_audit"', html)
         self.assertNotIn('id="electricityRoleQuickSelect"', html)
         self.assertIn('id="elecRoleSwitcherSelect"', html)
+
+        # Standalone Audit portal login must be rejected
+        c_old_aud, _ = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
+        self.assertIn(c_old_aud, (401, 404))
 
         # Single primary login authorizes all 5 roles for seamless in-dashboard role switching
         c_adm, r_adm = self._login("elec.admin@kakinadamc.gov.in")

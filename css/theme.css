@@ -776,10 +776,6 @@ html, body, .dashboard-topbar, .card, .modal-box, .mun-command-tier, .auth-card 
   background: #b45309 !important;
 }
 
-[data-theme="light"] .auth-tab-btn.active[data-dept="audit"] {
-  background: #0f766e !important;
-}
-
 [data-theme="light"] .auth-tab-btn.active[data-dept="electricity"] {
   background: #1d4ed8 !important;
 }
@@ -3667,21 +3663,21 @@ html[data-lang="te"] .mun-rq-btn {
 /* ============================================================================
    AP PGRS-INSPIRED GOVERNMENT PORTAL REDESIGN (RESTRAINED OFFICIAL PALETTE)
    ============================================================================ */
-.auth-dept-tabs-5 {
+.auth-dept-tabs-4 {
   display: grid !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   gap: 0.35rem !important;
 }
 
-.auth-dept-tabs-5 .auth-tab-btn {
+.auth-dept-tabs-4 .auth-tab-btn {
   padding: 0.55rem 0.35rem;
   font-size: 0.74rem;
   line-height: 1.25;
 }
 
 @media (max-width: 640px) {
-  .auth-dept-tabs-5 {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  .auth-dept-tabs-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 
@@ -3819,10 +3815,6 @@ html[data-lang="te"] .mun-rq-btn {
   background: #eef3f9 !important;
   color: #0b3b75 !important;
   border-bottom: 2px solid #cbd5e1 !important;
-}
-
-.topbar-audit .topbar-brand-title {
-  color: #0f766e;
 }
 
 .topbar-electricity .topbar-brand-title {

@@ -91,11 +91,13 @@ class TestGovPortalTransformation(unittest.TestCase):
     def test_01_ui_structure_separated_portals_and_pgrs_styling(self):
         with open(os.path.join(ROOT, "index.html"), "r", encoding="utf-8") as f:
             html = f.read()
-        for dept in ("citizen", "municipal", "audit", "electricity", "food"):
+        for dept in ("citizen", "municipal", "electricity", "food"):
             self.assertIn(f'data-dept="{dept}"', html)
         self.assertNotIn('data-dept="grid"', html)
-        self.assertIn('id="auditMasterView"', html)
+        self.assertNotIn('data-dept="audit"', html)
+        self.assertNotIn('id="auditMasterView"', html)
         self.assertIn('id="electricityMasterView"', html)
+        self.assertIn('id="elecTab_audit"', html)
         self.assertNotIn('id="gridMasterView"', html)
         self.assertIn('id="citizenReopenModal"', html)
         self.assertIn('class="gov-pgrs-guide-strip"', html)
@@ -103,13 +105,13 @@ class TestGovPortalTransformation(unittest.TestCase):
 
         with open(os.path.join(ROOT, "css", "theme.css"), "r", encoding="utf-8") as f:
             css = f.read()
-        self.assertIn(".auth-dept-tabs-5", css)
+        self.assertIn(".auth-dept-tabs-4", css)
         self.assertIn(".gov-pgrs-guide-strip", css)
         self.assertIn('[data-theme="light"] .dashboard-topbar', css)
 
         with open(os.path.join(ROOT, "js", "bundle.js"), "r", encoding="utf-8") as f:
             js = f.read()
-        self.assertIn("refreshDedicatedAuditDashboard", js)
+        self.assertNotIn("refreshDedicatedAuditDashboard", js)
         self.assertIn("refreshElectricityDashboard", js)
         self.assertIn("handleSubmitCitizenReopen", js)
         self.assertIsNone(re.search(r'onclick="[^"]*\$\{(?:issue|task|notif)\.', js))
@@ -118,27 +120,21 @@ class TestGovPortalTransformation(unittest.TestCase):
             ejs = f.read()
         self.assertIn("refreshElectricityDashboard", ejs)
         self.assertIn("loadCitizenPublicOutageStrip", ejs)
+        self.assertIn("exportElectricityAuditCsv", ejs)
         self.assertIsNone(re.search(r'onclick="[^"]*\$\{', ejs))
 
-    def test_02_separate_audit_and_electricity_logins_and_strict_rbac(self):
-        # Cross-department rejections
-        c_aud_as_mun, _ = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "municipal")
-        self.assertEqual(c_aud_as_mun, 401)
+    def test_02_separate_electricity_portal_and_integrated_audit_rbac(self):
+        # Deprecated standalone audit & grid logins must not authenticate
+        c_old_aud, _ = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
+        self.assertIn(c_old_aud, (401, 404))
         c_el_as_aud, _ = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "audit")
-        self.assertEqual(c_el_as_aud, 401)
-        c_mo_as_aud, _ = self._login("admin@municipality.gov.in", "KmcDemo@2026", "audit")
-        self.assertEqual(c_mo_as_aud, 401)
+        self.assertIn(c_el_as_aud, (401, 404))
         c_mo_as_el, _ = self._login("admin@municipality.gov.in", "KmcDemo@2026", "electricity")
         self.assertEqual(c_mo_as_el, 401)
-        # Legacy grid login must no longer exist
         c_old_grid, _ = self._login("grid@kakinadamc.gov.in", "KmcDemo@2026", "grid")
         self.assertIn(c_old_grid, (401, 404))
 
-        # Valid logins
-        c_aud, r_aud = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
-        self.assertEqual(c_aud, 200, r_aud)
-        aud_tok = r_aud["token"]
-
+        # Valid logins (Electricity, Municipal Officer, Citizen)
         c_el, r_el = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "electricity")
         self.assertEqual(c_el, 200, r_el)
         el_tok = r_el["token"]
@@ -151,56 +147,29 @@ class TestGovPortalTransformation(unittest.TestCase):
         self.assertEqual(c_cit, 200, r_cit)
         cit_tok = r_cit["token"]
 
-        # Unauth & cross-role checks on /api/audit/dashboard and /api/electricity/dashboard
-        self.assertEqual(self._req("GET", "/api/audit/dashboard")[0], 401)
+        # Strict RBAC isolation on /api/electricity/dashboard and /api/electricity/audit-export
         self.assertEqual(self._req("GET", "/api/electricity/dashboard")[0], 401)
-        self.assertEqual(self._req("GET", "/api/audit/dashboard", token=mo_tok)[0], 403)
-        self.assertEqual(self._req("GET", "/api/audit/dashboard", token=el_tok)[0], 403)
-        self.assertEqual(self._req("GET", "/api/audit/dashboard", token=cit_tok)[0], 403)
-        self.assertEqual(self._req("GET", "/api/electricity/dashboard", token=aud_tok)[0], 403)
+        self.assertEqual(self._req("GET", "/api/electricity/audit-export")[0], 401)
         self.assertEqual(self._req("GET", "/api/electricity/dashboard", token=mo_tok)[0], 403)
         self.assertEqual(self._req("GET", "/api/electricity/dashboard", token=cit_tok)[0], 403)
+        self.assertEqual(self._req("GET", "/api/electricity/audit-export", token=mo_tok)[0], 403)
 
-        # Audit dashboard + CSV export work for Auditor
-        c_ad, r_ad = self._req("GET", "/api/audit/dashboard", token=aud_tok)
-        self.assertEqual(c_ad, 200, r_ad)
-        self.assertTrue(r_ad.get("readOnly"))
-        self.assertIn("slaCompliancePct", r_ad["kpis"])
-        self.assertGreater(r_ad["kpis"]["totalComplaints"], 0)
-        self.assertGreater(len(r_ad["departmentSummary"]), 0)
-
-        c_al, r_al = self._req("GET", "/api/audit-logs", token=aud_tok)
-        self.assertEqual(c_al, 200, r_al)
-        self.assertGreater(r_al["total"], 0)
-
-        c_csv, r_csv = self._req("GET", "/api/audit/export?format=csv", token=aud_tok)
-        self.assertEqual(c_csv, 200)
-        self.assertIn("Audit Event ID", r_csv)
-
-        # Auditor is strictly READ-ONLY (403 on mutations and other modules)
-        mutation_attempts = [
-            ("POST", "/api/issues/assign", {"issueId": "ISS-2026-00123", "workerId": "WRK-SAN-04"}),
-            ("POST", "/api/issues/resolve", {"issueId": "ISS-2026-00123", "notes": "Blocked"}),
-            ("POST", "/api/issues/reject-resolution", {"issueId": "ISS-2026-00123", "reason": "Blocked"}),
-            ("POST", "/api/issues/transition", {"issueId": "ISS-2026-00123", "status": "En Route to Site"}),
-            ("POST", "/api/reports/daily/generate", {}),
-            ("POST", "/api/escalations/run-check", {}),
-            ("POST", "/api/food-violations", {"vendorName": "Test"}),
-            ("POST", "/api/preventive-actions/approve", {"actionId": "ACT-1"}),
-        ]
-        for m, ep, payload in mutation_attempts:
-            code, _ = self._req(m, ep, payload, token=aud_tok)
-            self.assertEqual(code, 403, f"Audit token should be read-only (403) on {ep}, got {code}")
-
-        self.assertEqual(self._req("GET", "/api/mayor/dashboard", token=aud_tok)[0], 403)
-        self.assertEqual(self._req("GET", "/api/corporator/dashboard", token=aud_tok)[0], 403)
-        self.assertEqual(self._req("GET", "/api/citizen/notifications", token=aud_tok)[0], 403)
-
-        # Electricity dashboard strictly scoped to electrical department & labeled demo infrastructure
+        # Electricity portal + integrated Electricity Audit + CSV export work for Electricity login
         c_ed, r_ed = self._req("GET", "/api/electricity/dashboard", token=el_tok)
         self.assertEqual(c_ed, 200, r_ed)
         self.assertTrue(r_ed.get("isDemoInfrastructure"))
         self.assertGreater(len(r_ed["poles"]), 0)
+        self.assertGreater(len(r_ed["auditLogs"]), 0)
+        self.assertIn("taskSlaCompliancePct", r_ed["auditSummary"])
+
+        c_csv, r_csv = self._req("GET", "/api/electricity/audit-export", token=el_tok)
+        self.assertEqual(c_csv, 200)
+        self.assertIn("Audit Event ID", r_csv)
+
+        # Municipal operational audit remains working for Municipal Officer only
+        c_al, r_al = self._req("GET", "/api/audit-logs", token=mo_tok)
+        self.assertEqual(c_al, 200, r_al)
+        self.assertGreater(r_al["total"], 0)
 
         c_ei, r_ei = self._req("GET", "/api/issues", token=el_tok)
         self.assertEqual(c_ei, 200)
@@ -214,8 +183,8 @@ class TestGovPortalTransformation(unittest.TestCase):
         cit_tok = r_cit["token"]
         _, r_mo = self._login("admin@municipality.gov.in", "KmcDemo@2026", "municipal")
         mo_tok = r_mo["token"]
-        _, r_aud = self._login("auditor@kakinadamc.gov.in", "KmcDemo@2026", "audit")
-        aud_tok = r_aud["token"]
+        _, r_el = self._login("elec.admin@kakinadamc.gov.in", "KmcDemo@2026", "electricity")
+        el_tok = r_el["token"]
 
         # Create & resolve a citizen issue
         c_sub, r_sub = self._req("POST", "/api/issues", {
@@ -229,7 +198,7 @@ class TestGovPortalTransformation(unittest.TestCase):
             "state": "Andhra Pradesh",
             "city": "Kakinada",
             "wardNumber": 12,
-            "ward": "Ward 12",
+            "ward": "Ward 12 (Market Zone)",
             "street": "Main Road",
             "lat": 16.9601,
             "lng": 82.2401
@@ -244,8 +213,8 @@ class TestGovPortalTransformation(unittest.TestCase):
         c_res, _ = self._req("POST", f"/api/issues/{issue_id}/resolve", {"notes": "Cleared."}, token=mo_tok)
         self.assertEqual(c_res, 200)
 
-        # Non-citizen or auditor cannot reopen
-        self.assertEqual(self._req("POST", f"/api/citizen/issues/{issue_id}/reopen", {"reason": "Reopen attempt"}, token=aud_tok)[0], 403)
+        # Non-citizen cannot reopen
+        self.assertEqual(self._req("POST", f"/api/citizen/issues/{issue_id}/reopen", {"reason": "Reopen attempt"}, token=el_tok)[0], 403)
         self.assertEqual(self._req("POST", f"/api/citizen/issues/{issue_id}/reopen", {"reason": "no"}, token=cit_tok)[0], 400)
 
         # Citizen reopens resolved complaint
@@ -255,10 +224,11 @@ class TestGovPortalTransformation(unittest.TestCase):
         self.assertEqual(c_ro, 200, r_ro)
         self.assertEqual(r_ro["issue"]["status"], "in_progress")
 
-        # Audit log captured CITIZEN_REOPENED cleanly
-        _, r_ad = self._req("GET", "/api/audit/dashboard", token=aud_tok)
-        reopen_events = [a for a in r_ad["auditLogs"] if a["issueId"] == issue_id and a["actionType"] == "CITIZEN_REOPENED"]
-        self.assertEqual(len(reopen_events), 1)
+        # Audit log captured CITIZEN_REOPENED cleanly in Municipal Mayor city-wide audit logs
+        _, r_my = self._login("mayor@kakinadamc.gov.in", "KmcDemo@2026", "municipal")
+        _, r_al = self._req("GET", "/api/audit-logs", token=r_my["token"])
+        reopen_events = [a for a in r_al.get("auditLogs", []) if a.get("issueId") == issue_id and a.get("actionType") == "CITIZEN_REOPENED"]
+        self.assertEqual(len(reopen_events), 1, r_al)
 
 
 if __name__ == "__main__":

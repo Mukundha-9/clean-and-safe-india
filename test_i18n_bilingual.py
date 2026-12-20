@@ -83,7 +83,7 @@ class TestBilingualI18nSystem(unittest.TestCase):
 
     def test_03_all_five_portals_have_language_switcher(self):
         switchers = re.findall(r'class="pgrs-lang-switcher"[^>]*data-lang-switcher="1"', self.index_html)
-        self.assertEqual(len(switchers), 7, f"Expected 7 portal language switchers, found {len(switchers)}")
+        self.assertEqual(len(switchers), 6, f"Expected 6 portal language switchers, found {len(switchers)}")
         self.assertIn("switchAppLanguage('en')", self.index_html)
         self.assertIn("switchAppLanguage('te')", self.index_html)
         self.assertIn(">తెలుగు<", self.index_html)

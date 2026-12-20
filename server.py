@@ -1146,14 +1146,13 @@ def init_database():
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
         VALUES ('worker4@municipality.gov.in', 'user-104', 'Ramesh (Squad 4 Leader)', ?, 'worker', 'Field Response Squad Lead', 'Squad 4 Lead', 'SQ', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
-    cursor.execute('''
-        INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('auditor@kakinadamc.gov.in', 'user-kmc-audit', 'P. Srinivas Rao (Chief Municipal Auditor)', ?, 'audit', 'Independent Civic Audit Directorate (Read-Only)', 'KMC-AUDIT-01', 'AU', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Kakinada', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
-    ''', (hash_password('KmcDemo@2026'),))
+    # Remove deprecated standalone Audit Portal login (Audit lives inside Electricity & Municipal portals)
+    cursor.execute("DELETE FROM sessions WHERE LOWER(TRIM(email)) = 'auditor@kakinadamc.gov.in'")
+    cursor.execute("DELETE FROM users WHERE LOWER(TRIM(email)) = 'auditor@kakinadamc.gov.in' AND department = 'audit'")
 
     # Authoritatively backfill/update official jurisdictions & default profiles in users table
     cursor.execute("UPDATE users SET phone = '+91 94401 88421', permanentAddress = 'Plot 18, Main Road Junction, Ward 12, Kakinada, Andhra Pradesh - 533001', profileCompleted = 1 WHERE LOWER(email) = 'citizen@civictech.in'")
-    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'audit', 'electricity')")
+    cursor.execute("UPDATE users SET profileCompleted = 1 WHERE department IN ('municipal', 'food', 'worker', 'electricity')")
     cursor.execute("UPDATE users SET profileCompleted = 1 WHERE jurisdictionWard IS NOT NULL AND jurisdictionWard != '' AND permanentAddress IS NOT NULL AND permanentAddress != ''")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'Ward 12 (Market Zone)' WHERE LOWER(email) IN ('admin@municipality.gov.in', 'zonal.officer@andhra.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")
     cursor.execute("UPDATE users SET jurisdictionState = 'Andhra Pradesh', jurisdictionCity = 'Kakinada', jurisdictionWard = 'ALL' WHERE LOWER(email) IN ('fso.officer@foodsafety.gov.in', 'inspector.sharma@fssai.gov.in') AND (jurisdictionState IS NULL OR jurisdictionState = '' OR jurisdictionCity = 'Surampalem')")

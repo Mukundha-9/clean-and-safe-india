@@ -174,13 +174,6 @@
       password: 'KmcDemo@2026',
       role: 'field_worker'
     },
-    audit: {
-      department: 'audit',
-      deptTitle: 'Civic Audit Directorate (Read-Only)',
-      email: 'auditor@kakinadamc.gov.in',
-      password: 'KmcDemo@2026',
-      role: 'AUDITOR'
-    },
     electricity: {
       department: 'electricity',
       deptTitle: 'Electricity Department Portal',
@@ -5409,7 +5402,7 @@
     const isAuth = auth.isAuthenticated();
     const sessionDept = auth.getDepartment();
 
-    const views = ['authGatewayView', 'citizenMasterView', 'municipalMasterView', 'auditMasterView', 'electricityMasterView', 'foodSafetyMasterView', 'workerMasterView'];
+    const views = ['authGatewayView', 'citizenMasterView', 'municipalMasterView', 'electricityMasterView', 'foodSafetyMasterView', 'workerMasterView'];
     views.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('active');
@@ -5537,13 +5530,6 @@
         window.syncMunicipalPerspectiveFromAuth();
       }
       setTimeout(() => initGISMap([16.9600, 82.2400], 14), 120);
-    } else if (sessionDept === 'audit') {
-      const aView = document.getElementById('auditMasterView');
-      if (aView) aView.classList.add('active');
-      if (typeof window.initRealtimeSSE === 'function') window.initRealtimeSSE();
-      if (typeof window.refreshDedicatedAuditDashboard === 'function') {
-        window.refreshDedicatedAuditDashboard();
-      }
     } else if (sessionDept === 'electricity') {
       const eView = document.getElementById('electricityMasterView');
       if (eView) eView.classList.add('active');
@@ -7717,25 +7703,6 @@
       if (munSubModeToggle) munSubModeToggle.style.display = 'none';
       if (registerHint) registerHint.style.display = 'none';
       if (emailInput) emailInput.placeholder = "e.g. fso.officer@foodsafety.gov.in";
-      const signInForm = document.getElementById('authLoginForm');
-      const regForm = document.getElementById('authRegisterForm');
-      if (signInForm) signInForm.style.display = 'block';
-      if (regForm) regForm.style.display = 'none';
-    } else if (dept === 'audit') {
-      if (munQuickSel) munQuickSel.style.display = 'none';
-      if (demoEmailEl && SYSTEM_ACCOUNTS.audit) demoEmailEl.textContent = SYSTEM_ACCOUNTS.audit.email;
-      if (headerTitle) headerTitle.textContent = _bI18n('auth.loginHeaderAudit', 'Audit Directorate Login (Read-Only)');
-      if (headerDesc) headerDesc.textContent = _bI18n('auth.loginDescAudit', 'Independent review of SLA compliance, delayed complaints, and officer accountability');
-      if (submitBtn) {
-        submitBtn.className = "auth-btn-submit btn-dept-municipal";
-        submitBtn.style.background = "#0f766e";
-        submitBtn.style.color = "#ffffff";
-        submitBtn.innerHTML = `<span>📋</span> ${_bI18n('auth.btnLoginAudit', 'Access Audit Portal (Read-Only)')}`;
-      }
-      if (subModeToggle) subModeToggle.style.display = 'none';
-      if (munSubModeToggle) munSubModeToggle.style.display = 'none';
-      if (registerHint) registerHint.style.display = 'none';
-      if (emailInput) emailInput.placeholder = "e.g. auditor@kakinadamc.gov.in";
       const signInForm = document.getElementById('authLoginForm');
       const regForm = document.getElementById('authRegisterForm');
       if (signInForm) signInForm.style.display = 'block';
@@ -12666,175 +12633,4 @@
     } finally {
       if (btn) btn.disabled = false;
     }
-  };
-
-  // =========================================================================
-  // 16. INDEPENDENT CIVIC AUDIT DIRECTORATE PORTAL (READ-ONLY)
-  // =========================================================================
-  let cachedAuditPayload = null;
-
-  window.switchAuditSubTab = function(tabName) {
-    document.querySelectorAll('.audit-subtab-pane').forEach(p => { p.style.display = 'none'; });
-    document.querySelectorAll('.audit-nav-btn').forEach(b => b.classList.remove('active'));
-    const pane = document.getElementById(`auditTab_${tabName}`);
-    const btn = document.querySelector(`.audit-nav-btn[data-audit-tab="${tabName}"]`);
-    if (pane) pane.style.display = 'block';
-    if (btn) btn.classList.add('active');
-  };
-
-  function renderDedicatedAuditRows(logs) {
-    const bodyEl = document.getElementById('dedicatedAuditLedgerBody');
-    if (!bodyEl) return;
-    const te = citLangIsTe();
-    if (!logs || !logs.length) {
-      bodyEl.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--text-muted);">${escHtml(te ? 'ఆడిట్ అంశాలు కనుగొనబడలేదు.' : 'No operational audit records found.')}</td></tr>`;
-      return;
-    }
-    bodyEl.innerHTML = logs.map(l => `
-      <tr>
-        <td>${escHtml(formatNotifIst(l.timestamp))}</td>
-        <td><span style="font-family:var(--font-mono); font-size:0.75rem; font-weight:700;">${escHtml(l.id)}</span></td>
-        <td><strong>${escHtml(l.issueId || '—')}</strong><div style="font-size:0.72rem; color:var(--text-secondary);">${escHtml(l.issueWard || (l.issueWardNumber ? 'Ward ' + l.issueWardNumber : ''))}</div></td>
-        <td><strong>${escHtml(l.officer || 'System')}</strong><div style="font-size:0.72rem; color:var(--text-secondary);">${escHtml(l.assignedWorker || '')}</div></td>
-        <td><span class="badge badge-assigned">${escHtml(l.actionType || 'LOG')}</span></td>
-        <td data-no-translate="true">${escHtml(l.supervisorNotes || '')}</td>
-      </tr>
-    `).join('');
-  }
-
-  window.filterAuditLedgerRows = function() {
-    if (!cachedAuditPayload) return;
-    const q = (document.getElementById('auditLedgerSearchInput')?.value || '').trim().toLowerCase();
-    const all = cachedAuditPayload.auditLogs || [];
-    const filtered = q
-      ? all.filter(l => [l.id, l.issueId, l.officer, l.actionType, l.supervisorNotes, l.issueWard].some(v => String(v || '').toLowerCase().includes(q)))
-      : all;
-    renderDedicatedAuditRows(filtered);
-  };
-
-  window.refreshDedicatedAuditDashboard = async function() {
-    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
-    if (!token) return;
-    const te = citLangIsTe();
-    try {
-      const resp = await fetch('/api/audit/dashboard', { headers: { 'Authorization': `Bearer ${token}` } });
-      if (!resp.ok) return;
-      const data = await resp.json();
-      if (!data.success) return;
-      cachedAuditPayload = data;
-
-      const k = data.kpis || {};
-      const kpiEl = document.getElementById('auditKpiGrid');
-      if (kpiEl) {
-        const tiles = [
-          { lbl: te ? 'మొత్తం ఆడిట్ ఫిర్యాదులు' : 'Total Audited Complaints', val: k.totalComplaints || 0, tone: '' },
-          { lbl: te ? '48గం SLA ప్రమాణాల రేటు' : '48h SLA Compliance', val: `${k.slaCompliancePct ?? 100}%`, tone: 'ok' },
-          { lbl: te ? 'ఆలస్యమైనవి (>48గం)' : 'Delayed Complaints (>48h)', val: k.delayedComplaints || 0, tone: (k.delayedComplaints || 0) > 0 ? 'danger' : 'ok' },
-          { lbl: te ? 'సగటు పరిష్కార సమయం' : 'Avg Resolution Hours', val: k.avgResolutionHours != null ? `${k.avgResolutionHours}h` : '—', tone: '' },
-          { lbl: te ? 'ఆడిట్ రికార్డులు' : 'Audit Events Logged', val: k.totalAuditEvents || 0, tone: '' },
-          { lbl: te ? 'ఆధారాల ధృవీకరణలు' : 'Evidence Verifications', val: k.evidenceReviewsCount || 0, tone: '' }
-        ];
-        kpiEl.innerHTML = tiles.map(tl => `
-          <div class="rep-kpi-card ${tl.tone === 'danger' ? 'is-danger' : tl.tone === 'ok' ? 'is-ok' : ''}">
-            <div class="rep-kpi-val">${escHtml(tl.val)}</div>
-            <div class="rep-kpi-lbl">${escHtml(tl.lbl)}</div>
-          </div>
-        `).join('');
-      }
-
-      const deptEl = document.getElementById('auditDeptComplianceBody');
-      if (deptEl) {
-        const depts = data.departmentSummary || [];
-        deptEl.innerHTML = depts.length ? depts.map(d => `
-          <tr>
-            <td><strong>${escHtml(_bDept(d.department, d.deptName))}</strong></td>
-            <td>${d.total}</td>
-            <td>${d.resolved}</td>
-            <td>${d.pending}</td>
-            <td style="color:${d.delayed > 0 ? '#b91c1c' : '#0f766e'}; font-weight:700;">${d.delayed}</td>
-            <td>${d.avgResolutionHours != null ? `${d.avgResolutionHours}${te ? ' గం' : 'h'}` : '—'}</td>
-            <td><strong>${d.slaCompliancePct}%</strong></td>
-          </tr>
-        `).join('') : `<tr><td colspan="7" style="text-align:center; padding:1.5rem;">${escHtml(te ? 'డేటా అందుబాటులో లేదు.' : 'No department metrics found.')}</td></tr>`;
-      }
-
-      const escWrap = document.getElementById('auditEscEvidenceWrap');
-      if (escWrap) {
-        const escs = data.escalations || [];
-        const revs = data.evidenceReviews || [];
-        const combined = [
-          ...escs.map(e => `<div class="rep-item-card"><div class="rep-item-top"><strong>🚨 ${escHtml(e.issueId)} • ${escHtml(e.escalationLevel)}</strong><span>${escHtml(formatNotifIst(e.escalationTimestamp))}</span></div><div style="font-size:0.78rem; color:var(--text-secondary);">${escHtml(te ? 'వార్డు' : 'Ward')} ${escHtml(e.wardNumber || '—')} • ${escHtml(_bDept(e.department, e.department))} • ${escHtml(e.hoursElapsed)}${te ? 'గం' : 'h'}</div></div>`),
-          ...revs.map(v => `<div class="rep-item-card"><div class="rep-item-top"><strong>🔎 ${escHtml(v.entityId)}</strong><span>${escHtml(formatNotifIst(v.createdAt))}</span></div><div style="font-size:0.78rem; color:var(--text-secondary);" data-no-translate="true">${escHtml(v.reasoning || '')}</div></div>`)
-        ];
-        escWrap.innerHTML = combined.length ? combined.join('') : `<div class="rep-empty-box">${escHtml(te ? 'ఎస్కలేషన్ లేదా ఆధారాల ధృవీకరణ రికార్డులు లేవు.' : 'No escalation or evidence verification records logged yet.')}</div>`;
-      }
-
-      renderDedicatedAuditRows(data.auditLogs || []);
-
-      const delEl = document.getElementById('auditDelayedTableBody');
-      if (delEl) {
-        const del = data.delayedComplaints || [];
-        delEl.innerHTML = del.length ? del.map(d => `
-          <tr>
-            <td><strong>${escHtml(d.id)}</strong></td>
-            <td data-no-translate="true"><strong>${escHtml(d.title)}</strong><div style="font-size:0.72rem; color:var(--text-secondary);">${escHtml(d.ward || ('Ward ' + (d.wardNumber || '—')))}</div></td>
-            <td>${escHtml(_bDept(d.department, d.deptName))}</td>
-            <td>${escHtml(d.assignedWorker)}</td>
-            <td style="color:#b91c1c; font-weight:800;">${escHtml(d.hoursElapsed)}${te ? ' గం' : 'h'}</td>
-            <td><span class="badge badge-escalated">${escHtml(_bStatus(d.status))}</span></td>
-          </tr>
-        `).join('') : `<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:#0f766e;">✅ ${escHtml(te ? '48 గంటలు దాటిన ఫిర్యాదులు లేవు.' : 'Zero delayed complaints exceeding 48-hour SLA.')}</td></tr>`;
-      }
-
-      const offEl = document.getElementById('auditOfficersTableBody');
-      if (offEl) {
-        const offs = data.officerAccountability || [];
-        offEl.innerHTML = offs.length ? offs.map(o => `
-          <tr>
-            <td><strong>${escHtml(o.officer)}</strong></td>
-            <td><strong>${o.totalActions}</strong></td>
-            <td>${o.dispatches}</td>
-            <td>${o.verifications}</td>
-            <td>${o.rejections}</td>
-            <td>${escHtml(formatNotifIst(o.lastActionAt))}</td>
-          </tr>
-        `).join('') : `<tr><td colspan="6" style="text-align:center; padding:1.5rem;">${escHtml(te ? 'అధికారి రికార్డులు లేవు.' : 'No officer activity logged yet.')}</td></tr>`;
-      }
-    } catch (err) {
-      console.warn('Audit dashboard fetch error:', err);
-    }
-  };
-
-  window.exportAuditCsv = async function() {
-    const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
-    if (!token) return;
-    try {
-      const resp = await fetch('/api/audit/export?format=csv', { headers: { 'Authorization': `Bearer ${token}` } });
-      if (!resp.ok) {
-        showToast('Failed to export CSV audit report.', 'error', '⚠️');
-        return;
-      }
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'kmc_audit_report.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast(citLangIsTe() ? 'CSV ఆడిట్ నివేదిక డౌన్‌లోడ్ అయ్యింది.' : 'Audit CSV report downloaded.', 'reward', '📄');
-    } catch (_) {}
-  };
-
-  window.printAuditSummaryReport = function() {
-    if (!cachedAuditPayload) return;
-    const te = citLangIsTe();
-    const k = cachedAuditPayload.kpis || {};
-    const depts = cachedAuditPayload.departmentSummary || [];
-    const win = window.open('', '_blank', 'width=880,height=720');
-    if (!win) return;
-    const deptRows = depts.map(d => `<tr><td>${escHtml(_bDept(d.department, d.deptName))}</td><td>${d.total}</td><td>${d.resolved}</td><td>${d.delayed}</td><td>${d.slaCompliancePct}%</td></tr>`).join('');
-    win.document.write(`<!DOCTYPE html><html lang="${te ? 'te' : 'en'}"><head><meta charset="utf-8"><title>KMC Audit Report</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a;}h1{color:#0b3b75;border-bottom:2px solid #0b3b75;padding-bottom:8px;}table{width:100%;border-collapse:collapse;margin-top:14px;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px;}th{background:#f1f5f9;}</style></head><body><h1>Smart Civic Connect — ${escHtml(te ? 'కాకినాడ మున్సిపల్ కార్పొరేషన్ ఆడిట్ సారాంశ నివేదిక' : 'Kakinada Municipal Corporation Audit Summary')}</h1><p>${escHtml(te ? 'చదవడానికి మాత్రమే • వాస్తవ SQLite ఆడిట్ డేటా' : 'Read-Only Verification • Real SQLite Audit Records')}</p><ul><li>${escHtml(te ? 'మొత్తం ఫిర్యాదులు' : 'Total Audited Complaints')}: <strong>${k.totalComplaints || 0}</strong></li><li>${escHtml(te ? '48గం SLA ప్రమాణాల రేటు' : '48h SLA Compliance')}: <strong>${k.slaCompliancePct ?? 100}%</strong></li><li>${escHtml(te ? 'ఆలస్యమైనవి (>48గం)' : 'Delayed Complaints (>48h)')}: <strong>${k.delayedComplaints || 0}</strong></li><li>${escHtml(te ? 'ఆడిట్ అంశాలు' : 'Audit Events')}: <strong>${k.totalAuditEvents || 0}</strong></li></ul><table><thead><tr><th>${escHtml(te ? 'విభాగం' : 'Department')}</th><th>${escHtml(te ? 'మొత్తం' : 'Total')}</th><th>${escHtml(te ? 'పరిష్కారం' : 'Resolved')}</th><th>${escHtml(te ? 'ఆలస్యం' : 'Delayed')}</th><th>SLA %</th></tr></thead><tbody>${deptRows}</tbody></table><script>window.onload=function(){window.print();};</script></body></html>`);
-    win.document.close();
   };
