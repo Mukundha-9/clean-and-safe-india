@@ -9,7 +9,69 @@
   'use strict';
 
   var cachedElecData = null;
+  var ELEC_TAB_ALIASES = {
+    overview: 'overview',
+    poles: 'poles',
+    lineman: 'linemen',
+    linemen: 'linemen',
+    transformers: 'transformers',
+    outages: 'outages',
+    analytics: 'analytics',
+    audit: 'audit'
+  };
   var activeElecTab = 'overview';
+  var hasAppliedInitialRoleTab = false;
+
+  function normalizeElecTab(tabName) {
+    var key = String(tabName || '').trim().toLowerCase();
+    return ELEC_TAB_ALIASES[key] || 'overview';
+  }
+
+  function renderElecTabContent(tabKey, data) {
+    if (!data) return;
+    if (tabKey === 'overview') {
+      renderKpis(data);
+      renderOverview(data);
+    } else if (tabKey === 'poles') {
+      renderPoles(data);
+    } else if (tabKey === 'linemen') {
+      renderLinemanTasks(data);
+    } else if (tabKey === 'transformers') {
+      renderTransformers(data);
+    } else if (tabKey === 'outages') {
+      renderOutagesAndNotifications(data);
+    } else if (tabKey === 'analytics') {
+      renderAnalytics(data);
+    } else if (tabKey === 'audit') {
+      renderAuditTab(data);
+    }
+  }
+
+  function applyElecTabVisibility(tabKey) {
+    var key = normalizeElecTab(tabKey);
+    activeElecTab = key;
+    var view = document.getElementById('electricityMasterView');
+    if (view) view.setAttribute('data-active-elec-tab', key);
+
+    document.querySelectorAll('#electricityMasterView .elec-subtab-pane').forEach(function (p) {
+      var isMatch = (p.id === 'elecTab_' + key);
+      p.style.display = isMatch ? 'block' : 'none';
+      p.hidden = !isMatch;
+      p.setAttribute('aria-hidden', isMatch ? 'false' : 'true');
+    });
+
+    document.querySelectorAll('#electricityMasterView .elec-nav-btn').forEach(function (b) {
+      var btnKey = normalizeElecTab(b.getAttribute('data-elec-tab'));
+      var isMatch = (btnKey === key);
+      b.classList.toggle('active', isMatch);
+      b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      if (isMatch) {
+        b.setAttribute('aria-current', 'page');
+      } else {
+        b.removeAttribute('aria-current');
+      }
+    });
+  }
 
   function escHtml(str) {
     if (str === null || str === undefined) return '';
@@ -252,11 +314,14 @@
       el.style.display = isOutageWriter ? '' : 'none';
     });
 
-    if (role === 'ELEC_LINEMAN' && activeElecTab === 'overview') {
-      // Focus lineman immediately on assigned jobs while keeping overview/poles accessible
-      window.switchElectricityTab('lineman');
-    } else if (role === 'ELEC_CONTROL_OP' && activeElecTab === 'overview') {
-      window.switchElectricityTab('outages');
+    if (!hasAppliedInitialRoleTab) {
+      hasAppliedInitialRoleTab = true;
+      if (role === 'ELEC_LINEMAN' && activeElecTab === 'overview') {
+        // Focus lineman immediately on assigned jobs while keeping overview/poles accessible
+        activeElecTab = 'linemen';
+      } else if (role === 'ELEC_CONTROL_OP' && activeElecTab === 'overview') {
+        activeElecTab = 'outages';
+      }
     }
   }
 
@@ -424,11 +489,12 @@
         return '<tr>' +
           '<td><strong>👷 ' + escHtml(w.name) + '</strong><div style="font-size:0.72rem; color:var(--text-secondary);">' + escHtml(w.linemanCode || w.email) + '</div></td>' +
           '<td>' + escHtml(w.totalAssigned || 0) + '</td>' +
+          '<td><span class="badge badge-pending">' + escHtml(w.pendingTasks || 0) + '</span></td>' +
           '<td><span class="badge badge-resolved">' + escHtml(w.completedTasks || 0) + '</span></td>' +
           '<td><span class="badge ' + ((w.overdueTasks || 0) > 0 ? 'badge-escalated' : 'badge-resolved') + '">' + escHtml(w.overdueTasks || 0) + '</span></td>' +
           '<td>' + (w.avgCompletionHours !== null && w.avgCompletionHours !== undefined ? escHtml(w.avgCompletionHours + 'h') : '—') + '</td>' +
           '</tr>';
-      }).join('') : '<tr><td colspan="5" style="text-align:center;">—</td></tr>';
+      }).join('') : '<tr><td colspan="6" style="text-align:center;">—</td></tr>';
     }
   }
 
@@ -648,8 +714,9 @@
           }
         }
       } catch (e) {}
+      hasAppliedInitialRoleTab = true;
       if (requestedRole === 'ELEC_LINEMAN') {
-        window.switchElectricityTab('lineman');
+        window.switchElectricityTab('linemen');
       } else if (requestedRole === 'ELEC_CONTROL_OP') {
         window.switchElectricityTab('outages');
       } else {
@@ -663,14 +730,12 @@
   };
 
   window.switchElectricityTab = function (tabName) {
-    activeElecTab = tabName || 'overview';
-    document.querySelectorAll('.elec-subtab-pane').forEach(function (p) { p.style.display = 'none'; });
-    document.querySelectorAll('.elec-nav-btn').forEach(function (b) { b.classList.remove('active'); });
-    var pane = document.getElementById('elecTab_' + activeElecTab);
-    if (pane) pane.style.display = 'block';
-    document.querySelectorAll('.elec-nav-btn[data-elec-tab="' + activeElecTab + '"]').forEach(function (b) {
-      b.classList.add('active');
-    });
+    var key = normalizeElecTab(tabName);
+    hasAppliedInitialRoleTab = true;
+    applyElecTabVisibility(key);
+    if (cachedElecData) {
+      renderElecTabContent(key, cachedElecData);
+    }
   };
 
   window.resetElectricityFilters = function () {
@@ -714,6 +779,7 @@
       renderOutagesAndNotifications(data);
       renderAnalytics(data);
       renderAuditTab(data);
+      applyElecTabVisibility(activeElecTab);
     } catch (e) {
       console.warn('Electricity dashboard error:', e);
     }

@@ -21,14 +21,14 @@ class OfficialDirectoryTests(unittest.TestCase):
 
         self.assertEqual(officers['electricity']['name'], 'Shri Gottipati Ravi Kumar')
         self.assertEqual(officers['electricity']['department'], 'Electricity Department')
-        self.assertEqual(officers['electricity']['designation'], '')
+        self.assertEqual(officers['electricity']['designation'], 'Head of Electricity Department')
 
-        self.assertEqual(officers['food']['name'], 'Shri Chiranjiv Choudhary, I.F.S. (Retd.)')
+        self.assertEqual(officers['food']['name'], 'Sri Chiranjiv Choudhary, I.F.S. (Retd.)')
         self.assertEqual(officers['food']['department'], 'Food Commission')
-        self.assertEqual(officers['food']['designation'], '')
+        self.assertEqual(officers['food']['designation'], 'Food Commission Zone')
 
         self.assertEqual(officers['municipal']['name'], 'Shri M. Hari Narayanan')
-        self.assertEqual(officers['municipal']['designation'], 'Municipal Commissioner')
+        self.assertEqual(officers['municipal']['designation'], 'Municipal Commissioner of AP')
 
         # No invented phone numbers, emails, or signatures anywhere in officer records
         raw = json.dumps(officers).lower()
@@ -48,7 +48,7 @@ class OfficialDirectoryTests(unittest.TestCase):
         pdf_bytes = representative_module.generate_daily_report_pdf_bytes(rep_row)
         self.assertTrue(pdf_bytes.startswith(b'%PDF-1.4'))
         text = pdf_bytes.decode('latin-1', errors='ignore')
-        self.assertIn('Shri M. Hari Narayanan - Municipal Commissioner', text)
+        self.assertIn('Shri M. Hari Narayanan - Municipal Commissioner of AP', text)
         self.assertNotIn('Gottipati Ravi Kumar', text)
         self.assertNotIn('Chiranjiv Choudhary', text)
 
@@ -58,7 +58,7 @@ class OfficialDirectoryTests(unittest.TestCase):
         self.assertIn('data-official-dept="municipal"', html)
         self.assertIn('data-official-dept="electricity"', html)
         self.assertIn('data-official-dept="food"', html)
-        self.assertIn('js/official-directory.js?v=58.1.0', html)
+        self.assertIn('js/official-directory.js?v=58.4.0', html)
         self.assertIn('css/theme.css?v=58.1.0', html)
 
         # Ensure data/official_directory.json is NOT directly exposed as static file,

@@ -1478,7 +1478,7 @@
       slaDeadline: Date.now() + 3600000 * 18,
       resolvedTimestamp: Date.now() - 3600000 * 4,
       slaHoursLeft: 0,
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 28,
       assignedWorker: 'Sanitation Rapid Fleet 1 (Lead: Ravi Kumar)',
       assignedTimestamp: Date.now() - 3600000 * 26,
@@ -1497,7 +1497,7 @@
       fineLevied: 0,
       comments: [
         { author: 'System Watchdog', role: 'system', text: 'Live GPS Geotag logged: 16.9615° N, 82.2412° E. 48h SLA timer active.', time: '30h ago' },
-        { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Grievance verified. Heavy hydraulic tipper assigned.', time: '28h ago' },
+        { author: 'Municipal Command Officer', role: 'admin', text: 'Grievance verified. Heavy hydraulic tipper assigned.', time: '28h ago' },
         { author: 'Sanitation Rapid Fleet 1', role: 'worker', text: 'Site cleared and sanitized with lime powder.', time: '4h ago' }
       ]
     },
@@ -1526,7 +1526,7 @@
       slaDeadline: Date.now() + 3600000 * 24,
       resolvedTimestamp: Date.now() - 3600000 * 6,
       slaHoursLeft: 0,
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 22,
       assignedWorker: 'Municipal Rapid Squad 4 (Lead: Ramesh)',
       assignedTimestamp: Date.now() - 3600000 * 20,
@@ -1544,7 +1544,7 @@
       rewardIssued: true,
       fineLevied: 0,
       comments: [
-        { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Sanitation supervisor notified and squad deployed.', time: '22h ago' },
+        { author: 'Municipal Command Officer', role: 'admin', text: 'Sanitation supervisor notified and squad deployed.', time: '22h ago' },
         { author: 'Municipal Rapid Squad 4', role: 'worker', text: 'Waste cleared and bins repositioned.', time: '6h ago' }
       ]
     },
@@ -1575,7 +1575,7 @@
       slaHoursLeft: 0,
       isSlaBreached: true,
       escalatedTo: 'Zonal Municipal Commissioner (Dr. Mahesh Babu) & Higher Health Directorate',
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 56,
       assignedWorker: 'Sanitation Rapid Fleet 3 (Lead: P. Ramesh)',
       assignedTimestamp: Date.now() - 3600000 * 54,
@@ -1622,7 +1622,7 @@
       slaDeadline: Date.now() + 3600000 * 12,
       resolvedTimestamp: Date.now() - 3600000 * 8,
       slaHoursLeft: 0,
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 34,
       assignedWorker: 'Lineman Squad B (Lead: Suresh Kumar)',
       assignedTimestamp: Date.now() - 3600000 * 32,
@@ -1640,7 +1640,7 @@
       rewardIssued: true,
       fineLevied: 0,
       comments: [
-        { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Electrical inspector assigned.', time: '34h ago' },
+        { author: 'Municipal Command Officer', role: 'admin', text: 'Electrical inspector assigned.', time: '34h ago' },
         { author: 'Lineman Squad B', role: 'worker', text: 'Replaced driver unit. All streetlights operational.', time: '8h ago' }
       ]
     },
@@ -1669,7 +1669,7 @@
       slaDeadline: Date.now() + 3600000 * 38,
       resolvedTimestamp: null,
       slaHoursLeft: 38,
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 8,
       assignedWorker: 'Public Works Water Squad 2 (Lead: Anita Roy)',
       assignedTimestamp: Date.now() - 3600000 * 6,
@@ -1687,7 +1687,7 @@
       rewardIssued: false,
       fineLevied: 0,
       comments: [
-        { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Water Board division alerted. Utility squad dispatched.', time: '8h ago' },
+        { author: 'Municipal Command Officer', role: 'admin', text: 'Water Board division alerted. Utility squad dispatched.', time: '8h ago' },
         { author: 'Public Works Water Squad 2', role: 'worker', text: 'Pressure isolated. Excavating service collar for replacement.', time: '2h ago' }
       ]
     },
@@ -1715,7 +1715,7 @@
       slaDeadline: Date.now() + 3600000 * 30,
       resolvedTimestamp: null,
       slaHoursLeft: 30,
-      verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+      verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
       verifiedTimestamp: Date.now() - 3600000 * 17.5,
       assignedWorker: 'Lineman Squad B (Suresh & Team)',
       assignedTimestamp: Date.now() - 3600000 * 16,
@@ -1723,7 +1723,7 @@
       isSlaBreached: false,
       lat: 16.9642,
       lng: 82.2445,
-      reportedBy: 'K. Mukundha',
+      reportedBy: 'Municipal Officer',
       userId: 'user-102',
       upvotes: 42,
       upvotedBy: ['user-101', 'user-102'],
@@ -1760,15 +1760,15 @@
       slaDeadline: Date.now() + 3600000 * 44,
       resolvedTimestamp: null,
       slaHoursLeft: 44,
-      verifiedByOfficer: 'Dr. Lakshmi Prasad (Senior FSO)',
+      verifiedByOfficer: 'Senior Food Safety Officer (FSO)',
       verifiedTimestamp: Date.now() - 3600000 * 3.8,
-      assignedWorker: 'Food Safety Officer (Dr. Lakshmi Prasad)',
+      assignedWorker: 'Food Safety Officer',
       assignedTimestamp: Date.now() - 3600000 * 3.5,
       workerStatus: 'Improvement Notice Issued — 7-Day Rectification Window',
       isSlaBreached: false,
       lat: 16.9980,
       lng: 82.2370,
-      reportedBy: 'Dr. Lakshmi Prasad (FSO)',
+      reportedBy: 'Food Safety Officer (FSO)',
       userId: 'food-01',
       vendorId: 'FSSAI-AP-2026-V02',
       vendorName: 'Campus Night Shawarma & Grills',
@@ -1781,7 +1781,7 @@
       rewardIssued: false,
       fineLevied: 500,
       comments: [
-        { author: 'Dr. Lakshmi Prasad (FSO)', text: 'Statutory 7-Day Improvement Notice issued with ₹500 fine.', time: '4h ago' }
+        { author: 'Food Safety Officer (FSO)', text: 'Statutory 7-Day Improvement Notice issued with ₹500 fine.', time: '4h ago' }
       ]
     },
 
@@ -1808,15 +1808,15 @@
       slaDeadline: Date.now() + 3600000 * 38,
       resolvedTimestamp: null,
       slaHoursLeft: 38,
-      verifiedByOfficer: 'Dr. Lakshmi Prasad (Senior FSO)',
+      verifiedByOfficer: 'Senior Food Safety Officer (FSO)',
       verifiedTimestamp: Date.now() - 3600000 * 9.5,
-      assignedWorker: 'Food Safety Officer (Dr. Lakshmi Prasad)',
+      assignedWorker: 'Food Safety Officer',
       assignedTimestamp: Date.now() - 3600000 * 9,
       workerStatus: 'Adulteration Sampling & Notice Levied',
       isSlaBreached: false,
       lat: 16.9608,
       lng: 82.2398,
-      reportedBy: 'Dr. Lakshmi Prasad (FSO)',
+      reportedBy: 'Food Safety Officer (FSO)',
       userId: 'food-01',
       vendorId: 'FSSAI-AP-2026-V01',
       vendorName: 'Sri Krishna Seafood & Fast Food Point',
@@ -1829,7 +1829,7 @@
       rewardIssued: false,
       fineLevied: 2000,
       comments: [
-        { author: 'Dr. Lakshmi Prasad (FSO)', text: 'Critical Violation notice issued under Section 56. ₹2,000 fine levied.', time: '10h ago' }
+        { author: 'Food Safety Officer (FSO)', text: 'Critical Violation notice issued under Section 56. ₹2,000 fine levied.', time: '10h ago' }
       ]
     },
 
@@ -2189,7 +2189,7 @@
       slaHoursLeft: 37,
       lat: 13.0500,
       lng: 80.2824,
-      reportedBy: 'Dr. Lakshmi Prasad (FSO)',
+      reportedBy: 'Food Safety Officer (FSO)',
       userId: 'food-01',
       vendorId: 'FSSAI-TN-2026-V03',
       vendorName: 'Marina Coastal Fish Fry Stalls',
@@ -2295,7 +2295,7 @@
       hygieneGrade: 'A+',
       score: '96/100',
       validTill: '31 Dec 2026',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'VERIFIED & CERTIFIED',
       isViolated: false
     },
@@ -2310,7 +2310,7 @@
       hygieneGrade: 'A',
       score: '88/100',
       validTill: '15 Nov 2026',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'VERIFIED & CERTIFIED',
       isViolated: false
     },
@@ -2326,7 +2326,7 @@
       hygieneGrade: 'C',
       score: '42/100',
       validTill: 'Action Required (48h SLA)',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'VIOLATION NOTICE ISSUED',
       isViolated: true,
       violationClause: 'Section 56: Repeated / Burnt Cooking Oil (TPM 34%)',
@@ -2346,7 +2346,7 @@
       hygieneGrade: 'C',
       score: '51/100',
       validTill: 'Action Required (7-Day Notice)',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'VIOLATION NOTICE ISSUED',
       isViolated: true,
       violationClause: 'Section 58: Uncovered Food Prep adjacent to Open Drain',
@@ -2366,7 +2366,7 @@
       hygieneGrade: 'F',
       score: '28/100',
       validTill: 'Immediate Seizure Notice',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'CRITICAL SUSPENSION',
       isViolated: true,
       violationClause: 'Section 59: Unpreserved Stale Seafood & Toxic Cooking Oil',
@@ -2386,7 +2386,7 @@
       hygieneGrade: 'F',
       score: '24/100',
       validTill: 'SEIZED & SUSPENDED',
-      inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+      inspectedBy: 'Food Safety Officer (FSO)',
       status: 'CRITICAL UNHYGIENIC VIOLATION',
       isViolated: true,
       violationClause: 'Section 59: Rotten Meat Storage, Reheated Stale Oil (TPM >36%) & Drain Adjacent Prep',
@@ -2545,7 +2545,7 @@
       const assignedSquad = issueData.department === 'electricity'
         ? 'Lineman Squad B (Suresh & Team)'
         : issueData.department === 'food_safety'
-          ? 'Food Safety Officer (Dr. Lakshmi Prasad)'
+          ? 'Food Safety Officer'
           : (issueData.severity === 'bulk' ? 'Sanitation Compactor Squad 4 (Lead: Ramesh K.)' : 'Collection Squad 2 (AP-05-TX)');
 
       const currentUser = auth.getUser() || SYSTEM_ACCOUNTS.citizen;
@@ -2566,7 +2566,7 @@
         userId: currentUserId,
         reportedById: currentUserId,
         reporterProfile: reporterProfile,
-        verifiedByOfficer: 'K. Mukundha (Zonal Administrator)',
+        verifiedByOfficer: 'Zonal Administrator (Municipal Command)',
         verifiedTimestamp: now + (15 * 60 * 1000),
         assignedWorker: assignedSquad,
         assignedTimestamp: now + (35 * 60 * 1000),
@@ -2574,7 +2574,7 @@
         isSlaBreached: false,
         comments: [
           { author: 'System Watchdog', role: 'system', text: 'Report logged with live GPS geotag. 48h SLA timer activated.', time: 'Just now' },
-          { author: 'Consultant Officer K. Mukundha', role: 'admin', text: 'Grievance verified. Squad allocated and dispatched.', time: 'Just now' },
+          { author: 'Municipal Command Officer', role: 'admin', text: 'Grievance verified. Squad allocated and dispatched.', time: 'Just now' },
           {
             author: `${reporterProfile.fullName} (Reporter)`,
             role: 'citizen',
@@ -2670,7 +2670,7 @@
       issue.status = 'resolved';
       issue.imageAfter = 'assets/civic/food_hygiene_clean.jpg';
       issue.comments.push({
-        author: 'Dr. Lakshmi Prasad (FSO)',
+        author: 'Food Safety Officer (FSO)',
         text: `Re-inspected & Rectified! Gas Reading: ${gasPpm} PPM | Hygiene Score: ${score}/100. Outcome: ${outcome === 'passed' ? 'Compliant & Cleared (Grade A+ Issued)' : 'Probation Extended'}`,
         time: 'Just now'
       });
@@ -2748,7 +2748,7 @@
         hygieneGrade: 'C',
         score: '45/100',
         validTill: 'Action Required (Statutory Notice)',
-        inspectedBy: 'Dr. Lakshmi Prasad (FSO)',
+        inspectedBy: 'Food Safety Officer (FSO)',
         status: 'VIOLATION NOTICE ISSUED',
         isViolated: true,
         violationClause: data.violationClause,
@@ -2782,7 +2782,7 @@
         vendorName: data.vendorName,
         mq135GasPpm: 360,
         imageBefore: 'assets/civic/food_stall.jpg',
-        assignedWorker: 'Food Safety Officer (Dr. Lakshmi Prasad)',
+        assignedWorker: 'Food Safety Officer',
         fineLevied: fineAmount
       });
 
@@ -5583,7 +5583,7 @@
       deptClass: 'dept-municipal',
       icon: '🛡️',
       title: 'Municipal & SCADA Command Copilot',
-      subtitle: 'Tactical Ops Assistant • K. Mukundha',
+      subtitle: 'Tactical Ops Assistant • Municipal Command',
       placeholder: 'Ask about fleet dispatch, 48h SLA risks, SCADA Feeder 4, or e-Challans...',
       chips: [
         { label: '🚨 48h Escalation Watch', prompt: 'Which civic tickets are at risk of 48h SLA breach?' },
@@ -5593,13 +5593,13 @@
         { label: '💳 e-Challan Fund (₹2,500)', prompt: 'Show e-Challan penalty revenue and citizen reward distribution ledger' },
         { label: '👷 Lineman Workload', prompt: 'List active electrical lineman work-orders and substation teams' }
       ],
-      greeting: `🛡️ Welcome, <strong>Administrator K. Mukundha</strong>. I am your <strong>Municipal & SCADA Command AI Copilot</strong>.<br>I provide live operational intelligence on 48h SLA escalation countdowns, automated fleet dispatch, GIS high priority zone density, and SCADA 33/11KV electrical feeder telemetry.`
+      greeting: `🛡️ Welcome, <strong>Municipal Administrator</strong>. I am your <strong>Municipal & SCADA Command AI Copilot</strong>.<br>I provide live operational intelligence on 48h SLA escalation countdowns, automated fleet dispatch, GIS high priority zone density, and SCADA 33/11KV electrical feeder telemetry.`
     },
     food: {
       deptClass: 'dept-food',
       icon: '🍲',
       title: 'FSSAI Regulatory & Inspection AI Copilot',
-      subtitle: 'Enforcement Assistant • Dr. Lakshmi Prasad',
+      subtitle: 'Enforcement Assistant • Food Safety Zone',
       placeholder: 'Ask about Section 56 stale oil, MQ-135 gas PPM, penalties, or Grade A+ certificates...',
       chips: [
         { label: '⚖️ FSSAI Penalties & Acts', prompt: 'Explain the FSSAI progressive penalty framework and fine tiers' },
@@ -5609,7 +5609,7 @@
         { label: '🛠️ Re-Inspection Protocol', prompt: 'How do I rectify and clear a food stall violation notice?' },
         { label: '🛑 License Seizure Rules', prompt: 'When does a repeated food violation lead to commercial license seizure?' }
       ],
-      greeting: `🍲 Greetings, <strong>Food Safety Officer Dr. Lakshmi Prasad</strong>. I am your <strong>FSSAI Regulatory & Inspection AI Copilot</strong>.<br>Ready to assist with logging statutory violation notices under Sections 56, 58 & 59, monitoring MQ-135 volatile gas telemetry, scoring hygiene audits, and verifying establishment rectifications.`
+      greeting: `🍲 Greetings, <strong>Food Safety Officer</strong>. I am your <strong>FSSAI Regulatory & Inspection AI Copilot</strong>.<br>Ready to assist with logging statutory violation notices under Sections 56, 58 & 59, monitoring MQ-135 volatile gas telemetry, scoring hygiene audits, and verifying establishment rectifications.`
     },
     worker: {
       deptClass: 'dept-worker',
@@ -5804,7 +5804,7 @@
           
           <div style="background: rgba(255,255,255,0.04); padding: 8px; border-radius: 6px; margin: 6px 0; font-size: 0.8rem;">
             <div>📅 <strong>Reported On:</strong> ${reportedTimeStr} by ${ticketMatch.reportedBy || 'Citizen'}</div>
-            <div>🔍 <strong>Verified By:</strong> ${ticketMatch.verifiedByOfficer || 'Consultant Officer K. Mukundha'}</div>
+            <div>🔍 <strong>Verified By:</strong> ${ticketMatch.verifiedByOfficer || 'Municipal Command Officer'}</div>
             <div>🚛 <strong>Allocated Squad:</strong> ${ticketMatch.assignedWorker || 'Municipal Squad'} (${ticketMatch.recommendedResource || 'Collection Unit'})</div>
             <div>👷 <strong>Worker Status:</strong> ${ticketMatch.workerStatus || 'In Progress'}</div>
             <div>⏱️ <strong>48h SLA Deadline:</strong> ${deadlineTimeStr}</div>
@@ -5941,7 +5941,7 @@
     if (dept === 'municipal') {
       if (q.match(/\b(hi|hello|hey|greetings|welcome)\b/)) {
         return `
-          🛡️ <strong>Municipal Command Copilot:</strong> Online and operational, Administrator <strong>K. Mukundha</strong>.<br><br>
+          🛡️ <strong>Municipal Command Copilot:</strong> Online and operational, <strong>Municipal Administrator</strong>.<br><br>
           Current Command Status: <strong>14/16 SCADA Feeders Online</strong> • <strong>3 Pending Grievances</strong> • <strong>₹2,500 Fine Fund</strong>.<br>
           How can I assist tactical triage?
         `;
@@ -6021,7 +6021,7 @@
     if (dept === 'food') {
       if (q.match(/\b(hi|hello|hey|greetings|welcome)\b/)) {
         return `
-          🍲 <strong>FSSAI Regulatory Copilot:</strong> Ready for inspection duties, Officer <strong>Dr. Lakshmi Prasad</strong>.<br><br>
+          🍲 <strong>FSSAI Regulatory Copilot:</strong> Ready for inspection duties, <strong>Food Safety Officer</strong>.<br><br>
           Current Registry: <strong>${vendors.length} Establishments Monitored</strong> • <strong>3 Active Notices</strong> • <strong>₹2,500 Penalties Levied</strong>.<br>
           How can I assist your regulatory audits?
         `;
@@ -7094,7 +7094,7 @@
     const issue = db.getIssueById(issueId);
     if (!issue) return;
     const user = auth.getUser();
-    const officerName = (user && user.name && currentDept !== 'citizen') ? user.name : 'K. Mukundha (Zonal Administrator)';
+    const officerName = (user && user.name && currentDept !== 'citizen') ? user.name : 'Zonal Administrator (Municipal Command)';
 
     try {
       const resp = await fetch('/api/issues/verify-evidence', {
@@ -7132,7 +7132,7 @@
     const issue = db.getIssueById(issueId);
     if (!issue) return;
     const user = auth.getUser();
-    const officerName = (user && user.name && currentDept !== 'citizen') ? user.name : 'K. Mukundha (Zonal Administrator)';
+    const officerName = (user && user.name && currentDept !== 'citizen') ? user.name : 'Zonal Administrator (Municipal Command)';
 
     const reason = window.prompt('Mandatory Justification: Why are you overriding the AI visual evidence assessment?\n(e.g., "On-site physical inspection revealed dry compost rather than drain hazard")');
     if (!reason || !reason.trim()) {
@@ -9682,7 +9682,7 @@
 
     const user = auth.getUser();
     const officerEmail = user?.email || 'admin@municipality.gov.in';
-    const officerName = user?.name || 'K. Mukundha (Zonal Administrator)';
+    const officerName = user?.name || 'Zonal Administrator (Municipal Command)';
 
     const submitBtn = document.getElementById('btnSubmitSquadAssign');
     if (submitBtn) {

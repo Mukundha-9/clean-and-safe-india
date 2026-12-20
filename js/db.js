@@ -123,7 +123,7 @@ class DatabaseManager {
       timestamp: new Date().toISOString(),
       slaHoursLeft: 48,
       status: "pending",
-      assignedWorker: issueData.department === 'electricity' ? "Suresh Babu (Lineman #LN-402)" : issueData.department === 'food_safety' ? "Dr. Lakshmi Prasad (FSO)" : "Ramesh Kumar (Sanitation Lead)",
+      assignedWorker: issueData.department === 'electricity' ? "Suresh Babu (Lineman #LN-402)" : issueData.department === 'food_safety' ? "Food Safety Officer (FSO)" : "Ramesh Kumar (Sanitation Lead)",
       imageBefore: issueData.imageBefore || "assets/civic/garbage_overflow.jpg",
       imageAfter: null,
       upvotes: 1,

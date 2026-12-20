@@ -299,7 +299,7 @@
           <label class="auth-label">Full Name:</label>
           <div class="auth-input-wrapper">
             <span class="auth-input-icon">👤</span>
-            <input type="text" id="regCitizenNameInput" class="auth-input" placeholder="e.g. K.H. Sameer Reddy or K. Mukundha" required>
+            <input type="text" id="regCitizenNameInput" class="auth-input" placeholder="e.g. Full Citizen Name" required>
           </div>
         </div>
 
@@ -307,7 +307,7 @@
           <label class="auth-label">Email Address (for OTP Verification):</label>
           <div class="auth-input-wrapper">
             <span class="auth-input-icon">✉️</span>
-            <input type="email" id="regCitizenEmailInput" class="auth-input" placeholder="e.g. mukundha.k@gmail.com" required>
+            <input type="email" id="regCitizenEmailInput" class="auth-input" placeholder="e.g. citizen.name@gmail.com" required>
           </div>
         </div>
 
@@ -947,7 +947,7 @@
         <img src="assets/logo.png" alt="Clean & Safe India" class="topbar-logo-img">
         <div style="min-width: 0;">
           <div id="munTopbarBrandTitle" class="topbar-brand-title" style="font-weight: 800; font-size: 1.1rem; color: #38bdf8;">Municipal Command</div>
-          <div id="munTopbarBrandSub" class="topbar-brand-subtitle" style="font-size: 0.72rem; color: #94a3b8;">Control Room • K. Mukundha</div>
+          <div id="munTopbarBrandSub" class="topbar-brand-subtitle" style="font-size: 0.72rem; color: #94a3b8;" data-i18n="municipal.brandSub">Control Room • Kakinada Municipal Command Center</div>
         </div>
       </div>
 
@@ -1876,30 +1876,30 @@
         <img src="assets/logo.png" alt="Smart Civic Connect" class="topbar-logo-img">
         <div style="min-width: 0;">
           <div class="topbar-brand-title" id="elecTopbarBrandTitle" data-i18n="elec.brandTitle">Electricity Department Portal</div>
-          <div class="topbar-brand-subtitle" id="elecTopbarBrandSub" data-i18n="elec.brandSub">Municipal Distribution, Poles, Linemen &amp; Outage Management</div>
+          <div class="topbar-brand-subtitle" id="elecTopbarBrandSub" data-i18n="elec.brandSub">Electricity Department Administration</div>
         </div>
       </div>
 
-      <ul class="dashboard-nav-pills" id="elecNavPills">
-        <li class="dash-nav-pill elec-nav-btn active" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">
+      <ul class="dashboard-nav-pills" id="elecNavPills" role="tablist" aria-label="Electricity Navigation">
+        <li class="dash-nav-pill elec-nav-btn active" role="tab" aria-selected="true" aria-controls="elecTab_overview" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">
           <span>📊</span> <span data-i18n="elec.navOverview">Overview &amp; Hierarchy</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_poles" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">
           <span>🪧</span> <span data-i18n="elec.navPoles">Poles &amp; Preventive</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="lineman" onclick="window.switchElectricityTab('lineman')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_linemen" data-elec-tab="linemen" onclick="window.switchElectricityTab('linemen')">
           <span>👷</span> <span data-i18n="elec.navLineman">Lineman &amp; Tasks</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_transformers" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">
           <span>🔋</span> <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_outages" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">
           <span>⚡</span> <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_analytics" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">
           <span>📈</span> <span data-i18n="elec.navAnalytics">Outage Analytics</span>
         </li>
-        <li class="dash-nav-pill elec-nav-btn" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">
+        <li class="dash-nav-pill elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_audit" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">
           <span>📋</span> <span data-i18n="elec.navAudit">Audit &amp; Compliance</span>
         </li>
       </ul>
@@ -1924,13 +1924,13 @@
 
     <main class="app-container">
       <div class="elec-mobile-subnav" id="elecMobileSubnav" role="tablist" aria-label="Electricity Navigation">
-        <button type="button" class="elec-nav-btn active" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">📊 <span data-i18n="elec.navOverview">Overview &amp; Hierarchy</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">🪧 <span data-i18n="elec.navPoles">Poles &amp; Preventive</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="lineman" onclick="window.switchElectricityTab('lineman')">👷 <span data-i18n="elec.navLineman">Lineman &amp; Tasks</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">🔋 <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">⚡ <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">📈 <span data-i18n="elec.navAnalytics">Outage Analytics</span></button>
-        <button type="button" class="elec-nav-btn" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">📋 <span data-i18n="elec.navAudit">Audit &amp; Compliance</span></button>
+        <button type="button" class="elec-nav-btn active" role="tab" aria-selected="true" aria-controls="elecTab_overview" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">📊 <span data-i18n="elec.navOverview">Overview &amp; Hierarchy</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_poles" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">🪧 <span data-i18n="elec.navPoles">Poles &amp; Preventive</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_linemen" data-elec-tab="linemen" onclick="window.switchElectricityTab('linemen')">👷 <span data-i18n="elec.navLineman">Lineman &amp; Tasks</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_transformers" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">🔋 <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_outages" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">⚡ <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_analytics" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">📈 <span data-i18n="elec.navAnalytics">Outage Analytics</span></button>
+        <button type="button" class="elec-nav-btn" role="tab" aria-selected="false" aria-controls="elecTab_audit" data-elec-tab="audit" onclick="window.switchElectricityTab('audit')">📋 <span data-i18n="elec.navAudit">Audit &amp; Compliance</span></button>
       </div>
       <div class="rep-hero-banner rep-banner-corporator" style="margin-bottom: 1.15rem;">
         <div>
@@ -1940,40 +1940,41 @@
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button type="button" class="btn btn-sm btn-outline" onclick="window.refreshElectricityDashboard()" data-i18n="common.refresh">Refresh</button>
-          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openModal('elecRegisterPoleModal')" data-i18n="elec.btnRegisterPole">+ Register Pole</button>
-          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openElecAssignModal('')" data-i18n="elec.btnAssignLineman">+ Assign Lineman</button>
-          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
-          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" style="background:#b45309; border-color:#b45309;" onclick="window.openElecQuickIntimationModal()" data-i18n="elec.btnIntimateCitizens">📢 Intimate Citizens</button>
+          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.switchElectricityTab('poles'); window.openModal('elecRegisterPoleModal')" data-i18n="elec.btnRegisterPole">+ Register Pole</button>
+          <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.switchElectricityTab('linemen'); window.openElecAssignModal('')" data-i18n="elec.btnAssignLineman">+ Assign Lineman</button>
+          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.switchElectricityTab('outages'); window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+          <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" style="background:#b45309; border-color:#b45309;" onclick="window.switchElectricityTab('outages'); window.openElecQuickIntimationModal()" data-i18n="elec.btnIntimateCitizens">📢 Intimate Citizens</button>
         </div>
       </div>
 
-      <!-- Hierarchical Drill-Down Filter Bar: City -> Division -> Section -> Ward -->
       <!-- Official Department Reference (Electricity Department Only) -->
       <div class="scc-official-ref-slot" data-official-dept="electricity"></div>
-      <div class="rep-panel elec-hierarchy-bar" style="margin-bottom: 1rem; padding: 0.8rem 1rem;">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
-          <div style="font-size: 0.78rem; font-weight: 800; color: var(--text-bright);" data-i18n="elec.hierarchyTitle">
-            Hierarchy Drill-Down: City (Urban Local Body) → Division → Section → Ward → Pole
-          </div>
-          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-            <select id="elecFilterDivision" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
-              <option value="">All Authorized Divisions</option>
-            </select>
-            <select id="elecFilterSection" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
-              <option value="">All Authorized Sections</option>
-            </select>
-            <select id="elecFilterWard" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
-              <option value="">All Wards (1–66)</option>
-            </select>
-            <button type="button" class="btn btn-sm btn-outline" onclick="window.resetElectricityFilters()" data-i18n="common.reset">Reset</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="elecKpiGrid" class="rep-kpi-grid"></div>
 
       <!-- Tab 1: Overview & Hierarchy Summary -->
-      <div id="elecTab_overview" class="elec-subtab-pane">
+      <div id="elecTab_overview" class="elec-subtab-pane" role="tabpanel" aria-hidden="false">
+        <!-- Hierarchical Drill-Down Filter Bar: City -> Division -> Section -> Ward -->
+        <div class="rep-panel elec-hierarchy-bar" style="margin-bottom: 1rem; padding: 0.8rem 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem;">
+            <div style="font-size: 0.78rem; font-weight: 800; color: var(--text-bright);" data-i18n="elec.hierarchyTitle">
+              Hierarchy Drill-Down: City (Urban Local Body) → Division → Section → Ward → Pole
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+              <select id="elecFilterDivision" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+                <option value="">All Authorized Divisions</option>
+              </select>
+              <select id="elecFilterSection" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+                <option value="">All Authorized Sections</option>
+              </select>
+              <select id="elecFilterWard" class="form-select form-input-sm" onchange="window.refreshElectricityDashboard()">
+                <option value="">All Wards (1–66)</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-outline" onclick="window.resetElectricityFilters()" data-i18n="common.reset">Reset</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="elecKpiGrid" class="rep-kpi-grid"></div>
+
         <div class="grid-2" style="gap: 1rem;">
           <div class="rep-panel">
             <div class="rep-panel-header">
@@ -1997,14 +1998,17 @@
       </div>
 
       <!-- Tab 2: Pole Registry, Health & Preventive Maintenance -->
-      <div id="elecTab_poles" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_poles" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
               <h3 data-i18n="elec.polesTitle">Electricity Pole Registry &amp; Health Monitoring</h3>
               <p data-i18n="elec.polesDesc">Unique pole IDs (KKD-WXX-PXXX), condition status, inspection history &amp; lineman assignment.</p>
             </div>
-            <input type="text" id="elecPoleSearchInput" class="form-input" style="max-width: 280px;" data-i18n-placeholder="elec.poleSearchPh" placeholder="Search Pole ID (KKD-W12-P001), Ward..." oninput="window.filterElectricityPoles()">
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+              <input type="text" id="elecPoleSearchInput" class="form-input" style="max-width: 280px;" data-i18n-placeholder="elec.poleSearchPh" placeholder="Search Pole ID (KKD-W12-P001), Ward..." oninput="window.filterElectricityPoles()">
+              <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openModal('elecRegisterPoleModal')" data-i18n="elec.btnRegisterPole">+ Register Pole</button>
+            </div>
           </div>
           <div class="cmd-table-container">
             <table class="cmd-table">
@@ -2035,13 +2039,14 @@
       </div>
 
       <!-- Tab 3: Lineman Dashboard & Officer Verification -->
-      <div id="elecTab_lineman" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_linemen" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
               <h3 id="elecTasksHeading" data-i18n="elec.tasksTitle">Lineman Assignments &amp; Maintenance Execution</h3>
               <p id="elecTasksDesc" data-i18n="elec.tasksDesc">Linemen manage assigned pole jobs and upload completion proof; Section/Division Officers verify closure.</p>
             </div>
+            <button type="button" class="btn btn-sm btn-primary elec-officer-only" onclick="window.openElecAssignModal('')" data-i18n="elec.btnAssignLineman">+ Assign Lineman</button>
           </div>
           <div id="elecTasksCardsGrid" class="rep-card-list"></div>
         </div>
@@ -2072,7 +2077,7 @@
       </div>
 
       <!-- Tab 4: Transformers & Feeders (Honest Capacity & Fault Tracking) -->
-      <div id="elecTab_transformers" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_transformers" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
@@ -2099,14 +2104,17 @@
       </div>
 
       <!-- Tab 5: Power Outage Management & Household Notifications -->
-      <div id="elecTab_outages" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_outages" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
               <h3 data-i18n="elec.outagesTitle">Power Outage Register (Planned Maintenance vs Emergency Failures)</h3>
               <p data-i18n="elec.outagesDesc">Track active power failures, scheduled maintenance windows, restoration status, and notify affected households.</p>
             </div>
-            <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" onclick="window.openModal('elecRegisterOutageModal')" data-i18n="elec.btnRegisterOutage">+ Register Outage</button>
+              <button type="button" class="btn btn-sm btn-primary elec-outage-writer-only" style="background:#b45309; border-color:#b45309;" onclick="window.openElecQuickIntimationModal()" data-i18n="elec.btnIntimateCitizens">📢 Intimate Citizens</button>
+            </div>
           </div>
           <div id="elecOutagesList" class="rep-card-list"></div>
         </div>
@@ -2123,7 +2131,7 @@
       </div>
 
       <!-- Tab 6: Outage & Maintenance Analytics -->
-      <div id="elecTab_analytics" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_analytics" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
@@ -2136,7 +2144,7 @@
       </div>
 
       <!-- Tab 7: Integrated Electricity Audit & Compliance -->
-      <div id="elecTab_audit" class="elec-subtab-pane" style="display: none;">
+      <div id="elecTab_audit" class="elec-subtab-pane" role="tabpanel" aria-hidden="true" hidden style="display: none;">
         <div class="rep-panel">
           <div class="rep-panel-header">
             <div>
@@ -2187,7 +2195,7 @@
         <img src="assets/logo.png" alt="Clean & Safe India" class="topbar-logo-img">
         <div style="min-width: 0;">
           <div class="topbar-brand-title" style="font-weight: 800; font-size: 1.1rem; color: #f59e0b;">Food Safety FSO</div>
-          <div class="topbar-brand-subtitle" style="font-size: 0.72rem; color: var(--text-muted);">FSSAI Portal • Dr. Lakshmi Prasad</div>
+          <div class="topbar-brand-subtitle" style="font-size: 0.72rem; color: var(--text-muted);" data-i18n="food.brandSub">FSSAI Portal • Food Safety Enforcement Zone</div>
         </div>
       </div>
 
@@ -4398,13 +4406,13 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=58.0.0"></script>
+  <script src="js/i18n.js?v=58.4.0"></script>
   <script src="js/branding-header.js?v=58.0.1"></script>
   <script src="js/public-portal.js?v=58.3.0"></script>
-  <script src="js/official-directory.js?v=58.1.0"></script>
-  <script src="js/bundle.js?v=58.0.0"></script>
-  <script src="js/representative.js?v=58.0.0"></script>
-  <script src="js/electricity.js?v=58.0.0"></script>
+  <script src="js/official-directory.js?v=58.4.0"></script>
+  <script src="js/bundle.js?v=58.4.0"></script>
+  <script src="js/representative.js?v=58.5.0"></script>
+  <script src="js/electricity.js?v=58.6.0"></script>
   <script src="js/civic-chatbot.js?v=58.0.0"></script>
 </body>
 </html>

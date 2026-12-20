@@ -280,7 +280,7 @@
       if (deptWrap) deptWrap.style.display = 'block';
       if (deptPills) deptPills.style.display = '';
       if (topTitle) topTitle.textContent = _t('municipal.brandTitle');
-      if (topSub) topSub.textContent = `${_isTe() ? 'నియంత్రణ గది' : 'Control Room'} • ${repUser.name || _t('common.municipalOfficer')}`;
+      if (topSub) topSub.textContent = _t('municipal.brandSub', _isTe() ? 'నియంత్రణ గది • కాకినాడ మున్సిపల్ కమాండ్ సెంటర్' : 'Control Room • Kakinada Municipal Command Center');
     }
 
     await window.refreshRepNotificationsBadge();

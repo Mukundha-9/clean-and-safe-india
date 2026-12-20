@@ -197,12 +197,12 @@ export const INITIAL_DATA = {
       location: "Railway Station West Gate, Food Street, Ward 12",
       lat: 17.0028,
       lng: 81.8062,
-      reportedBy: "Mukundha K.",
+      reportedBy: "Municipal Officer",
       userId: "user-102",
       timestamp: new Date(Date.now() - 44 * 3600 * 1000).toISOString(),
       slaHoursLeft: 4,
       status: "pending",
-      assignedWorker: "Dr. Lakshmi Prasad (Food Safety Officer)",
+      assignedWorker: "Food Safety Officer",
       imageBefore: "assets/civic/food_stall.jpg",
       imageAfter: null,
       upvotes: 42,
@@ -213,7 +213,7 @@ export const INITIAL_DATA = {
       fineAmount: 500,
       fineIssued: true,
       comments: [
-        { author: "Dr. Lakshmi Prasad (FSO)", text: "Inspection notice dispatched to vendor under Food Safety Regulation Sec 32.", time: "1 hour ago" }
+        { author: "Food Safety Officer (FSO)", text: "Inspection notice dispatched to vendor under Food Safety Regulation Sec 32.", time: "1 hour ago" }
       ]
     },
 
@@ -273,7 +273,7 @@ export const INITIAL_DATA = {
       location: "Bank Colony 3rd Lane, Ward 14",
       lat: 17.0040,
       lng: 81.8080,
-      reportedBy: "K. Mukundha",
+      reportedBy: "Municipal Officer",
       userId: "user-102",
       timestamp: new Date(Date.now() - 22 * 3600 * 1000).toISOString(),
       slaHoursLeft: 26,
@@ -343,7 +343,7 @@ export const INITIAL_DATA = {
       score: "96/100",
       status: "Certified Hygienic",
       validTill: "31 Dec 2026",
-      inspectedBy: "Dr. Lakshmi Prasad (FSO)",
+      inspectedBy: "Food Safety Officer (FSO)",
       violationsCount: 0
     },
     {
@@ -355,7 +355,7 @@ export const INITIAL_DATA = {
       score: "88/100",
       status: "Certified Hygienic",
       validTill: "15 Nov 2026",
-      inspectedBy: "Dr. Lakshmi Prasad (FSO)",
+      inspectedBy: "Food Safety Officer (FSO)",
       violationsCount: 0
     },
     {
@@ -367,7 +367,7 @@ export const INITIAL_DATA = {
       score: "52/100",
       status: "Under Notice",
       validTill: "Pending Re-inspection",
-      inspectedBy: "Dr. Lakshmi Prasad (FSO)",
+      inspectedBy: "Food Safety Officer (FSO)",
       violationsCount: 1,
       fineAmount: 500
     }

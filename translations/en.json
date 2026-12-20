@@ -223,6 +223,7 @@
   },
   "municipal": {
     "brandTitle": "Municipal Command",
+    "brandSub": "Control Room • Kakinada Municipal Command Center",
     "navOverview": "Overview",
     "navIssues": "Issues Queue",
     "navHotspots": "High Priority Zones",
@@ -237,6 +238,7 @@
   },
   "food": {
     "brandTitle": "Food Safety FSO",
+    "brandSub": "FSSAI Portal • Food Safety Enforcement Zone",
     "navViolations": "Hygiene Violations",
     "navVendors": "Certified Vendors & QR",
     "navPolicies": "Penalties & Guidelines",
@@ -365,7 +367,7 @@
     "roleLineman2": "Lineman (Suresh)",
     "roleControl": "Control Room Op",
     "brandTitle": "Electricity Department Portal",
-    "brandSub": "Municipal Distribution, Poles, Linemen & Outage Management",
+    "brandSub": "Electricity Department Administration",
     "navOverview": "Overview & Hierarchy",
     "navPoles": "Poles & Preventive",
     "navLineman": "Lineman & Tasks",

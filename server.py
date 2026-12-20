@@ -1149,11 +1149,11 @@ def init_database():
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('admin@municipality.gov.in', 'user-102', 'K. Mukundha (Zonal Administrator)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('admin@municipality.gov.in', 'user-102', 'Zonal Administrator (Municipal Command)', ?, 'municipal', 'Designated Municipal & Electricity Administrator', 'Zonal Administrator', 'KM', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
-        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Dr. Lakshmi Prasad (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
+        VALUES ('fso.officer@foodsafety.gov.in', 'user-103', 'Food Safety Officer (FSO)', ?, 'food', 'Designated Food Safety Officer (FSO)', 'Food Safety Officer', 'LP', 0, 0, strftime('%s', 'now'), 'Andhra Pradesh', 'Municipal Corporation', 'ALL', 0, 'DEMO_QUICKFILL_ACTIVE')
     ''', (hash_password('KmcDemo@2026'),))
     cursor.execute('''
         INSERT OR IGNORE INTO users (email, id, name, password, department, roleTitle, officialId, avatar, civicCredits, activeStreakWeeks, createdAt, jurisdictionState, jurisdictionCity, jurisdictionWard, mustResetPassword, provisionedBy)
@@ -1562,13 +1562,13 @@ def seed_initial_data(conn):
             'assets/civic/garbage_overflow.jpg',
             'assets/civic/clean_street.jpg',
             'KRISH', 'user-101',
-            'K. Mukundha (Zonal Administrator)', now - (28 * 3600 * 1000),
+            'Zonal Administrator (Municipal Command)', now - (28 * 3600 * 1000),
             'Sanitation Rapid Fleet 1 (Lead: Ravi Kumar)', now - (26 * 3600 * 1000),
             'Completed & Verified On-Site', 'Compactor Fleet',
             14, json.dumps(['user-101', 'user-102']),
             json.dumps([
                 {'author': 'System Watchdog', 'text': 'Live GPS Geotag logged: 16.9615° N, 82.2412° E. 48h SLA timer active.', 'time': '30h ago'},
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. Heavy hydraulic tipper assigned.', 'time': '28h ago'},
+                {'author': 'Municipal Command Officer', 'text': 'Grievance verified. Heavy hydraulic tipper assigned.', 'time': '28h ago'},
                 {'author': 'Sanitation Rapid Fleet 1', 'text': 'Site cleared and sanitized with lime powder.', 'time': '4h ago'}
             ]),
             1, 0.0, 16.9615, 82.2412, None, None, None,
@@ -1589,12 +1589,12 @@ def seed_initial_data(conn):
             'assets/civic/garbage_dump.jpg',
             'assets/civic/clean_street.jpg',
             'KRISH', 'user-101',
-            'K. Mukundha (Zonal Administrator)', now - (22 * 3600 * 1000),
+            'Zonal Administrator (Municipal Command)', now - (22 * 3600 * 1000),
             'Municipal Rapid Squad 4 (Lead: Ramesh)', now - (20 * 3600 * 1000),
             'Completed & Verified On-Site', 'Tipper Truck',
             18, json.dumps(['user-101']),
             json.dumps([
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Sanitation supervisor notified and squad deployed.', 'time': '22h ago'},
+                {'author': 'Municipal Command Officer', 'text': 'Sanitation supervisor notified and squad deployed.', 'time': '22h ago'},
                 {'author': 'Municipal Rapid Squad 4', 'text': 'Waste cleared and bins repositioned.', 'time': '6h ago'}
             ]),
             1, 0.0, 16.9628, 82.2398, None, None, None,
@@ -1615,7 +1615,7 @@ def seed_initial_data(conn):
             'assets/civic/garbage_overflow.jpg',
             None,
             'KRISH', 'user-101',
-            'K. Mukundha (Zonal Administrator)', now - (56 * 3600 * 1000),
+            'Zonal Administrator (Municipal Command)', now - (56 * 3600 * 1000),
             'Sanitation Rapid Fleet 3 (Lead: P. Ramesh)', now - (54 * 3600 * 1000),
             'Delayed (>48h) — Auto-Forwarded to Municipal Commissioner Red Desk for Urgent Action',
             'Heavy Hydraulic Compactor & 10-Ton Tipper Fleet',
@@ -1643,12 +1643,12 @@ def seed_initial_data(conn):
             'assets/civic/electric_hazard.jpg',
             'assets/civic/streetlight_fixed.jpg',
             'KRISH', 'user-101',
-            'K. Mukundha (Zonal Administrator)', now - (34 * 3600 * 1000),
+            'Zonal Administrator (Municipal Command)', now - (34 * 3600 * 1000),
             'Lineman Squad B (Lead: Suresh Kumar)', now - (32 * 3600 * 1000),
             'Completed & Verified On-Site', 'Lineman Bucket Van (AP-05-EB)',
             22, json.dumps(['user-101']),
             json.dumps([
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Electrical inspector assigned.', 'time': '34h ago'},
+                {'author': 'Municipal Command Officer', 'text': 'Electrical inspector assigned.', 'time': '34h ago'},
                 {'author': 'Lineman Squad B', 'text': 'Replaced driver unit. All streetlights operational.', 'time': '8h ago'}
             ]),
             1, 0.0, 16.9642, 82.2385, None, None, None,
@@ -1669,12 +1669,12 @@ def seed_initial_data(conn):
             'assets/civic/water_leak.jpg',
             None,
             'KRISH', 'user-101',
-            'K. Mukundha (Zonal Administrator)', now - (8 * 3600 * 1000),
+            'Zonal Administrator (Municipal Command)', now - (8 * 3600 * 1000),
             'Public Works Water Squad 2 (Lead: Anita Roy)', now - (6 * 3600 * 1000),
             'On Site - Conducting Work', 'Valve Repair Utility Van',
             9, json.dumps(['user-101']),
             json.dumps([
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Water Board division alerted. Utility squad dispatched.', 'time': '8h ago'},
+                {'author': 'Municipal Command Officer', 'text': 'Water Board division alerted. Utility squad dispatched.', 'time': '8h ago'},
                 {'author': 'Public Works Water Squad 2', 'text': 'Pressure isolated. Excavating service collar for replacement.', 'time': '2h ago'}
             ]),
             0, 0.0, 16.9616, 82.2405, None, None, None,
@@ -1691,12 +1691,12 @@ def seed_initial_data(conn):
             'sparking_wire', 'Sparking Cable / Wire', '⚡', 'bulk', 'CRITICAL LIFE HAZARD', 'pending',
             now - (18 * 3600 * 1000), now + (30 * 3600 * 1000), 29.8, None, 0,
             'assets/civic/electric_hazard.jpg', None,
-            'R. Venkatesh (Citizen)', 'user-103', 'K. Mukundha (Zonal Administrator)', now - (17 * 3600 * 1000),
+            'R. Venkatesh (Citizen)', 'user-103', 'Zonal Administrator (Municipal Command)', now - (17 * 3600 * 1000),
             'Lineman Squad B (Suresh Kumar)', now - (16 * 3600 * 1000), 'Feeder Isolated & Line Repair Crew Active',
             'Lineman Bucket Van (AP-05-EB)', 28, json.dumps(['user-103', 'user-104', 'user-105']),
             json.dumps([
                 {'author': 'System Watchdog', 'text': 'Critical Priority Alert triggered. Feeder #4 SCADA alert mapped.', 'time': '18h ago'},
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'SCADA auto-tripped feeder. Lineman Suresh Kumar on site with insulated ladder.', 'time': '17h ago'}
+                {'author': 'Municipal Command Officer', 'text': 'SCADA auto-tripped feeder. Lineman Suresh Kumar on site with insulated ladder.', 'time': '17h ago'}
             ]),
             0, 0, 16.9618, 82.2460, None, None, None,
             12, 'Mariyamma Vasupilli', 'Akula Bhavani'
@@ -1710,12 +1710,12 @@ def seed_initial_data(conn):
             'food_hygiene', 'Food Hygiene Violation', '🍲', 'bulk', 'VIOLATION ON NOTICE', 'pending',
             now - (6 * 3600 * 1000), now + (42 * 3600 * 1000), 41.9, None, 0,
             'assets/civic/food_stall.jpg', None,
-            'FoodGuard AI Sensor', 'system-fso', 'Dr. Lakshmi Prasad (FSO)', now - (5 * 3600 * 1000),
-            'Food Safety Officer (Dr. Lakshmi Prasad)', now - (5 * 3600 * 1000), 'Statutory Notice FSSAI-AP-2026-V09 Served',
+            'FoodGuard AI Sensor', 'system-fso', 'Food Safety Officer (FSO)', now - (5 * 3600 * 1000),
+            'Food Safety Officer', now - (5 * 3600 * 1000), 'Statutory Notice FSSAI-AP-2026-V09 Served',
             'FSO Inspection Squad', 19, json.dumps(['user-103']),
             json.dumps([
                 {'author': 'FoodGuard AI Sensor', 'text': 'Automated IoT Gas Spike: 360 PPM Ammonia detected.', 'time': '6h ago'},
-                {'author': 'Dr. Lakshmi Prasad (FSO)', 'text': 'Notice served under Sec 56 FSS Act. Penalty: ₹2,500. 7 days rectification period.', 'time': '5h ago'}
+                {'author': 'Food Safety Officer (FSO)', 'text': 'Notice served under Sec 56 FSS Act. Penalty: ₹2,500. 7 days rectification period.', 'time': '5h ago'}
             ]),
             0, 2500, 16.9640, 82.2370, 'FSSAI-AP-2026-V09', 'Swagath Grand Fast Food', 360,
             14, 'Padmavathi Makireddy', 'Akula Bhavani'
@@ -1730,11 +1730,11 @@ def seed_initial_data(conn):
             now - (36 * 3600 * 1000), now + (12 * 3600 * 1000), 0, now - (10 * 3600 * 1000), 0,
             'assets/civic/pothole_damage.jpg',
             'assets/civic/road_repaired.jpg',
-            'S. Rajesh (Citizen)', 'user-106', 'Consultant Officer K. Mukundha', now - (35 * 3600 * 1000),
+            'S. Rajesh (Citizen)', 'user-106', 'Municipal Command Officer', now - (35 * 3600 * 1000),
             'Public Works Squad 2', now - (34 * 3600 * 1000), 'Field Execution Completed & Cleaned Proof Uploaded',
             'Collection Truck', 22, json.dumps(['user-106']),
             json.dumps([
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. PW squad closed repair within 26 hours.', 'time': '10h ago'}
+                {'author': 'Municipal Command Officer', 'text': 'Grievance verified. PW squad closed repair within 26 hours.', 'time': '10h ago'}
             ]),
             1, 0, 16.9612, 82.2400, None, None, None,
             11, 'Kondra Durga Prasad', 'Akula Bhavani'
@@ -1775,13 +1775,13 @@ def seed_initial_data(conn):
         (
             'FSSAI-AP-2026-V01', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)',
             'Annapurna Tiffin Centre', 'K. Satyanarayana', 'Bhanugudi Road, Ward 14, Municipal Area',
-            'A+', '94/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
+            'A+', '94/100', '31 Dec 2026', 'Food Safety Officer (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '180 PPM (Safe)', 'All hygiene standards, water potability & hairnet compliance cleared.'
         ),
         (
             'FSSAI-AP-2026-V04', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)',
             'Sri Sai Highway Dhaba & Fast Food', 'R. Koteswara Rao', 'Main Road Junction, Ward 12, Municipal Area',
-            'F', '24/100', 'SEIZED & SUSPENDED', 'Dr. Lakshmi Prasad (FSO)', 'CRITICAL UNHYGIENIC VIOLATION',
+            'F', '24/100', 'SEIZED & SUSPENDED', 'Food Safety Officer (FSO)', 'CRITICAL UNHYGIENIC VIOLATION',
             1, 'Section 59: Rotten Meat Storage, Reheated Stale Oil (TPM >36%) & Drain Adjacent Prep',
             '₹5,000.00', 'Immediate Suspension & Seizure', '580 PPM (Severe Toxic Ammonia Spoilage)',
             'Complete commercial closure order served. Kitchen sealed under FSSAI Section 38. Confiscation of contaminated food inventory.'
@@ -1789,14 +1789,14 @@ def seed_initial_data(conn):
         (
             'FSSAI-AP-2026-V09', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 14 (Bhanugudi Zone)',
             'Swagath Grand Fast Food', 'R. Koteswara Rao', 'Bhanugudi Food Court Lane 2, Municipal Area',
-            'C', '45/100', 'Action Required (Statutory Notice)', 'Dr. Lakshmi Prasad (FSO)', 'VIOLATION NOTICE ISSUED',
+            'C', '45/100', 'Action Required (Statutory Notice)', 'Food Safety Officer (FSO)', 'VIOLATION NOTICE ISSUED',
             1, 'Sec 56 FSS Act - Unhygienic preparation area & elevated organic volatile gases',
             '₹2,500.00', '7 Days from Notice', '360 PPM (High Gas Risk)', 'Immediate installation of insect fly-killers and grease trap cleanup required.'
         ),
         (
             'FSSAI-AP-2026-V02', 'Andhra Pradesh', 'Municipal Corporation', 'Ward 12 (Market Zone)',
             'Sri Venkateswara Sweets & Bakers', 'M. Venkatesh', 'Main Road, Ward 12, Municipal Area',
-            'A', '89/100', '31 Dec 2026', 'Dr. Lakshmi Prasad (FSO)', 'VERIFIED & CERTIFIED',
+            'A', '89/100', '31 Dec 2026', 'Food Safety Officer (FSO)', 'VERIFIED & CERTIFIED',
             0, None, None, None, '210 PPM (Safe)', 'Temperature control in dairy display units verified compliant.'
         )
     ]
@@ -3645,7 +3645,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'power/electric pole': ('electricity', 'Smart Electricity Department', '⚡', 'sparking_wire', 'Power / Electric Pole Hazard', '⚡', 'Lineman Squad B'),
                 'water leakage': ('water_supply', 'Water Leakage / Water Supply', '💧', 'water_leakage', 'Water Pipeline Leakage', '🚰', 'Water Utility Squad 5 (Lead: K. Somaraju)'),
                 'drainage': ('sanitation', 'Sanitation & Waste Management', '🏢', 'drain_blockage', 'Drainage / Canal Blockage', '🌊', 'Municipal Rapid Squad 4'),
-                'unhygienic food stall': ('food_safety', 'Food Safety Department', '🍲', 'food_hygiene', 'Unhygienic Food Stall', '🍲', 'Food Safety Officer (Dr. Lakshmi Prasad)'),
+                'unhygienic food stall': ('food_safety', 'Food Safety Department', '🍲', 'food_hygiene', 'Unhygienic Food Stall', '🍲', 'Food Safety Officer'),
             }
             matched_cat = None
             for k, v in bot_cat_map.items():
@@ -4028,7 +4028,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
 
             comments = [
                 {'author': 'System Watchdog', 'text': 'Report logged with live GPS geotag. 48h SLA timer activated.', 'time': 'Just now'},
-                {'author': 'Consultant Officer K. Mukundha', 'text': 'Grievance verified. Squad allocated and dispatched.', 'time': 'Just now'}
+                {'author': 'Municipal Command Officer', 'text': 'Grievance verified. Squad allocated and dispatched.', 'time': 'Just now'}
             ]
 
             # Authoritative Kakinada Ward & Corporator Validation / GPS Identification Layer
@@ -5423,7 +5423,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                 'hygieneGrade': 'C',
                 'score': '45/100',
                 'validTill': 'Action Required (Statutory Notice)',
-                'inspectedBy': auth_user.get('name') or 'Dr. Lakshmi Prasad (FSO)',
+                'inspectedBy': auth_user.get('name') or 'Food Safety Officer (FSO)',
                 'status': 'VIOLATION NOTICE ISSUED',
                 'isViolated': 1,
                 'violationClause': clause,
@@ -5605,7 +5605,7 @@ class CivicAppRequestHandler(BaseHTTPRequestHandler):
                         WHERE id = ?
                     ''', (f'{score}/100', f'{gas_ppm} PPM (Safe)', v_id))
 
-                fso_name = auth_user.get('name') or 'Dr. Lakshmi Prasad (FSO)'
+                fso_name = auth_user.get('name') or 'Food Safety Officer (FSO)'
                 comments = json.loads(issue_dict.get('comments') or '[]')
                 comments.append({
                     'author': fso_name,
