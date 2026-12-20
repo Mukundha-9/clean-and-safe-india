@@ -84,7 +84,7 @@ class PublicPortalNavTests(unittest.TestCase):
         self.assertNotIn('కాకినాడ', js)
 
     def test_gallery_assets_and_script_served_http_200(self):
-        paths = ['/js/public-portal.js'] + [f'/assets/gallery/gallery_{i:02d}.jpg' for i in range(1, 17)]
+        paths = ['/js/public-portal.js'] + [f'/assets/gallery/gallery_{i:02d}.jpg' for i in range(1, 18)]
         for path in paths:
             with urllib.request.urlopen(f'{self.base_url}{path}', timeout=5) as resp:
                 body = resp.read()

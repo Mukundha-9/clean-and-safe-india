@@ -81,6 +81,11 @@
       src: 'assets/gallery/gallery_16.jpg',
       capEn: 'Smart Civic Connect team showcasing prototype at Aditya University Idea Spark exhibition',
       capTe: 'ఆదిత్య యూనివర్సిటీ ఐడియా స్పార్క్ ప్రదర్శనలో ప్రోటోటైప్‌ను ప్రదర్శిస్తున్న స్మార్ట్ సివిక్ కనెక్ట్ బృందం'
+    },
+    {
+      src: 'assets/gallery/gallery_17.jpg',
+      capEn: 'Smart Civic Connect team with faculty mentor at Aditya University Idea Spark exhibition',
+      capTe: 'ఆదిత్య యూనివర్సిటీ ఐడియా స్పార్క్ ప్రదర్శనలో ఫ్యాకల్టీ మెంటార్‌తో స్మార్ట్ సివిక్ కనెక్ట్ బృందం'
     }
   ];
 
