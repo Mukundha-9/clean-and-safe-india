@@ -1965,8 +1965,8 @@
         </li>
       </ul>
 
-      <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-        <select id="elecRoleSwitcherSelect" class="form-select form-input-sm" style="display: none; min-width: 195px;" onchange="window.switchElectricityRole(this.value)" title="Switch Authorized Electricity Role"></select>
+      <div class="elec-topbar-actions">
+        <select id="elecRoleSwitcherSelect" class="form-select form-input-sm" style="display: none; min-width: 175px;" onchange="window.switchElectricityRole(this.value)" title="Switch Authorized Electricity Role"></select>
         <span id="elecRoleBadge" class="rep-role-static-pill">ELEC_ADMIN</span>
         <div class="pgrs-lang-switcher" data-lang-switcher="1" role="group" aria-label="Language Switcher">
           <button type="button" class="pgrs-lang-btn active" data-set-lang="en" onclick="window.switchAppLanguage('en')">English</button>
@@ -1984,6 +1984,14 @@
     </header>
 
     <main class="app-container">
+      <div class="elec-mobile-subnav" id="elecMobileSubnav" role="tablist" aria-label="Electricity Navigation">
+        <button type="button" class="elec-nav-btn active" data-elec-tab="overview" onclick="window.switchElectricityTab('overview')">📊 <span data-i18n="elec.navOverview">Overview &amp; Hierarchy</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="poles" onclick="window.switchElectricityTab('poles')">🪧 <span data-i18n="elec.navPoles">Poles &amp; Preventive</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="lineman" onclick="window.switchElectricityTab('lineman')">👷 <span data-i18n="elec.navLineman">Lineman &amp; Tasks</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="transformers" onclick="window.switchElectricityTab('transformers')">🔋 <span data-i18n="elec.navTransformers">Transformers &amp; Feeders</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="outages" onclick="window.switchElectricityTab('outages')">⚡ <span data-i18n="elec.navOutages">Outages &amp; Household Alerts</span></button>
+        <button type="button" class="elec-nav-btn" data-elec-tab="analytics" onclick="window.switchElectricityTab('analytics')">📈 <span data-i18n="elec.navAnalytics">Outage Analytics</span></button>
+      </div>
       <div class="rep-hero-banner rep-banner-corporator" style="margin-bottom: 1.15rem;">
         <div>
           <div class="rep-eyebrow" id="elecHeroEyebrow" data-i18n="elec.eyebrow">Smart Civic Connect • Independent Electricity Department Portal</div>
@@ -4361,10 +4369,10 @@
   </script>
 
   <!-- Centralized Bilingual i18n & Universal Engine (Runs in all modes) -->
-  <script src="js/i18n.js?v=55.0.1"></script>
-  <script src="js/bundle.js?v=55.0.1"></script>
-  <script src="js/representative.js?v=55.0.1"></script>
-  <script src="js/electricity.js?v=55.0.1"></script>
-  <script src="js/civic-chatbot.js?v=55.0.1"></script>
+  <script src="js/i18n.js?v=55.0.2"></script>
+  <script src="js/bundle.js?v=55.0.2"></script>
+  <script src="js/representative.js?v=55.0.2"></script>
+  <script src="js/electricity.js?v=55.0.2"></script>
+  <script src="js/civic-chatbot.js?v=55.0.2"></script>
 </body>
 </html>

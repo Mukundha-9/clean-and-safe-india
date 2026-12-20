@@ -213,7 +213,7 @@
       try {
         if (sessionData) {
           sessionStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(sessionData));
-          if (sessionData.user && sessionData.user.email) {
+          if (sessionData.user && sessionData.user.email && sessionData.department === 'citizen') {
             localStorage.setItem('CIVIC_LAST_EMAIL', sessionData.user.email);
           }
           if (sessionData.token) {
@@ -2415,9 +2415,11 @@
     }
 
     async initBackend() {
+      const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
+      const dept = (typeof auth !== 'undefined' && auth.getDepartment) ? auth.getDepartment() : null;
+      if (!token || dept === 'electricity' || dept === 'audit') return;
       try {
         const headers = {};
-        const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
         const res = await fetch('/api/issues', { headers });
@@ -3339,14 +3341,19 @@
 
   // Real-Time Server-Sent Events (SSE) Live Connection to Python Backend (Authenticated)
   let activeEventSource = null;
+  let activeSseToken = null;
   function initRealtimeSSE() {
     if (!window.EventSource) return;
     const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
     if (!token) return;
+    if (activeEventSource && activeSseToken === token && activeEventSource.readyState !== 2) {
+      return;
+    }
     try {
       if (activeEventSource) {
         try { activeEventSource.close(); } catch (e) {}
       }
+      activeSseToken = token;
       const eventSource = new EventSource(`/api/stream?token=${encodeURIComponent(token)}`);
       activeEventSource = eventSource;
       eventSource.onopen = function() {
@@ -5402,7 +5409,7 @@
     const isAuth = auth.isAuthenticated();
     const sessionDept = auth.getDepartment();
 
-    const views = ['authGatewayView', 'citizenMasterView', 'municipalMasterView', 'foodSafetyMasterView', 'workerMasterView'];
+    const views = ['authGatewayView', 'citizenMasterView', 'municipalMasterView', 'auditMasterView', 'electricityMasterView', 'foodSafetyMasterView', 'workerMasterView'];
     views.forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('active');
@@ -5435,7 +5442,9 @@
       return;
     }
 
-    if (chatbotBtn) chatbotBtn.style.display = 'flex';
+    if (chatbotBtn) {
+      chatbotBtn.style.display = (sessionDept === 'citizen' || sessionDept === 'municipal' || sessionDept === 'food' || sessionDept === 'worker') ? 'flex' : 'none';
+    }
 
     // Strictly hide PWA install UI inside authenticated dashboards
     document.querySelectorAll('.pwa-install-element').forEach(el => {
@@ -7773,8 +7782,20 @@
   };
 
   window.handleLogout = function() {
+    if (typeof activeEventSource !== 'undefined' && activeEventSource) {
+      try { activeEventSource.close(); } catch (e) {}
+      activeEventSource = null;
+      activeSseToken = null;
+    }
     auth.logout();
+    const emailEl = document.getElementById('authEmailInput');
+    const passEl = document.getElementById('authPasswordInput');
+    if (emailEl) emailEl.value = '';
+    if (passEl) passEl.value = '';
     checkAuthAndRoute();
+    if (typeof window.switchAuthDeptTab === 'function') {
+      window.switchAuthDeptTab('citizen');
+    }
     showToast("Logged out successfully.", "info", "🔒");
   };
 
@@ -10792,6 +10813,9 @@
   let gisPredictiveLayerVisible = true;
 
   async function renderPredictiveHotspotsUI() {
+    if (typeof auth === 'undefined' || !auth.isAuthenticated()) return;
+    const dpt = auth.getDepartment();
+    if (dpt === 'electricity' || dpt === 'audit') return;
     try {
       const [forecastRes, actionRes] = await Promise.all([
         CivicAiEngine.PredictiveHotspots.getForecasts(),
@@ -11530,6 +11554,7 @@
 
   window.renderCivicRewardsUI = async function() {
     try {
+      if (typeof auth === 'undefined' || !auth.isAuthenticated() || auth.getDepartment() !== 'citizen') return;
       const token = (typeof auth !== 'undefined' && auth.getToken) ? auth.getToken() : null;
       const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
       const resp = await fetch('/api/citizen/rewards', { headers });
@@ -11806,8 +11831,10 @@
 
     // Start Live Real-Time Background Engines (1-sec SLA ticking & Backend SSE stream)
     startLiveSLATimerEngine();
-    initRealtimeSSE();
-    renderPredictiveHotspotsUI();
+    if (auth.isAuthenticated()) {
+      initRealtimeSSE();
+      renderPredictiveHotspotsUI();
+    }
   });
 
 })();

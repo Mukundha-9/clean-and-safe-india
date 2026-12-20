@@ -858,6 +858,7 @@
   window.refreshRepNotificationsBadge = async function() {
     const badge = document.getElementById('munNotifUnreadBadge');
     if (!badge) return;
+    if (!window.auth || !window.auth.isAuthenticated() || window.auth.getDepartment() !== 'municipal') return;
     try {
       const resp = await fetch('/api/notifications', { headers: getAuthHeaders() });
       if (!resp.ok) return;

@@ -44,10 +44,19 @@
 
   function getAuthToken() {
     try {
-      var s = sessionStorage.getItem('civic_auth_session_v1');
-      if (s) {
-        var parsed = JSON.parse(s);
-        return parsed.token || parsed.authToken || null;
+      if (window.CivicAuth && typeof window.CivicAuth.getToken === 'function') {
+        var ct = window.CivicAuth.getToken();
+        if (ct) return ct;
+      }
+      var keys = ['smart_civic_auth_session_v9', 'civic_auth_session_v1'];
+      for (var i = 0; i < keys.length; i++) {
+        var s = sessionStorage.getItem(keys[i]);
+        if (s) {
+          var parsed = JSON.parse(s);
+          if (parsed && (parsed.token || parsed.authToken)) {
+            return parsed.token || parsed.authToken;
+          }
+        }
       }
     } catch (e) {}
     return null;
@@ -543,12 +552,22 @@
         return;
       }
       try {
-        var raw = sessionStorage.getItem('civic_auth_session_v1');
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          parsed.role = data.activeRole;
-          if (parsed.user) parsed.user.activeRole = data.activeRole;
-          sessionStorage.setItem('civic_auth_session_v1', JSON.stringify(parsed));
+        var keys = ['smart_civic_auth_session_v9', 'civic_auth_session_v1'];
+        for (var i = 0; i < keys.length; i++) {
+          var raw = sessionStorage.getItem(keys[i]);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            parsed.role = data.activeRole;
+            if (parsed.user) {
+              parsed.user.activeRole = data.activeRole;
+              if (data.authorizedRoles) parsed.user.authorizedRoles = data.authorizedRoles;
+              if (data.electricityProfile) parsed.user.electricityProfile = data.electricityProfile;
+            }
+            sessionStorage.setItem(keys[i], JSON.stringify(parsed));
+            if (keys[i] === 'smart_civic_auth_session_v9' && window.CivicAuth && typeof window.CivicAuth.saveSession === 'function') {
+              window.CivicAuth.session = parsed;
+            }
+          }
         }
       } catch (e) {}
       if (requestedRole === 'ELEC_LINEMAN') {
@@ -570,9 +589,10 @@
     document.querySelectorAll('.elec-subtab-pane').forEach(function (p) { p.style.display = 'none'; });
     document.querySelectorAll('.elec-nav-btn').forEach(function (b) { b.classList.remove('active'); });
     var pane = document.getElementById('elecTab_' + activeElecTab);
-    var btn = document.querySelector('.elec-nav-btn[data-elec-tab="' + activeElecTab + '"]');
     if (pane) pane.style.display = 'block';
-    if (btn) btn.classList.add('active');
+    document.querySelectorAll('.elec-nav-btn[data-elec-tab="' + activeElecTab + '"]').forEach(function (b) {
+      b.classList.add('active');
+    });
   };
 
   window.resetElectricityFilters = function () {

@@ -776,6 +776,14 @@ html, body, .dashboard-topbar, .card, .modal-box, .mun-command-tier, .auth-card 
   background: #b45309 !important;
 }
 
+[data-theme="light"] .auth-tab-btn.active[data-dept="audit"] {
+  background: #0f766e !important;
+}
+
+[data-theme="light"] .auth-tab-btn.active[data-dept="electricity"] {
+  background: #1d4ed8 !important;
+}
+
 [data-theme="light"] .auth-input {
   background: #ffffff !important;
   border: 1px solid #cbd5e1 !important;
@@ -3823,4 +3831,81 @@ html[data-lang="te"] .mun-rq-btn {
 
 [data-theme="dark"] .topbar-electricity .topbar-brand-title {
   color: #fbbf24;
+}
+
+.topbar-electricity {
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.elec-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.elec-mobile-subnav {
+  display: none;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem 0.75rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.elec-mobile-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.elec-mobile-subnav .elec-nav-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.elec-mobile-subnav .elec-nav-btn.active {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1d4ed8;
+  font-weight: 700;
+}
+
+@media (max-width: 1279px) {
+  .topbar-electricity .dashboard-nav-pills {
+    display: none !important;
+  }
+  .elec-mobile-subnav {
+    display: flex !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .topbar-electricity {
+    height: auto !important;
+    min-height: 56px !important;
+    padding: 0.5rem 0.75rem !important;
+    row-gap: 0.45rem;
+  }
+  .topbar-electricity .topbar-brand-title {
+    font-size: 0.9rem !important;
+  }
+  .elec-topbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.35rem !important;
+  }
+  #elecRoleSwitcherSelect {
+    max-width: 155px;
+    font-size: 0.74rem !important;
+    padding: 0.25rem 0.45rem !important;
+  }
 }
